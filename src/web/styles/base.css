@@ -46,7 +46,7 @@ html {
   height: calc(100% - 1px);
 }
 
-:root[data-page-scroll="inner"][data-status-tap="auto"] {
+:root[data-page-scroll="inner"][data-status-tap] {
   overflow-y: auto;
 }
 
