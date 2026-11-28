@@ -38,6 +38,18 @@ html {
   overscroll-behavior: contain;
 }
 
+:root[data-page-scroll="inner"][data-status-tap] body {
+  height: calc(100% + 1px);
+}
+
+:root[data-page-scroll="inner"][data-status-tap] #app {
+  height: calc(100% - 1px);
+}
+
+:root[data-page-scroll="inner"][data-status-tap="auto"] {
+  overflow-y: auto;
+}
+
 :root[data-page-scroll="inner"] body:is(.sheet-open, .player-open) #app {
   overflow-y: hidden;
 }
