@@ -1,7 +1,7 @@
 import { ref, computed } from '/vendor/vue.esm-browser.prod.js'
 import { isStaleBuild } from '/stale-build.js'
 import { sharedCsrfToken, withCsrfRetry } from '/shared/csrf-retry.js'
-import { isHostRefusal, reachServer, responseErrorOf } from '/shared/request-errors.js'
+import { isHostRefusal, isSignInRequired, reachServer, responseErrorOf } from '/shared/request-errors.js'
 
 export let csrfToken = null
 
@@ -37,7 +37,7 @@ export const staleBuild = computed(() => isStaleBuild({
 const fetchCsrf = async () => {
   const res = noteBuild(await reachServer(() => fetch('/api/csrf-token')))
   if (!res.ok) {
-    reloadWhenHostRefused({ status: res.status, data: await res.json().catch(() => ({})) })
+    followServerRefusal({ status: res.status, data: await res.json().catch(() => ({})) })
     throw new Error(`csrf-token HTTP ${res.status}`)
   }
   const data = await res.json().catch(() => {
@@ -60,15 +60,18 @@ const apiCall = async (method, url, body, headersExtra = {}) => {
   })))
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
-    reloadWhenHostRefused({ status: res.status, data })
+    followServerRefusal({ status: res.status, data })
     throw responseErrorOf({ status: res.status, data })
   }
   return data
 }
 
-const reloadWhenHostRefused = (response) => {
+const followServerRefusal = (response) => {
   if (isHostRefusal(response)) location.reload()
+  if (isSignInRequired(response)) location.assign(SIGN_IN_PATH)
 }
+
+const SIGN_IN_PATH = '/login'
 
 export const VIEW_HEADER = 'X-Freetvarr-View'
 export const POLL_HEADER = 'X-Freetvarr-Poll'

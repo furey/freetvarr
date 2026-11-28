@@ -224,7 +224,7 @@ const playbackHarness = ({ streamsElsewhere, readText = async () => null, onAtte
   let ids = 0
   const sessions = createPlaybackSessions({
     now: () => clock,
-    newId: () => `${String(++ids).padStart(16, 'a')}`,
+    newId: () => `${String(++ids).padStart(32, 'a')}`,
     rootDir: '/tmp/fake-play',
     makeDir: async () => {},
     removeDir: async (dir) => { events.push(`rm ${dir}`) },
@@ -386,7 +386,7 @@ test('stream cap: live TV and recordings share one limit and name what is playin
   const live = createLiveSessions({
     maxSessions: 2,
     streamsElsewhere: () => playback.labels(),
-    newId: () => 'b'.repeat(16),
+    newId: () => 'b'.repeat(32),
     makeDir: async () => {},
     removeDir: async () => {},
     spawnProcess: () => {

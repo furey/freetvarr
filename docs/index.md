@@ -92,8 +92,9 @@ features:
     illustration: authless-lan
     details: >-
       Backed by SQLite in its own Docker container, with no external runtime
-      dependencies. Built for a trusted home network, with rate limiting and
-      browser-side protections (details in the security model).
+      dependencies. Built for a trusted home network, with rate limiting,
+      browser-side protections, and an optional household password (details
+      in the security model).
     link: /deep-dive#security-model
     linkText: The security model
 ---

@@ -287,7 +287,7 @@ const fakeHarness = ({
   const upstreams = []
   const sessions = createLiveSessions({
     now: () => clock,
-    newId: () => `${String(++ids).padStart(16, '0')}`,
+    newId: () => `${String(++ids).padStart(32, '0')}`,
     rootDir: '/tmp/fake-live',
     makeDir: async () => {},
     removeDir: async (dir) => {
@@ -377,7 +377,7 @@ test('sessions: the stream limit is read at each start, so a changed setting app
   let limit = 1
   const sessions = createLiveSessions({
     maxSessions: () => limit,
-    newId: (() => { let n = 0; return () => String(++n).padStart(16, '0') })(),
+    newId: (() => { let n = 0; return () => String(++n).padStart(32, '0') })(),
     makeDir: async () => {},
     removeDir: async () => {},
     spawnProcess: () => {
@@ -448,7 +448,7 @@ test('sessions: fileFor rejects bad names and unknown sessions', async () => {
   assert.equal(h.sessions.fileFor(session.id, 'seg4.ts'), `/tmp/fake-live/${session.id}/seg4.ts`)
   assert.equal(h.sessions.fileFor(session.id, '../../etc/passwd'), null)
   assert.equal(h.sessions.fileFor('../x', 'index.m3u8'), null)
-  assert.equal(h.sessions.fileFor('ffffffffffffffff', 'index.m3u8'), null)
+  assert.equal(h.sessions.fileFor('ffffffffffffffffffffffffffffffff', 'index.m3u8'), null)
   await h.sessions.stopAll()
 })
 

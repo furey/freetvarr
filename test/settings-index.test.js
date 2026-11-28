@@ -31,6 +31,7 @@ const PAGE_FILES = {
   health: ['views/doctor-view.js'],
   activity: ['views/syncs-view.js'],
   setup: ['views/setup-settings-view.js'],
+  'sign-in': ['views/sign-in-settings-view.js'],
 }
 
 const LABELLED_FILES = [
@@ -40,6 +41,7 @@ const LABELLED_FILES = [
   'views/channels-settings-view.js',
   'views/guide-settings-view.js',
   'components/controls-hide-setting.js',
+  'views/sign-in-settings-view.js',
 ]
 
 const ALL_PAGES = SETTINGS_GROUPS.flatMap((group) => group.pages)

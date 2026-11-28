@@ -159,6 +159,7 @@ export default withMermaid(defineConfig({
         items: [
           { text: 'Configuration', link: '/guide/configuration' },
           { text: 'Away from home', link: '/guide/away-from-home' },
+          { text: 'Sign-in', link: '/guide/sign-in' },
           { text: 'Troubleshooting', link: '/guide/troubleshooting' },
           { text: 'Windows (untested)', link: '/guide/windows' }
         ]

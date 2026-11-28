@@ -1762,3 +1762,15 @@ a.settings-row-link:hover {
   flex: 1 1 auto;
   text-wrap: balance;
 }
+
+.sign-in-settings :is(.settings-row-meta, .settings-hint, .ui-banner) {
+  text-wrap: pretty;
+}
+
+.sign-in-settings .sign-in-repeat-label {
+  margin-top: 12px;
+}
+
+.sign-in-settings .settings-hint + .ui-banner {
+  margin-top: 12px;
+}

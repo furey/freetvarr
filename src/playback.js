@@ -26,7 +26,7 @@ export const PLAY_ROOT = path.join(LIVE_ROOT, 'play')
 export const PLAY_FILE_PATTERN = /^(index\.m3u8|play\.m3u8|play_vtt\.m3u8|seg\d{1,9}\.ts|play\d{1,9}\.vtt)$/
 export const MASTER_PLAYLIST = 'index.m3u8'
 export const MEDIA_PLAYLIST = 'play.m3u8'
-export const PLAY_SESSION_PATTERN = /^[a-f0-9]{16}$/
+export const PLAY_SESSION_PATTERN = /^[a-f0-9]{32}$/
 export const PLAY_SEGMENT_SECONDS = 6
 export const GROWING_SEGMENT_SECONDS = HLS_SEGMENT_SECONDS
 export const RESUME_END_MARGIN_S = 30
@@ -177,7 +177,7 @@ export const createPlaybackSessions = ({
   removeDir = (dir) => fs.rm(dir, { recursive: true, force: true }),
   readText = (file) => fs.readFile(file, 'utf8').catch(() => null),
   now = Date.now,
-  newId = () => crypto.randomBytes(8).toString('hex'),
+  newId = () => crypto.randomBytes(16).toString('hex'),
   rootDir = PLAY_ROOT,
   maxSessions = 2,
   streamsElsewhere = () => [],

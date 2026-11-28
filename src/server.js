@@ -14,6 +14,8 @@ import { EPG_LIMIT, ROW_ACTION_LIMIT, SETUP_CHECK_LIMIT, createRateLimiter } fro
 import { retentionDaysOf, saveMoviesRoot, settingsSaveRefusalOf, tvhTestRequestOf } from './settings-requests.js'
 import { isWelcomeDismissed, setWelcomeDismissed } from './welcome.js'
 import { resolveCsrfSecret } from './csrf-secret.js'
+import { createSignInStore } from './sign-in-store.js'
+import { createSignInGate, mountSignInRoutes, parseTrustedProxies, skipCsrfForApiKey, trustProxyOf } from './sign-in-routes.js'
 import { applyStoredTimeZone, currentTimeZone, resolveTimeZone, timeZoneFromEnv } from './time-zone.js'
 import { matchShowFolder, listShowFolders } from './folder-matcher.js'
 import { ensureShowFolder } from './show-folders.js'
@@ -334,6 +336,18 @@ const loadCsrfSecret = async () => {
   }
 }
 const CSRF_SECRET = await loadCsrfSecret()
+const loadSignInStore = async () => {
+  try {
+    const store = await createSignInStore({ configDir: CONFIG_DIR, envSwitch: process.env.FREETVARR_LOGIN })
+    if (store.turnedOffByEnv && store.hasPassword()) console.warn('[sign-in] FREETVARR_LOGIN=off: sign-in is off until you remove it')
+    return store
+  } catch (err) {
+    console.error(`[sign-in] ${err.message}. Delete that file to turn sign-in off, then start Freetvarr again.`)
+    process.exit(1)
+  }
+}
+const signInStore = await loadSignInStore()
+const TRUSTED_PROXIES = parseTrustedProxies(process.env.FREETVARR_TRUSTED_PROXIES)
 await restrictDatabaseFiles({ dbPath: DB_FILE })
   .catch((err) => console.warn(`[server] cannot restrict the database file modes (${err.code || err.message})`))
 const AD_REMOVAL_MODES = ['off', 'detect', 'cut']
@@ -372,7 +386,8 @@ const hostGate = createHostGate({ allowedHosts, seenHosts, machineNames: MACHINE
 
 const app = express()
 app.disable('x-powered-by')
-app.set('trust proxy', 'loopback')
+app.set('case sensitive routing', true)
+app.set('trust proxy', trustProxyOf(TRUSTED_PROXIES))
 
 app.use(
   helmet({
@@ -447,11 +462,12 @@ app.use(compression())
 app.use(express.json())
 app.use(express.urlencoded({ extended: false }))
 app.use(cookieParser(CSRF_SECRET))
+app.use(createSignInGate({ store: signInStore, trustedProxies: TRUSTED_PROXIES }))
 app.use(observeUserEvents)
 
-const { doubleCsrfProtection, generateToken } = doubleCsrf({
+const { doubleCsrfProtection: doubleCsrfCheck, generateToken } = doubleCsrf({
   getSecret: () => CSRF_SECRET,
-  // Authless LAN service — no per-user session. req.ip flaps under Docker bridge
+  // One CSRF identity for every client, with or without sign-in. req.ip flaps under Docker bridge
   // networking (different gateway between GET that mints and POST that validates),
   // which breaks CSRF in browsers while loopback curl still works.
   getSessionIdentifier: () => 'freetvarr',
@@ -466,6 +482,7 @@ const { doubleCsrfProtection, generateToken } = doubleCsrf({
   },
   size: 32,
 })
+const doubleCsrfProtection = skipCsrfForApiKey(doubleCsrfCheck)
 
 const syncLimiter = createRateLimiter({ limit: 5 })
 
@@ -1375,6 +1392,7 @@ mountRecordingDefaults({ app, csrf: doubleCsrfProtection })
 mountTmdbKey({ app, csrf: doubleCsrfProtection, limiter: epgLimiter })
 mountLabellerKey({ app, csrf: doubleCsrfProtection, limiter: epgLimiter, onKeySaved: () => labelGuideTitles().catch((err) => console.warn(`[labeller] run after key save failed: ${err.message}`)) })
 mountAllowedHosts({ app, csrf: doubleCsrfProtection, limiter: epgLimiter, allowedHosts, seenHosts, machineNames: MACHINE_NAMES })
+mountSignInRoutes({ app, csrf: doubleCsrfProtection, limiter: epgLimiter, store: signInStore, trustedProxies: TRUSTED_PROXIES, build: BUILD_ID })
 mountSearchRoutes({
   app,
   csrf: doubleCsrfProtection,

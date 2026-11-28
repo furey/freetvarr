@@ -1,4 +1,4 @@
-const SYSTEM_ADDRESS_IDS = ['setup', 'health', 'activity', 'series', 'folders', 'log', 'tvheadend', 'reset']
+const SYSTEM_ADDRESS_IDS = ['setup', 'health', 'activity', 'series', 'folders', 'log', 'tvheadend', 'sign-in', 'reset']
 
 const hrefOf = ({ id }) => (SYSTEM_ADDRESS_IDS.includes(id) ? `#/settings/system/${id}` : `#/settings/${id}`)
 
@@ -45,6 +45,7 @@ export const SETTINGS_GROUPS = [
       { id: 'activity', label: 'Activity', view: 'system' },
       { id: 'schedule', label: 'Schedule', view: 'settings', section: 'schedule' },
       { id: 'tvheadend', label: 'TVHeadend', view: 'settings', section: 'tvheadend' },
+      { id: 'sign-in', label: 'Sign-in', view: 'sign-in' },
     ],
   },
   {

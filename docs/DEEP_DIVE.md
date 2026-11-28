@@ -1189,7 +1189,7 @@ Each target must be an absolute path inside the TV, one-off, or movies folder, i
 
 `sweepLibraryStates` (`src/library-files.js`) runs in each sync. For each `done` or `partial` row with a missing file, `library_state` becomes `replaced` (another video with the same `SxxEyy` in the same or a sibling `Season N` folder, stored in `library_replacement`) or `not_in_library`. `POST /api/recordings/:recording_id/library` with `choice: 'include'` resets a `not_in_library` row to `pending` and starts a `manual:import` sync.
 
-`POST /api/reset` needs the body `{ "confirm": "reset" }` (else `400`) and uses `syncLimiter`. It returns `409` while a sync runs. Otherwise `resetFreetvarrData` (`src/reset.js`) deletes all rows of `recordings`, `syncs`, and `shows`, and every setting except `tv_login_username`, `tv_login_password`, `tv_login_auth_code`, `tvh_open_entry_backup`, and `allowed_hosts`. The TV login and the closed open-access entry stay in TVHeadend; the allowed hostnames stay so the reset page still loads through a reverse proxy name. The scheduler then restarts.
+`POST /api/reset` needs the body `{ "confirm": "reset" }` (else `400`) and uses `syncLimiter`. It returns `409` while a sync runs. Otherwise `resetFreetvarrData` (`src/reset.js`) deletes all rows of `recordings`, `syncs`, and `shows`, and every setting except `tv_login_username`, `tv_login_password`, `tv_login_auth_code`, `tvh_open_entry_backup`, and `allowed_hosts`. The TV login and the closed open-access entry stay in TVHeadend; the allowed hostnames stay so the reset page still loads through a reverse proxy name. The sign-in file `login` is outside the database, so the password stays ([Sign-in](#sign-in)). The scheduler then restarts.
 
 ## Live TV
 
@@ -1279,7 +1279,7 @@ When `ffmpeg` exits while the session is still `tuning`, the session restarts it
 
 ### Live session registry
 
-`createLiveSessions` keeps one session per channel, shared by every viewer. A session has a `16`-hex-character id, the plan, the weight, a viewer count, `lastSeenAt`, `lastByteAt`, and `heldUntil`. Playlist, segment, and preflight requests refresh `lastSeenAt`.
+`createLiveSessions` keeps one session per channel, shared by every viewer. A session has a `32`-hex-character id (`16` random bytes), the plan, the weight, a viewer count, `lastSeenAt`, `lastByteAt`, and `heldUntil`. Playlist, segment, and preflight requests refresh `lastSeenAt`.
 
 - `DELETE /api/live/:session` takes one viewer off; the last viewer ends the session.
 - `POST /api/live/:session/hold` keeps the session for `LIVE_TV_BUFFER_MINUTES`; with a buffer of `0` it does nothing, and the `20 s` idle rule ends a session that nobody fetches.
@@ -2280,7 +2280,7 @@ Both generated files are committed. `src/web/styles.css` has no cascade layer, s
 
 ## Security model
 
-[SECURITY.md](https://github.com/furey/freetvarr/blob/main/SECURITY.md) holds the reporting route and the accepted residual risks. Freetvarr has no login. Every protection below assumes a trusted LAN.
+[SECURITY.md](https://github.com/furey/freetvarr/blob/main/SECURITY.md) holds the reporting route and the accepted residual risks. Sign-in is off by default ([Sign-in](#sign-in)). Every protection below assumes a trusted LAN.
 
 ### Response headers
 
@@ -2298,7 +2298,7 @@ Both generated files are committed. `src/web/styles.css` has no cascade layer, s
 | `base-uri`, `form-action`       | `'self'`                                                        |
 
 - `crossOriginEmbedderPolicy` is `false`. `hsts` is `false`; the service uses plain HTTP.
-- `X-Powered-By` is disabled. `trust proxy` is `loopback`.
+- `X-Powered-By` is disabled. `trust proxy` is `loopback` plus the addresses in `FREETVARR_TRUSTED_PROXIES` (`trustProxyOf`), so `req.ip` and the rate limits use the client address behind a trusted proxy. `case sensitive routing` is on, for the app and for the router in `src/web-assets.js`, so `/INDEX.HTML` and `/API/...` match no route.
 - Every response carries [`X-Robots-Tag: noindex, nofollow`](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag#xrobotstag).
 
 ### Host check
@@ -2307,7 +2307,7 @@ A DNS-rebinding page in a LAN browser shares one origin with Freetvarr after the
 
 `app.use(hostGate)` runs directly after the `X-Robots-Tag` middleware, before the `/api` build header, `trackRequests`, compression, the body parsers, `cookieParser`, and every route. `GET` and `HEAD` requests to `/healthz` and `/guide/xmltv.xml` skip the check; both return no settings. Every other path and method is checked.
 
-A hostname here is the name part of the `Host` header, without the port. `normaliseHostname` lowercases it and removes the port, the IPv6 brackets, and one trailing dot. The gate checks the raw `Host` header. When `X-Forwarded-Host` comes from a peer that `trust proxy` (`loopback`) trusts, the gate also checks `req.hostname`, which is then the first `X-Forwarded-Host` value. Both names must pass, so a rebinding page cannot hide its `Host` behind a forged `X-Forwarded-Host: localhost`. A forwarded value with no name, such as `:3733`, is refused. The 403 page leaves out the IP link when the local address is loopback or in `172.16.0.0/12` (a Docker bridge network). `isAllowedHost` accepts a name when any rule matches:
+A hostname here is the name part of the `Host` header, without the port. `normaliseHostname` lowercases it and removes the port, the IPv6 brackets, and one trailing dot. The gate checks the raw `Host` header. When `X-Forwarded-Host` comes from a peer that `trust proxy` trusts (loopback, or an address in `FREETVARR_TRUSTED_PROXIES`), the gate also checks `req.hostname`, which is then the first `X-Forwarded-Host` value. Both names must pass, so a rebinding page cannot hide its `Host` behind a forged `X-Forwarded-Host: localhost`. A forwarded value with no name, such as `:3733`, is refused. The 403 page leaves out the IP link when the local address is loopback or in `172.16.0.0/12` (a Docker bridge network). `isAllowedHost` accepts a name when any rule matches:
 
 | Rule                    | Examples                                                                                    | Why a rebinding attacker cannot use it         |
 | ----------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -2331,6 +2331,44 @@ A refused request gets `Cache-Control: no-store`. When `req.accepts(['json', 'ht
 | `POST /api/allowed-hosts/allow/:name` | None        | Adds one hostname (the Health action); `400` for `*` or an invalid name                                           |
 
 The two write routes use `epgLimiter` and `doubleCsrfProtection`. The gate runs first, so a rebinding page cannot add its own name. Settings → SYSTEM → Setup → **Allowed hostnames** (`src/web/components/allowed-hosts-setting.js`) lists the saved names, then the `.env` names marked `from the .env file`, which the page cannot remove.
+
+### Sign-in
+
+`src/sign-in-store.js` keeps the sign-in state in the file `login` in the config folder (the folder of `DB_PATH`), written with mode `0600` through a temporary file and a rename. Reset does not touch it. The file is JSON:
+
+| Field           | Value                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `password`      | `scrypt$32768$8$1$<salt>$<hash>`: a `16`-byte random salt and a `64`-byte scrypt hash, base64url |
+| `sessionKey`    | `32` random bytes, base64url; the HMAC-SHA256 key of the session cookie                          |
+| `apiKey`        | The SHA-256 digest of the API key, base64url, or `null`                                          |
+| `trustedHeader` | `tailscale-user-login`, `remote-user`, or `null`                                                 |
+
+Sign-in is on when the file holds a password and `FREETVARR_LOGIN` is not `off`, `0`, `false`, or `no`. A file that cannot be read or parsed stops the server with a message that names the file. A new password and **Sign out other devices** replace `sessionKey`, which ends every session.
+
+`createSignInGate` (`src/sign-in-routes.js`) runs directly after `cookieParser` and before `observeUserEvents` and every route. With sign-in off it passes every request. Otherwise it first deletes the `tailscale-user-login` and `remote-user` headers from a request whose socket address is not trusted, so no route sees them. It then signs a request in by the first of these that matches, sets `req.signedInVia`, and passes it:
+
+1. `Authorization: Bearer <key>` whose digest equals `apiKey` (`via: 'key'`).
+2. The `trustedHeader` header, not empty, when `req.socket.remoteAddress` is loopback or in `FREETVARR_TRUSTED_PROXIES` (`via: 'header'`; `req.signedInAs` holds the value). The check uses the socket address, not `req.ip`, so `X-Forwarded-For` cannot change it.
+3. The cookie `freetvarr.session`, `<issuedAt>.<HMAC of issuedAt>`, younger than `180` days (`via: 'cookie'`). A cookie older than `24 h` gets a fresh one, so a device stays signed in for `180` days after its last visit.
+
+A request that is not signed in passes only on a canonical path: one that `path.posix.normalize` leaves the same, in lowercase, with no `%` or `\`. The open paths are `GET` or `HEAD` of `/healthz`, `/guide/xmltv.xml`, `/login`, `/api/live/<32 hex>/<file>`, `/api/play/<32 hex>/<file>`, and any path outside `/api/` with a file extension other than `.html`; and `POST /login`. A page load of any other path gets `302` to `/login`, so `/` and `/index.html` (the page shell, with its health and time-zone metas) are never sent before sign-in. Every other request gets `401` with `{ error, code: 'sign-in-required' }`. `apiCall` and the CSRF token fetch in `src/web/shared/api.js` send the page to `/login` on that code.
+
+`GET /login` sends a page with no scripts from `src/sign-in-page.js`, built from the app style sheets. `POST /login` takes the form field `password`, refuses `Sec-Fetch-Site` other than `same-origin` or `none` with `403`, and allows `5` tries a minute per client. A right password sets the session cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when `req.secure`, `Max-Age` `180` days) and redirects to `/` with `303`. A wrong one sends the page again with `401`.
+
+`doubleCsrfProtection` is `skipCsrfForApiKey(doubleCsrfCheck)`: a request signed in with the API key skips the CSRF check.
+
+| Route                               | Body           | Result                                                                                                                               |
+| ----------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/sign-in`                  | None           | `{ on, password_set, turned_off_by_env, api_key_set, trusted_header, trusted_headers, signed_in_via, signed_in_as, proxy_identity }` |
+| `PUT /api/sign-in/password`         | `{ password }` | Sets the password (`8–256` characters, else `400`), replaces `sessionKey`, and signs this browser in                                 |
+| `DELETE /api/sign-in`               | None           | Deletes the file and the cookie                                                                                                      |
+| `POST /api/sign-in/sign-out-others` | None           | Replaces `sessionKey` and signs this browser in again                                                                                |
+| `POST /api/sign-in/api-key`         | None           | Makes a `32`-byte key and returns it once as `api_key`                                                                               |
+| `DELETE /api/sign-in/api-key`       | None           | Deletes the key                                                                                                                      |
+| `PUT /api/sign-in/trusted-header`   | `{ header }`   | Saves `tailscale-user-login`, `remote-user`, or an empty value; `400` for any other                                                  |
+| `POST /api/sign-out`                | None           | Deletes the cookie and returns `{ path: '/login' }`                                                                                  |
+
+The write routes use `epgLimiter` and `doubleCsrfProtection`, and refuse a request signed in with the API key with `403`. The routes that need a password answer `409` without one. While a password is set and `FREETVARR_LOGIN` is not off, `PUT /api/sign-in/password`, `DELETE /api/sign-in`, `POST /api/sign-in/api-key`, and `PUT /api/sign-in/trusted-header` also need the body field `current_password`; a missing or wrong one gets `403` with `code: 'current-password-wrong'`, and these checks allow `5` tries a minute per client. Settings → SYSTEM → **Sign-in** (`src/web/views/sign-in-settings-view.js`) shows them. The guide page is [Sign-in](/guide/sign-in).
 
 ### CSRF
 
@@ -2358,13 +2396,14 @@ The secret comes from `CSRF_SECRET` when set; a value under `32` characters logs
 | `guideFeedLimiter`                           | `10`       | `GET /guide/xmltv.xml`                                                                                                                                                                         |
 | `ratingsLimiter`                             | `240`      | Ratings, credits, artwork-choice reads                                                                                                                                                         |
 | `showImageLimiter`                           | `1200`     | `GET /api/epg/show-image`                                                                                                                                                                      |
+| Sign-in tries                                | `5`        | `POST /login`; a refused try gets the sign-in page with `429`                                                                                                                                  |
 
 ### Errors and paths
 
 - The terminal error handler responds with `err.statusCode`, `err.status`, or `500` and `{ "error": <message> }`. It never sends a stack trace.
 - A `process.on('unhandledRejection')` handler logs the reason and does not exit.
 - `POST /api/shows` and `PATCH /api/shows/:id` reject `dest_folder` and `season_template` values that start with `/` or `\` or contain `..`, and an empty, blank, or `.` `show_pattern` or `dest_folder` (`showFieldErrorOf` in `src/show-fields.js`). Import paths go through `guardWithinRoot`.
-- Live and playback file routes accept only a `16`-hex session id and the HLS file names.
+- Live and playback file routes accept only a `32`-hex session id and the HLS file names.
 - Library delete checks each target against the library roots with `realpath` and `lstat` ([Library delete](#library-delete)).
 - `POST /api/settings` checks each root it changes (`rootSettingsProblem` in `src/path-check.js`). `media_root`, `oneoff_root`, `movies_root`, and `recordings_root` must be absolute, existing folders, and not `/`, `/etc`, `/proc`, `/sys`, `/dev`, `/app`, the config folder, a folder inside it, or a parent of it. `tvh_recordings_path` must be absolute and not `/`. A failure gives `400` with `{ field, error }` and saves nothing.
 - Image routes send only JPEG, PNG, WebP, or GIF, with the type read from the image bytes, never from the upstream header, and add `Content-Security-Policy: default-src 'none'; sandbox`. Anything else answers `404`. TVHeadend images and channel logos may be SVG (up to `1 MB`); `createThumbnailStore` renders an SVG with `sharp` to WebP at the requested width, with the density capped between `1` and `2400` dpi, so only raster pixels leave Freetvarr. An SVG with a filter (a `<filter>` element, or a `filter` attribute or style) is refused unrendered. SVG renders run one at a time (`createRenderQueue`), with up to `20` waiting; a request past that answers `404` and is not marked as failed. Any other body that holds an `<svg>` tag never reaches `sharp`. A thumbnail that cannot be resized gives no image, and the store skips that thumbnail for `10` min.
@@ -2423,6 +2462,8 @@ Process code reads these variables. For path variables, a stored setting wins, t
 | `LIVE_TV_MAX_SESSIONS`                     | Unset                                                                 | Cap on live streams and recording playbacks ([Stream limit](#stream-limit))                                                                                                                                                                                   |
 | `IMAGE_CACHE_MAX_MB`                       | `100`                                                                 | Megabytes of resized images in `image-cache/`                                                                                                                                                                                                                 |
 | `FREETVARR_ALLOWED_HOSTS`                  | Unset                                                                 | Extra names Freetvarr answers to, joined with the setting `allowed_hosts` ([Host check](#host-check))                                                                                                                                                         |
+| `FREETVARR_LOGIN`                          | Unset                                                                 | `off`, `0`, `false`, or `no` turns sign-in off and keeps the password ([Sign-in](#sign-in))                                                                                                                                                                   |
+| `FREETVARR_TRUSTED_PROXIES`                | Unset                                                                 | Addresses, separated by commas or spaces, whose sign-in proxy header Freetvarr reads, with loopback ([Sign-in](#sign-in))                                                                                                                                     |
 | `PATH`                                     | System                                                                | The health checks search it for `comskip`, `ffmpeg`, and `ffprobe`                                                                                                                                                                                            |
 
 `NODE_ENV` is `production` in the image and in compose; Express reads it, `src/` does not.
