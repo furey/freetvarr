@@ -1,0 +1,50 @@
+.sign-in-page {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+}
+
+@media (display-mode: standalone) {
+  .sign-in-page {
+    min-height: 100lvh;
+  }
+}
+
+.sign-in-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 400px;
+  margin: 0;
+}
+
+.sign-in-mark {
+  margin-bottom: 20px;
+}
+
+.sign-in-title {
+  text-wrap: balance;
+}
+
+.sign-in-lede {
+  margin: 8px 0 24px;
+  text-wrap: pretty;
+}
+
+.sign-in-submit {
+  align-self: stretch;
+  margin-top: 16px;
+}
+
+.sign-in-hint {
+  margin-top: 16px;
+  text-wrap: pretty;
+}
+
+.sign-in-hint a {
+  color: var(--color-text-1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

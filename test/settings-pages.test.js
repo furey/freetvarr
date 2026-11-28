@@ -38,7 +38,7 @@ test('SETTINGS_GROUPS: each group lists its pages in order', () => {
   assert.deepEqual(labelsOf('about'), ['About Freetvarr', 'System diagram'])
   assert.deepEqual(labelsOf('watching'), ['Playback', 'Channels', 'Guide', 'Film and TV info', 'For you', 'Watch on TV'])
   assert.deepEqual(labelsOf('recording'), ['Series rules', 'Title matches', 'Media library', 'Ad removal', 'Plex', 'Sonarr and Radarr', 'Recording log'])
-  assert.deepEqual(labelsOf('system'), ['Setup', 'Health', 'Activity', 'Schedule', 'TVHeadend'])
+  assert.deepEqual(labelsOf('system'), ['Setup', 'Health', 'Activity', 'Schedule', 'TVHeadend', 'Sign-in'])
   assert.deepEqual(labelsOf('danger'), ['Reset'])
 })
 
@@ -72,6 +72,7 @@ test('SETTINGS_GROUPS: every page keeps the address it had before the regrouping
     activity: '#/settings/system/activity',
     setup: '#/settings/system/setup',
     tvheadend: '#/settings/system/tvheadend',
+    'sign-in': '#/settings/system/sign-in',
     schedule: '#/settings/schedule',
     reset: '#/settings/system/reset',
   })

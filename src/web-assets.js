@@ -6,7 +6,7 @@ import { cacheControlFor, stampAssetUrls, stampIndexHtml } from './build-id.js'
 export const webAssets = async ({ webRoot, build, nodeModules, pageHealth = async () => null, pageTimeZone = () => null, pageGuideNotice = () => null }) => {
   const preloads = await staticImportGraph({ webRoot, entry: BOOT_MODULE })
   const cacheControlOf = (req) => cacheControlFor({ requestedBuild: req.query.v, build })
-  const router = express.Router()
+  const router = express.Router({ caseSensitive: true })
   for (const [url, file] of Object.entries(VENDOR_FILES)) {
     router.get(url, (req, res) => res.sendFile(path.join(nodeModules, file), {
       headers: { 'Cache-Control': cacheControlOf(req) },

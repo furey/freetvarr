@@ -133,6 +133,12 @@ services:
       # .localhost, .local, .lan, .home, .home.arpa, .internal, .localdomain,
       # and .corp always work. Freetvarr refuses any other name with 403.
       - FREETVARR_ALLOWED_HOSTS=${FREETVARR_ALLOWED_HOSTS:-}
+      # off turns sign-in off without deleting the password, e.g. when the
+      # password is forgotten. Empty keeps the choice in Settings.
+      - FREETVARR_LOGIN=${FREETVARR_LOGIN:-}
+      # Addresses of sign-in proxies on other computers, separated by commas,
+      # e.g. 192.168.1.20. A proxy on this computer is always trusted.
+      - FREETVARR_TRUSTED_PROXIES=${FREETVARR_TRUSTED_PROXIES:-}
       # Where the "Auto-detect token" button reads Plex's Preferences.xml. Empty
       # unless PLEX_PREFS_PATH is set, which makes Freetvarr read the plex
       # profile's settings folder.

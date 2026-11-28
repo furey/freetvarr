@@ -7,7 +7,7 @@ description: >-
 
 # Away from home
 
-Freetvarr has no login: anyone who can reach its port can watch, record, and change its settings, including its [TVHeadend](https://tvheadend.org/) login. So reach it from outside your home only through a private network that you control, such as [Tailscale](https://tailscale.com/), or through a sign-in that runs in front of it. Never forward a port on your router to Freetvarr.
+Freetvarr asks for no password unless you turn on [Sign-in](/guide/sign-in): anyone who can reach its port can watch, record, and change its settings, including its [TVHeadend](https://tvheadend.org/) login. So reach it from outside your home only through a private network that you control, such as [Tailscale](https://tailscale.com/), or through a sign-in that runs in front of it. Never forward a port on your router to Freetvarr.
 
 Tailscale is a VPN (a private, encrypted link between your devices). You install it on each device and sign in with one account. Those devices then form your tailnet (your private Tailscale network), and they reach each other from anywhere, as if they were at home. Nothing on the tailnet is reachable from the internet.
 
@@ -49,6 +49,8 @@ The home address, such as `http://192.168.1.10:3733`, does not work away from ho
 ## Tailscale with an HTTPS name
 
 A small Tailscale container runs next to Freetvarr. It joins your tailnet as its own device, named `freetvarr`, and serves `https://freetvarr.tail1234.ts.net` with a real certificate. Each request it receives goes on to Freetvarr at `http://127.0.0.1:3733` on the same computer. Only devices on your tailnet can open the address.
+
+With [Sign-in](/guide/sign-in) turned on, pick **Tailscale** in Settings → SYSTEM → **Sign-in** → **Trust the sign-in of**. People on your tailnet then skip the password, because the container tells Freetvarr who they are.
 
 ```mermaid
 flowchart TD
@@ -230,7 +232,7 @@ To stop serving, run `sudo tailscale serve --https=443 off`. Other Tailscale Ser
 
 [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) gives Freetvarr a public HTTPS address on a domain you own, such as `https://tv.example.com`, with no port forwarding. Any device can open that address, with no Tailscale.
 
-Anyone on the internet can also open it, and Freetvarr has no login. So put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/) in front of it: a sign-in that Cloudflare runs before any request reaches Freetvarr. Do not use a tunnel without Access. Add the name to Settings → SYSTEM → Setup → **Allowed hostnames**.
+Anyone on the internet can also open it. So put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/) in front of it: a sign-in that Cloudflare runs before any request reaches Freetvarr. Do not use a tunnel without Access, even with Freetvarr's own [Sign-in](/guide/sign-in) turned on; that password alone does not protect a public address. Add the name to Settings → SYSTEM → Setup → **Allowed hostnames**.
 
 Tailscale is the better choice for most people:
 
@@ -247,4 +249,4 @@ With [AirPlay](/guide/player#airplay), the TV loads the video itself, from the a
 
 ## Port forwarding
 
-Never forward a port on your router to Freetvarr, and never put it behind a public reverse proxy without a sign-in in front. Freetvarr has no login, so anyone who finds the address can see everything and change its settings, including the TVHeadend, Sonarr, and Radarr credentials that it holds ([Security](https://github.com/furey/freetvarr#security)).
+Never forward a port on your router to Freetvarr, and never put it behind a public reverse proxy without a sign-in in front. Freetvarr's optional [Sign-in](/guide/sign-in) is a household password for a home network, not protection for a public address. Without a sign-in in front, anyone who finds the address can see everything and change its settings, including the TVHeadend, Sonarr, and Radarr credentials that it holds ([Security](https://github.com/furey/freetvarr#security)).

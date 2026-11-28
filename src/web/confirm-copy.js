@@ -59,10 +59,31 @@ export const resetConfirm = ({ mediaRoot }) => ({
       + ' and so do the recordings and settings in TVHeadend.',
     'The first sync after setup imports the recordings still in TVHeadend again.',
     'Freetvarr keeps the TV login it made. You can still delete it, or restore open access, after setup.',
-    'Freetvarr also keeps the Allowed hostnames.',
+    'Freetvarr also keeps the Allowed hostnames and the sign-in password.',
     'You cannot undo this.',
   ],
   confirmLabel: 'Reset Freetvarr',
   busyLabel: 'Resetting…',
   danger: true,
+})
+
+export const signInOffConfirm = () => ({
+  title: 'Turn off sign-in?',
+  body: [
+    'Freetvarr deletes the password, the API key, and the sign-in proxy choice.',
+    'Anyone who can reach Freetvarr can then use it with no password.',
+  ],
+  confirmLabel: 'Turn off sign-in',
+  busyLabel: 'Turning off…',
+  danger: true,
+})
+
+export const newApiKeyConfirm = () => ({
+  title: 'Make a new API key?',
+  body: [
+    'The old key stops working at once.',
+    'Enter the new key in each app that used the old one.',
+  ],
+  confirmLabel: 'Make a new key',
+  busyLabel: 'Making…',
 })

@@ -19,6 +19,7 @@ import { RecordingsView } from '/views/recordings-view.js'
 import { SeriesView } from '/views/series-view.js'
 import { SettingsView } from '/views/settings-view.js'
 import { SetupSettingsView } from '/views/setup-settings-view.js'
+import { SignInSettingsView } from '/views/sign-in-settings-view.js'
 import { SuggestionsSettingsView } from '/views/suggestions-settings-view.js'
 import { SystemDiagramView } from '/views/system-diagram-view.js'
 
@@ -45,6 +46,7 @@ const PAGE_INTROS = {
   guide: 'Where the TV guide listings come from, and how each source is doing.',
   'for-you': 'For you picks shows from the guide based on what this household watches and records.',
   diagram: 'Select a component to see its function, whether it is required, and its settings.',
+  'sign-in': 'An optional household password, an API key for apps, and the sign-in proxy.',
   about: 'Records free-to-air TV from your TVHeadend-compatible tuner and saves it where your media player finds it.',
 }
 
@@ -98,6 +100,7 @@ export const SettingsShell = {
       if (page.value?.view === 'channels') return { view: ChannelsSettingsView, props: {} }
       if (page.value?.view === 'guide') return { view: GuideSettingsView, props: {} }
       if (page.value?.view === 'diagram') return { view: SystemDiagramView, props: {} }
+      if (page.value?.view === 'sign-in') return { view: SignInSettingsView, props: {} }
       return { view: SettingsView, props: { section: page.value?.section } }
     })
     const ownHeader = computed(() => PAGES_WITH_OWN_HEADER.includes(page.value?.id))

@@ -24,7 +24,7 @@ export const MEDIA_PLAYLIST = 'live.m3u8'
 export const CAPTIONS_PLAYLIST = 'live_vtt.m3u8'
 export const LIVE_FILE_PATTERN =
   /^(index\.m3u8|live\.m3u8|live_vtt\.m3u8|seg\d{1,9}\.ts|live\d{1,9}\.vtt)$/
-export const LIVE_SESSION_PATTERN = /^[a-f0-9]{16}$/
+export const LIVE_SESSION_PATTERN = /^[a-f0-9]{32}$/
 export const CONFLICT_WINDOW_MS = 60 * 60 * 1000
 export const HLS_SEGMENT_SECONDS = 2
 export const HLS_INIT_SEGMENT_SECONDS = 1
@@ -330,7 +330,7 @@ export const createLiveSessions = ({
   removeDir = (dir) => fs.rm(dir, { recursive: true, force: true }),
   readText = (file) => fs.readFile(file, 'utf8').catch(() => null),
   now = Date.now,
-  newId = () => crypto.randomBytes(8).toString('hex'),
+  newId = () => crypto.randomBytes(16).toString('hex'),
   rootDir = LIVE_ROOT,
   maxSessions = 2,
   streamsElsewhere = () => [],

@@ -17,6 +17,8 @@ export const failureText = ({ action, err }) => {
 
 export const isHostRefusal = ({ status, data }) => status === 403 && data?.code === HOST_NOT_ALLOWED
 
+export const isSignInRequired = ({ status, data }) => status === 401 && data?.code === SIGN_IN_REQUIRED
+
 export const responseErrorOf = ({ status, data = {} }) => Object.assign(new Error(messageOf({ status, data })), {
   code: data.code || (status === 429 ? 'rate-limited' : null),
   stage: data.stage || null,
@@ -26,5 +28,6 @@ export const responseErrorOf = ({ status, data = {} }) => Object.assign(new Erro
 
 const STANDALONE_CODES = ['offline', 'rate-limited']
 const HOST_NOT_ALLOWED = 'host-not-allowed'
+const SIGN_IN_REQUIRED = 'sign-in-required'
 
 const messageOf = ({ status, data }) => data.error || data.reason || (status === 429 ? RATE_LIMITED_MESSAGE : `HTTP ${status}`)
