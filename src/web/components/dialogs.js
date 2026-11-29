@@ -24,6 +24,7 @@ export const ConfirmDialog = {
           </div>
         </div>
         <p v-if="dialog.note" class="confirm-dialog-line text-ink-mute text-sm"><rich-text :text="dialog.note" /></p>
+        <slot />
       </div>
       <template v-if="dialog" #footer>
         <button type="button" :class="['ui-button', 'ui-button-block', dialog.danger ? 'ui-button-destructive' : 'ui-button-primary', { 'is-pending': busy }]"

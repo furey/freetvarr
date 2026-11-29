@@ -1,15 +1,18 @@
-import { ref, computed, onMounted } from '/vendor/vue.esm-browser.prod.js'
+import { ref, computed, nextTick, onMounted } from '/vendor/vue.esm-browser.prod.js'
 import { holdAtLeast } from '/pending.js'
 import { api } from '/shared/api.js'
 import { makeStatus } from '/shared/path-check.js'
 import { toast } from '/shared/toast.js'
-import { useConfirm } from '/components/dialogs.js'
-import { newApiKeyConfirm, signInOffConfirm } from '/confirm-copy.js'
-import { CURRENT_PASSWORD_WRONG, MIN_PASSWORD_LENGTH, proxyChoicesOf, proxyIdentityText, signInStateText } from '/sign-in-text.js'
+import { signInGuardDialog } from '/confirm-copy.js'
+import { loadSignInState, signInLoadError, signInState } from '/shared/sign-in-state.js'
+import { MIN_PASSWORD_LENGTH, PASSWORDS_DIFFER_MESSAGE, guardBodyOf, guardProblemOf, keepsGuardOpen, passwordFieldsOf, proxyChoicesOf, proxyIdentityText, signInStateText } from '/sign-in-text.js'
 
 export const SignInSettingsView = {
   template: `
-    <div v-page-reveal class="settings-page sign-in-settings">
+    <div v-if="!loaded && loadError" class="settings-page sign-in-settings">
+      <p class="ui-banner is-error" role="alert">Freetvarr could not read the sign-in settings: {{ loadError }}</p>
+    </div>
+    <div v-else-if="loaded" v-page-reveal class="settings-page sign-in-settings">
       <p v-if="state.turned_off_by_env" class="ui-banner is-info">
         Sign-in is off because the .env file sets FREETVARR_LOGIN=off. Set a new password here if you forgot the old one, then remove that line and recreate the Freetvarr container.
       </p>
@@ -25,18 +28,11 @@ export const SignInSettingsView = {
               </span>
             </toggle-switch>
           </div>
-          <div v-if="needsCurrent" class="settings-row" data-setting="sign-in-current-password">
-            <label class="field-label" for="sign-in-current-password">Current password</label>
-            <input id="sign-in-current-password" type="password" :class="['field-input', { 'is-invalid': currentStatusText }]"
-              v-model="currentPassword" autocomplete="current-password" spellcheck="false" :disabled="Boolean(busy)" @input="currentStatusText = ''" />
-            <p v-if="currentStatusText" class="status-readout field-status err" role="status">{{ currentStatusText }}</p>
-            <p class="settings-hint">Needed to change the password, turn off sign-in, make an API key, or change the sign-in proxy.</p>
-          </div>
           <div v-if="askForPassword" class="settings-row">
-            <label class="field-label" for="sign-in-new-password">{{ state.password_set ? 'New password' : 'Password' }}</label>
+            <label class="field-label" for="sign-in-new-password">{{ fields.password }}</label>
             <input id="sign-in-new-password" type="password" :class="['field-input', { 'is-invalid': statusKind === 'err' && statusText }]"
               v-model="password" autocomplete="new-password" spellcheck="false" :disabled="Boolean(busy)" @keydown.enter.prevent="savePassword" />
-            <label class="field-label sign-in-repeat-label" for="sign-in-repeat-password">Confirm new password</label>
+            <label class="field-label sign-in-repeat-label" for="sign-in-repeat-password">{{ fields.confirm }}</label>
             <input id="sign-in-repeat-password" type="password" :class="['field-input', { 'is-invalid': statusKind === 'err' && statusText }]"
               v-model="repeat" autocomplete="new-password" spellcheck="false" :disabled="Boolean(busy)" @keydown.enter.prevent="savePassword" />
             <p v-if="statusText" :class="['status-readout', 'field-status', statusKind]" role="status">{{ statusText }}</p>
@@ -95,78 +91,107 @@ export const SignInSettingsView = {
           </div>
         </div>
       </template>
-      <confirm-dialog :open="Boolean(confirming)" :dialog="confirming?.dialog" :icon="confirming?.icon"
-        :busy="confirmBusy" @confirm="runConfirmed" @cancel="closeConfirm" />
+      <confirm-dialog :open="Boolean(guard)" :dialog="guard?.dialog" :busy="guardBusy" @confirm="submitGuard" @cancel="closeGuard">
+        <div v-if="guard?.needsPassword" class="sign-in-guard-field">
+          <label class="field-label" for="sign-in-guard-password">Current password</label>
+          <input ref="guardInput" id="sign-in-guard-password" type="password" :class="['field-input', { 'is-invalid': guardError }]"
+            v-model="guardPassword" autocomplete="current-password" spellcheck="false" :disabled="guardBusy"
+            :aria-invalid="Boolean(guardError)" @input="guardError = ''" @keydown.enter.prevent="submitGuard" />
+          <p v-if="guardError" class="status-readout field-status err" role="alert">{{ guardError }}</p>
+        </div>
+      </confirm-dialog>
     </div>
   `,
   setup() {
-    const state = ref({})
+    const state = computed({
+      get: () => signInState.value ?? {},
+      set: (next) => { signInState.value = next },
+    })
+    const loaded = computed(() => signInState.value !== null)
     const wantsPassword = ref(false)
     const password = ref('')
     const repeat = ref('')
     const busy = ref('')
     const newKey = ref('')
-    const currentPassword = ref('')
-    const currentStatusText = ref('')
+    const guard = ref(null)
+    const guardPassword = ref('')
+    const guardError = ref('')
+    const guardBusy = ref(false)
+    const guardInput = ref(null)
     const [statusText, statusKind, setStatus, clearStatus] = makeStatus()
-    const { confirming, confirmBusy, askConfirm, closeConfirm, runConfirmed } = useConfirm()
 
-    const needsCurrent = computed(() => Boolean(state.value.password_set) && !state.value.turned_off_by_env)
-    const withCurrent = (body = {}) => (needsCurrent.value ? { ...body, current_password: currentPassword.value } : body)
-    const hasCurrent = () => {
-      if (!needsCurrent.value || currentPassword.value) return true
-      currentStatusText.value = 'Type the current password first.'
-      return false
-    }
-    const noteCurrentError = (err) => {
-      if (err.code !== CURRENT_PASSWORD_WRONG) return false
-      currentStatusText.value = err.message
-      return true
-    }
-    const afterGuardedWrite = () => {
-      currentPassword.value = ''
-      currentStatusText.value = ''
-    }
+    const fields = computed(() => passwordFieldsOf(state.value))
     const askForPassword = computed(() => Boolean(state.value.password_set) || wantsPassword.value)
-    const stateText = computed(() => signInStateText(state.value))
+    const stateText = computed(() => signInStateText(state.value, { choosing: wantsPassword.value }))
     const proxyChoices = computed(() => proxyChoicesOf(state.value.trusted_headers))
     const identityText = computed(() => proxyIdentityText(state.value.proxy_identity))
 
-    const runAs = async (action, task) => {
-      busy.value = action
+    const focusGuardInput = () => requestAnimationFrame(() => requestAnimationFrame(() => guardInput.value?.focus({ preventScroll: true })))
+
+    const askGuarded = ({ dialog, run }) => {
+      guardPassword.value = ''
+      guardError.value = ''
+      guard.value = { dialog, run, needsPassword: fields.value.current }
+      if (fields.value.current) nextTick(focusGuardInput)
+    }
+
+    const closeGuard = () => {
+      if (guardBusy.value) return
+      guard.value = null
+      guardPassword.value = ''
+      guardError.value = ''
+    }
+
+    const submitGuard = async () => {
+      if (!guard.value || guardBusy.value) return
+      const problem = guardProblemOf({ needsPassword: guard.value.needsPassword, typed: guardPassword.value })
+      if (problem) {
+        guardError.value = problem
+        return
+      }
+      guardBusy.value = true
       try {
-        return await holdAtLeast({ task })
-      } finally {
-        busy.value = ''
+        await holdAtLeast({ task: () => guard.value.run(guardBodyOf({ needsPassword: guard.value.needsPassword, typed: guardPassword.value })) })
+        guardBusy.value = false
+        closeGuard()
+      } catch (err) {
+        guardBusy.value = false
+        if (keepsGuardOpen(err)) {
+          guardError.value = err.message
+          guardPassword.value = ''
+          focusGuardInput()
+          return
+        }
+        const failure = guard.value.dialog?.failure
+        closeGuard()
+        toast({ text: `${failure ?? 'Not saved'}: ${err.message}`, kind: 'error' })
       }
     }
 
-    const savePassword = async () => {
+    const savePassword = () => {
       if (busy.value || !password.value) return
-      if (password.value !== repeat.value) return setStatus('The two passwords are different. Type them again.', 'err', 0)
-      if (!hasCurrent()) return
+      if (password.value !== repeat.value) return setStatus(PASSWORDS_DIFFER_MESSAGE, 'err', 0)
+      clearStatus()
       const wasSet = Boolean(state.value.password_set)
-      try {
-        state.value = await runAs('save', () => api('PUT', '/api/sign-in/password', withCurrent({ password: password.value })))
+      const run = async (body = {}) => {
+        state.value = await api('PUT', '/api/sign-in/password', { ...body, password: password.value })
         password.value = ''
         repeat.value = ''
-        afterGuardedWrite()
-        clearStatus()
+        wantsPassword.value = false
         toast({ text: wasSet ? 'Changed the password' : 'Sign-in is on. This device stays signed in.' })
-      } catch (err) {
-        if (!noteCurrentError(err)) setStatus(err.message, 'err', 0)
       }
+      if (!wasSet) return runAlone({ action: 'save', run, onError: (err) => setStatus(err.message, 'err', 0) })
+      askGuarded({ dialog: signInGuardDialog({ action: 'change-password' }), run })
     }
 
-    const turnOff = async () => {
+    const runAlone = async ({ action, run, onError }) => {
+      busy.value = action
       try {
-        state.value = await runAs('off', () => api('DELETE', '/api/sign-in', withCurrent()))
-        afterGuardedWrite()
-        wantsPassword.value = false
-        newKey.value = ''
-        toast({ text: 'Sign-in is off. Freetvarr opens with no password.' })
+        await holdAtLeast({ task: run })
       } catch (err) {
-        if (!noteCurrentError(err)) toast({ text: `Sign-in not turned off: ${err.message}`, kind: 'error' })
+        onError(err)
+      } finally {
+        busy.value = ''
       }
     }
 
@@ -182,17 +207,41 @@ export const SignInSettingsView = {
         clearStatus()
         return
       }
-      if (hasCurrent()) askConfirm({ dialog: signInOffConfirm(), run: turnOff })
+      askGuarded({
+        dialog: signInGuardDialog({ action: 'turn-off' }),
+        run: async (body) => {
+          state.value = await api('DELETE', '/api/sign-in', body)
+          wantsPassword.value = false
+          newKey.value = ''
+          toast({ text: 'Sign-in is off. Freetvarr opens with no password.' })
+        },
+      })
     }
 
-    const signOutOthers = async () => {
-      try {
-        state.value = await runAs('others', () => api('POST', '/api/sign-in/sign-out-others'))
+    const saveProxy = (header) => askGuarded({
+      dialog: signInGuardDialog({ action: 'proxy', header }),
+      run: async (body) => {
+        state.value = await api('PUT', '/api/sign-in/trusted-header', { ...body, header })
+      },
+    })
+
+    const askNewKey = () => askGuarded({
+      dialog: signInGuardDialog({ action: 'api-key', replacing: Boolean(state.value.api_key_set) }),
+      run: async (body) => {
+        const { api_key: key, ...next } = await api('POST', '/api/sign-in/api-key', body)
+        state.value = next
+        newKey.value = key
+      },
+    })
+
+    const signOutOthers = () => runAlone({
+      action: 'others',
+      run: async () => {
+        state.value = await api('POST', '/api/sign-in/sign-out-others')
         toast({ text: 'Signed out every other device' })
-      } catch (err) {
-        toast({ text: `Devices not signed out: ${err.message}`, kind: 'error' })
-      }
-    }
+      },
+      onError: (err) => toast({ text: `Devices not signed out: ${err.message}`, kind: 'error' }),
+    })
 
     const signOut = async () => {
       try {
@@ -203,51 +252,23 @@ export const SignInSettingsView = {
       }
     }
 
-    const saveProxy = async (header) => {
-      if (!hasCurrent()) return
-      try {
-        state.value = await runAs('proxy', () => api('PUT', '/api/sign-in/trusted-header', withCurrent({ header })))
-        afterGuardedWrite()
-      } catch (err) {
-        if (!noteCurrentError(err)) toast({ text: `Sign-in proxy not saved: ${err.message}`, kind: 'error' })
-      }
-    }
-
-    const makeKey = async () => {
-      try {
-        const { api_key: key, ...next } = await runAs('key', () => api('POST', '/api/sign-in/api-key', withCurrent()))
-        state.value = next
-        newKey.value = key
-        afterGuardedWrite()
-      } catch (err) {
-        if (!noteCurrentError(err)) toast({ text: `API key not made: ${err.message}`, kind: 'error' })
-      }
-    }
-
-    const askNewKey = () => {
-      if (!hasCurrent()) return
-      if (!state.value.api_key_set) return makeKey()
-      askConfirm({ dialog: newApiKeyConfirm(), icon: 'refresh-icon', run: makeKey })
-    }
-
-    const deleteKey = async () => {
-      try {
-        state.value = await runAs('delete-key', () => api('DELETE', '/api/sign-in/api-key'))
+    const deleteKey = () => runAlone({
+      action: 'delete-key',
+      run: async () => {
+        state.value = await api('DELETE', '/api/sign-in/api-key')
         newKey.value = ''
         toast({ text: 'Deleted the API key' })
-      } catch (err) {
-        toast({ text: `API key not deleted: ${err.message}`, kind: 'error' })
-      }
-    }
-
-    onMounted(async () => {
-      state.value = await api('GET', '/api/sign-in').catch(() => ({}))
+      },
+      onError: (err) => toast({ text: `API key not deleted: ${err.message}`, kind: 'error' }),
     })
 
+    onMounted(loadSignInState)
+
     return {
-      state, needsCurrent, currentPassword, currentStatusText, askForPassword, stateText, proxyChoices, identityText, password, repeat, busy, newKey,
-      statusText, statusKind, minLength: MIN_PASSWORD_LENGTH, onToggle, savePassword, signOutOthers, signOut,
-      saveProxy, askNewKey, deleteKey, confirming, confirmBusy, closeConfirm, runConfirmed,
+      state, loaded, loadError: signInLoadError, fields, askForPassword, stateText, proxyChoices, identityText,
+      password, repeat, busy, newKey, statusText, statusKind, minLength: MIN_PASSWORD_LENGTH,
+      guard, guardPassword, guardError, guardBusy, guardInput,
+      onToggle, savePassword, signOutOthers, signOut, saveProxy, askNewKey, deleteKey, submitGuard, closeGuard,
     }
   },
 }

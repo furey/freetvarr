@@ -20,6 +20,7 @@ import { SeriesView } from '/views/series-view.js'
 import { SettingsView } from '/views/settings-view.js'
 import { SetupSettingsView } from '/views/setup-settings-view.js'
 import { SignInSettingsView } from '/views/sign-in-settings-view.js'
+import { loadSignInState } from '/shared/sign-in-state.js'
 import { SuggestionsSettingsView } from '/views/suggestions-settings-view.js'
 import { SystemDiagramView } from '/views/system-diagram-view.js'
 
@@ -108,7 +109,10 @@ export const SettingsShell = {
     const healthBadge = computed(() => healthBadgeOf(health.value))
     const healthRowName = computed(() => healthRowNameOf({ label: 'Health', badge: healthBadge.value, sentence: health.value.sentence }))
     let stopWatchingJobs = () => {}
-    onMounted(() => { stopWatchingJobs = watchRunningJobs() })
+    onMounted(() => {
+      stopWatchingJobs = watchRunningJobs()
+      loadSignInState()
+    })
     onUnmounted(() => stopWatchingJobs())
     const canReplayIntro = !prefersReducedMotion()
     const replayIntro = () => playBrandIntro()

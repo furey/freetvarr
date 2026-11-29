@@ -16,10 +16,10 @@ Sign-in does not make it safe to forward a port on your router to Freetvarr. To 
 1. Open Settings → SYSTEM → **Sign-in**.
 2. Turn on **Ask for a password**.
 3. Type a password of at least 8 characters in **Password**.
-4. Type it again in **Confirm new password**.
+4. Type it again in **Confirm password**.
 5. Press **Save password**.
 
-To change the password later, type the old one in **Current password** first. Freetvarr also asks for it before it turns sign-in off, makes an API key, or changes the sign-in proxy. An app that uses the API key cannot change any of these.
+To change the password later, type the new one in **New password** and again in **Confirm new password**, then press **Change password**. Freetvarr then asks for the current password. It also asks for the current password before it turns sign-in off, makes an API key, or changes the sign-in proxy. An app that uses the API key cannot change any of these.
 
 The browser that you used stays signed in. Every other browser, and every Home Screen app, shows the sign-in page once. A device then stays signed in for 180 days after its last visit.
 
@@ -65,8 +65,8 @@ Cloudflare Access is not on the list. Its email header is safe only after Freetv
 
 An app that cannot show the sign-in page, such as a future Freetvarr app for TVs, uses an API key:
 
-1. Type the password in **Current password** in Settings → SYSTEM → **Sign-in**.
-2. Press **Make an API key**.
+1. Press **Make an API key** in Settings → SYSTEM → **Sign-in**.
+2. Type the current password, then press **Make an API key**.
 3. Press **Copy**, then paste the key into the app.
 
 Freetvarr shows a key only once. It keeps only a fingerprint of it, so it cannot show the key again. **Make a new key** replaces the old key, which stops working at once. The app sends the key in the header `Authorization: Bearer <key>`.
@@ -80,6 +80,6 @@ Turn sign-in off on the computer that runs Freetvarr. Use one of these:
 
 ## Turn off sign-in
 
-Type the password in **Current password** in Settings → SYSTEM → **Sign-in**. Turn off **Ask for a password**, then press **Turn off sign-in**. Freetvarr deletes the password, the API key, and the sign-in proxy choice.
+Turn off **Ask for a password** in Settings → SYSTEM → **Sign-in**. Type the current password, then press **Turn off sign-in**. Freetvarr deletes the password, the API key, and the sign-in proxy choice.
 
 [Reset](/guide/settings) keeps the password. Freetvarr stores it as a scrypt hash in the file `login` in its config folder, not in the database.

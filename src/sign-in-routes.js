@@ -13,7 +13,7 @@ export const SIGN_IN_REQUIRED_MESSAGE = 'Sign in to Freetvarr first.'
 export const WRONG_PASSWORD_MESSAGE = 'That password is wrong. Check it, then try again.'
 export const SIGN_IN_ATTEMPT_LIMIT = 5
 export const CURRENT_PASSWORD_WRONG = 'current-password-wrong'
-export const CURRENT_PASSWORD_MESSAGE = 'The current password is wrong. Type it in Current password, then try again.'
+export const CURRENT_PASSWORD_MESSAGE = 'The current password is wrong. Check it, then try again.'
 
 export const createSignInGate = ({ store, trustedProxies = [], now = Date.now }) => (req, res, next) => {
   if (!store.isOn()) return next()
@@ -35,7 +35,7 @@ export const trustProxyOf = (trustedProxies = []) => ['loopback', ...trustedProx
 
 export const mountSignInRoutes = ({ app, csrf, limiter, store, trustedProxies = [], build = '', now = Date.now }) => {
   const attemptLimiter = createRateLimiter({ limit: SIGN_IN_ATTEMPT_LIMIT, handler: sendRateLimitedPage({ build }) })
-  const currentPasswordLimiter = createRateLimiter({ limit: SIGN_IN_ATTEMPT_LIMIT })
+  const currentPasswordLimiter = createRateLimiter({ limit: SIGN_IN_ATTEMPT_LIMIT, skipSuccessfulRequests: true })
   const currentPassword = [currentPasswordLimiter, requireCurrentPassword(store)]
   const summary = (req) => summaryOf({ req, store, trustedProxies })
 
