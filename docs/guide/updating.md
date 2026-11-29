@@ -110,6 +110,13 @@ Watchtower updates without a [backup](#back-up) and without reading the [version
 
 These releases change something on your install when you update to them. Read each one between your version and the newest. Other releases need nothing beyond the update; [Releases on GitHub](https://github.com/furey/freetvarr/releases) lists what each release changes.
 
+### 3.5.0
+
+[Release notes for `3.5.0`](https://github.com/furey/freetvarr/releases/tag/3.5.0)
+
+- **Addresses are case-sensitive**: Freetvarr matches the path of an address exactly, so `/API/...` or `/Index.html` gets no page. If a bookmark or a reverse proxy rule has capitals in the path, change it to lowercase.
+- **Sign-in is off**: the update adds an optional household password ([Sign-in](/guide/sign-in)). It stays off until you turn it on in Settings → SYSTEM → **Sign-in**, so nothing changes for the devices you use now.
+
 ### 3.2.0
 
 [Release notes for `3.2.0`](https://github.com/furey/freetvarr/releases/tag/3.2.0)

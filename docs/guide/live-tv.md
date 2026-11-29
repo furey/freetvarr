@@ -18,13 +18,13 @@ To watch with the TV guide in [Jellyfin](https://jellyfin.org) or [Kodi](https:/
 <!-- markdownlint-disable-next-line MD033 -->
 <YouTubeVideo id="R3PEi4rLf7k" title="Watch recordings and live TV on your TV with Freetvarr" duration="2:20" />
 
-| App                                                                           | Platforms                                | Points at              | Note                                                                                      |
-| ----------------------------------------------------------------------------- | ---------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------- |
-| Freetvarr                                                                     | Any modern browser, phones included      | TVHeadend              | No install. Pause and rewind `30` minutes. Captions. [Multiview](/guide/player#multiview) |
-| The tuner's own app, e.g. [HDHomeRun](https://www.silicondust.com/hdhomerun/) | Apple TV, iOS, Android, Fire TV, Windows | The tuner              | No server in the path. Simplest thing that works                                          |
-| [Plex](https://www.plex.tv) live TV                                           | Every Plex client                        | The tuner              | Free. Plex Pass is only needed to record, which Freetvarr already does                    |
-| Jellyfin live TV                                                              | Apple TV, iOS, Android, web              | TVHeadend or the tuner | Free, and carries the TV guide. [TV apps](/guide/tv-apps) sets it up                      |
-| Kodi + TVHeadend PVR add-on                                                   | Apple TV, Android, Shield                | TVHeadend              | Full guide, and it renders captions. [TV apps](/guide/tv-apps) sets it up                 |
+| App                                                                           | Platforms                                | Points at              | Note                                                                                                                                                      |
+| ----------------------------------------------------------------------------- | ---------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Freetvarr                                                                     | Any modern browser, phones included      | TVHeadend              | No install. Pause and rewind `30` minutes. Captions. [Multiview](/guide/player#multiview). [AirPlay](/guide/player#airplay) to an Apple TV from an iPhone |
+| The tuner's own app, e.g. [HDHomeRun](https://www.silicondust.com/hdhomerun/) | Apple TV, iOS, Android, Fire TV, Windows | The tuner              | No server in the path. Simplest thing that works                                                                                                          |
+| [Plex](https://www.plex.tv) live TV                                           | Every Plex client                        | The tuner              | Free. Plex Pass is only needed to record, which Freetvarr already does                                                                                    |
+| Jellyfin live TV                                                              | Apple TV, iOS, Android, web              | TVHeadend or the tuner | Free, and carries the TV guide. [TV apps](/guide/tv-apps) sets it up                                                                                      |
+| Kodi + TVHeadend PVR add-on                                                   | Apple TV, Android, Shield                | TVHeadend              | Full guide, and it renders captions. [TV apps](/guide/tv-apps) sets it up                                                                                 |
 
 ## In Freetvarr
 

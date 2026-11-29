@@ -347,6 +347,25 @@ The line ends with the reason:
 
 If the line says `software` and the channel stutters, the CPU is too slow for the software path. Choose a smaller stream or add hardware transcoding. See [Video handling](/guide/live-tv#video-handling).
 
+## Stopped live stream
+
+The player or a [Multiview](/guide/player#multiview) picture says `Stopped: the stream is no longer available.`
+
+The Freetvarr server no longer has the stream, usually because Freetvarr restarted, for example after an update. The player starts the channel again once by itself. This message shows when that second start fails too.
+
+1. Press the channel again on **Live TV**.
+2. If the message comes back, open [Health](/guide/doctor) and check the live TV checks.
+
+## AirPlay error on the TV
+
+The iPhone says `Playing on your TV`, but the TV shows an error in place of the picture.
+
+With [AirPlay](/guide/player#airplay), the TV loads the video itself, from the address in Safari's address bar. A Tailscale address, such as `https://freetvarr.tail1234.ts.net`, or any other address that is not on your home network, works only when the TV can reach it. The player shows a reminder under `Playing on your TV` when you use such an address.
+
+- At home, open Freetvarr in Safari at its home address, such as `http://192.168.1.10:3733`, then press AirPlay again.
+- With a Tailscale address, install Tailscale on the Apple TV and sign in with the same account ([AirPlay away from home](/guide/away-from-home#airplay)).
+- A Cloudflare Tunnel address does not work, because the TV cannot pass the Cloudflare sign-in. Use the home address.
+
 ## Missing captions
 
 - Your broadcaster sends captions as [Teletext](https://en.wikipedia.org/wiki/Teletext) or as DVB subtitles. Australian broadcasters send Teletext. Some players decode Teletext and some don't (it isn't a recording fault). See [Captions in other apps](/guide/live-tv#captions-in-other-apps).

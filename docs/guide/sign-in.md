@@ -9,7 +9,7 @@ description: >-
 
 Freetvarr opens with no password. Anyone who can reach its port can watch, record, and change its settings, including its [TVHeadend](https://tvheadend.org/) login. To ask for a password, turn on sign-in. Everyone in the household shares one password; there are no user accounts.
 
-Sign-in does not make it safe to forward a port on your router to Freetvarr. To reach Freetvarr away from home, use [Tailscale](/guide/away-from-home) as before. Sign-in adds a second lock for the devices that can already reach it, such as a guest on your Wi-Fi.
+Sign-in does not make it safe to forward a port on your router to Freetvarr. To reach Freetvarr away from home, use [Tailscale](/guide/away-from-home). Sign-in asks for a password on the devices that can already reach Freetvarr, such as a guest's phone on your Wi-Fi.
 
 ## Turn on sign-in
 
