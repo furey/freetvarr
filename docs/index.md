@@ -88,15 +88,15 @@ features:
       check still sees the episode.
     link: /guide/remove-from-tvheadend
     linkText: The rules
-  - title: Authless LAN service
+  - title: Home network
     illustration: authless-lan
     details: >-
       Backed by SQLite in its own Docker container, with no external runtime
       dependencies. Built for a trusted home network, with rate limiting,
-      browser-side protections, and an optional household password (details
-      in the security model).
-    link: /deep-dive#security-model
-    linkText: The security model
+      browser-side protections, and an optional household password. Reach it
+      away from home over Tailscale.
+    link: /guide/sign-in
+    linkText: Sign-in and away from home
 ---
 
 Already have a Plex Pass? Plex's own DVR may be all you need. See [Plex DVR instead](/guide/plex-dvr).

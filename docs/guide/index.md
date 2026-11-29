@@ -19,7 +19,7 @@ With it, you can:
 - **[Get suggestions](/guide/for-you)** from the next week of the TV guide, worked out on your own computer from what you record and watch.
 - **[Watch recordings in your own player](/guide/series).** Each episode goes into a series and season folder with its episode number, so your player shows the right title and artwork. If you use [Plex](/guide/plex), Freetvarr also tells Plex to scan for new episodes and keeps what you have watched the same in both.
 - **[Cut the ad breaks](/guide/ad-removal)**, if you want them gone. Freetvarr keeps the original in case a cut goes wrong.
-- **[Watch live TV in a browser](/guide/live-tv)** on any phone, tablet, or computer, with no app to install. Pause or rewind up to `30` minutes (the default; `LIVE_TV_BUFFER_MINUTES` raises it to `120`), start a programme over while it records, or watch up to four channels at once with [Multiview](/guide/player#multiview) (two on a phone). To watch live TV on the TV itself, use one of the TV apps that [Live TV](/guide/live-tv#the-options) lists.
+- **[Watch live TV in a browser](/guide/live-tv)** on any phone, tablet, or computer, with no app to install. Pause or rewind up to `30` minutes (the default; `LIVE_TV_BUFFER_MINUTES` raises it to `120`), start a programme over while it records, or watch up to four channels at once with [Multiview](/guide/player#multiview) (two on a phone). To watch live TV on the TV itself, use one of the TV apps that [Live TV](/guide/live-tv#the-options) lists, or send it from Safari on an iPhone to an Apple TV with [AirPlay](/guide/player#airplay).
 - **[Clear out TVHeadend](/guide/remove-from-tvheadend).** Freetvarr can delete each recording from [TVHeadend](https://tvheadend.org/) (the free recording software that runs inside Freetvarr's install) once the episode is in your media library.
 
 <!-- markdownlint-disable-next-line MD033 -->
@@ -48,7 +48,7 @@ Any tuner that TVHeadend can drive works: a network tuner, a USB DVB stick, a PC
 
 - **Not a downloader.** Freetvarr works with the recordings TVHeadend has made, and its [TV guide](/guide/tv-guide) schedules what TVHeadend records next. It doesn't search the internet for content. If [Sonarr](https://sonarr.tv/) or [Radarr](https://radarr.video/) download to the same Plex library, Freetvarr can list those files in Recordings and delete them through Sonarr and Radarr ([Sonarr and Radarr](/guide/sonarr-radarr)).
 - **Not a tuner.** TVHeadend drives the tuner, scans the muxes, and writes the files. Freetvarr talks to TVHeadend's HTTP API and never controls the hardware. See [TVHeadend by hand](/guide/tvheadend-by-hand).
-- **Not multi-user.** There are no user accounts, only an optional household password ([Sign-in](/guide/sign-in)), and it is built for a home network you trust. The usual web hardening is in place (CSRF protection, rate limiting, a strict content-security policy), but don't expose it to the internet. See the [security model](/deep-dive#security-model).
+- **Not multi-user.** There are no user accounts, only an optional household password ([Sign-in](/guide/sign-in)), and it is built for a home network you trust. The usual web hardening is in place (CSRF protection, rate limiting, a strict content-security policy), but don't expose it to the internet without a sign-in in front ([Away from home](/guide/away-from-home)). See the [security model](/deep-dive#security-model).
 - **Not a converter.** Files arrive from TVHeadend as `.ts` (the raw broadcast format) and stay `.ts`; Freetvarr never re-encodes them. The optional ad removal drops the ad sections without re-encoding, so there's no quality loss. If you want `.mkv`, run the files through [Tdarr](https://home.tdarr.io/) or similar afterwards. To make MP4 copies of your [Fetch TV](https://www.fetchtv.com.au/) recordings yourself, see [Converting recordings to MP4](/guide/leaving-fetch#converting-recordings-to-mp4).
 - **Not a notifier.** No Discord / ntfy / push integration. **Add to watchlist** in [Search](/guide/tv-guide#watchlist) adds a show to a list in the app; it sends no message.
 
@@ -74,6 +74,7 @@ The author first wrote [Fetcharr](https://github.com/furey/fetcharr), which copi
 - **[Plex](/guide/plex)**, **[TV apps](/guide/tv-apps)**, and **[Remove from TVHeadend](/guide/remove-from-tvheadend)**: the optional extras.
 - **[TVHeadend by hand](/guide/tvheadend-by-hand)**: what setup changes in TVHeadend, and each step by hand (for a satellite tuner or a TVHeadend you already run).
 - **[Leaving Fetch TV](/guide/leaving-fetch)**: save your recordings, buy a tuner, and cancel before the levy. Former Fetcharr users also read **[From Fetcharr](/guide/from-fetcharr)**.
+- **[Away from home](/guide/away-from-home)** and **[Sign-in](/guide/sign-in)**: reach Freetvarr over Tailscale, and ask for a household password.
 - **[Configuration](/guide/configuration)**, **[Troubleshooting](/guide/troubleshooting)**, and **[Health](/guide/doctor)**: the [Docker Compose](https://docs.docker.com/compose/) settings, the fixes for common snags, and the built-in checks.
 
 It works on a phone, too.

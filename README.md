@@ -220,7 +220,7 @@ To back up first, go back to an older version, or see what changes in each relea
 - **Home**: highlights such as the episode to carry on with, a new episode, and what records now; then rows for **For you**, new recordings, what is on now, and what records tonight.
 - **For you**: suggestions from the next week of the TV guide, worked out on your own computer from what you record and watch ([For you](https://furey.github.io/freetvarr/guide/for-you)).
 - **Live TV in the browser**: watch any channel on a TV, tablet, or phone. Freetvarr checks for a free tuner first and warns when a recording will need it within the hour. It converts channels a browser cannot play, in hardware through [VAAPI](https://github.com/intel/libva) (the Linux interface to the graphics chip's video encoder) when the host has it.
-- **Player**: pause and rewind live TV for `30` minutes by default (set `LIVE_TV_BUFFER_MINUTES` for more), **Start over** a programme, and **Go live** to return to now. Recordings resume where you stopped, and **Skip ad** jumps past a detected ad break. **Captions** shows the Teletext subtitles of the broadcast. A Miniplayer keeps playing while you browse, and Multiview shows up to four live channels at once.
+- **Player**: pause and rewind live TV for `30` minutes by default (set `LIVE_TV_BUFFER_MINUTES` for more), **Start over** a programme, and **Go live** to return to now. Recordings resume where you stopped, and **Skip ad** jumps past a detected ad break. **Captions** shows the Teletext subtitles of the broadcast. A Miniplayer keeps playing while you browse, and Multiview shows up to four live channels at once. From Safari on an iPhone, **AirPlay** sends live TV or a recording to an Apple TV ([AirPlay](https://furey.github.io/freetvarr/guide/player#airplay)).
 - **Watch on your TV**: Settings → WATCHING → **Watch on TV** makes a TVHeadend login for TV apps and shows each address to copy, so a TV app (e.g. Jellyfin, Kodi, etc.) plays live TV on the TV itself ([TV apps](https://furey.github.io/freetvarr/guide/tv-apps)).
 - **Search**: each page header has **Search**, which finds a show by its title, a nickname, its initials, or a close spelling.
 
@@ -241,7 +241,7 @@ To back up first, go back to an older version, or see what changes in each relea
 - **Phone-friendly UI**: every page works on a phone. Add Freetvarr to the Home Screen to open it full screen from its own icon.
 - **Sign-in**: an optional household password in Settings → SYSTEM → **Sign-in**, off by default. Tailscale Serve, Authelia, or Authentik can sign people in instead, and an API key serves apps ([Sign-in](https://furey.github.io/freetvarr/guide/sign-in)).
 - **Reset**: **Reset Freetvarr** under Settings → DANGER ZONE deletes Freetvarr's settings, series, list of recordings, and sync history, then returns to setup. Your video files and TVHeadend stay as they are.
-- **Docker containers**: Freetvarr ([SQLite](https://www.sqlite.org)-backed) and TVHeadend each run in their own Docker container. A short-lived `init` container creates the folders first, then exits. Plex is an optional third container. An optional household password, and no external runtime dependencies once configured.
+- **Docker containers**: Freetvarr ([SQLite](https://www.sqlite.org)-backed) and TVHeadend each run in their own Docker container. A short-lived `init` container creates the folders first, then exits. Plex is an optional third container. Once configured, Freetvarr has no external runtime dependencies.
 
 ## Regions
 
@@ -298,22 +298,25 @@ If you ran Fetcharr, see [From Fetcharr](https://furey.github.io/freetvarr/guide
 
 The TVHeadend URL and login, the Plex token, the Sonarr and Radarr connections, and the storage paths are runtime settings. Set them in Freetvarr's Settings in a browser, not in the `.env`. Every value in the `.env` is optional, and it carries only deploy-level settings:
 
-| Variable               | Purpose                                                                                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUID`/`PGID`          | UID and GID to run as (default `1000`); use your own user (`id -u` and `id -g`). Both Docker containers use the same pair                     |
-| `CONFIG_PATH`          | Host folder for both Docker containers' config (default `./config`); Freetvarr's database lives in `${CONFIG_PATH}/freetvarr`                 |
-| `DATA_PATH`            | Host folder (default `./data`) holding `recordings/` (TVHeadend's output) and `media/` (your media library)                                   |
-| `FREETVARR_PORT`       | Host port to serve on (default `3733`)                                                                                                        |
-| `TZ`                   | IANA time zone (e.g. `Australia/Sydney`). Pre-fills Freetvarr's time zone (a zone chosen in Settings wins), and applies to TVHeadend when set |
-| `COMPOSE_PROFILES`     | `plex` adds the Plex service, for a host with no media server yet                                                                             |
-| `PLEX_CLAIM`           | `plex` profile only. The claim code from `https://plex.tv/claim` (expires after 4 minutes)                                                    |
-| `PLEX_PREFS_PATH`      | Path to Plex's `Preferences.xml`, used by **Auto-detect token**, for a Plex on this host that the `plex` profile did not start                |
-| `SONARR_CONFIG_PATH`   | Path to Sonarr's `config.xml`, mounted read-only so Freetvarr can read Sonarr's API key                                                       |
-| `RADARR_CONFIG_PATH`   | Path to Radarr's `config.xml`, mounted read-only so Freetvarr can read Radarr's API key                                                       |
-| `TVH_URL`              | Fixes the address **Auto-discover TVHeadend** offers; omit to let Freetvarr probe port `9981` on the host                                     |
-| `LIVE_TV_MAX_SESSIONS` | The most live streams the player plays at once. Unset, Freetvarr measures the computer and sets the default                                   |
-| `MOVIES_ROOT`          | The default folder for films with no series folder, e.g. `/data/media/movies`; empty sends them to the one-off folder                         |
-| `CSRF_SECRET`          | Override. Freetvarr otherwise generates a secret on first start and saves it to `${CONFIG_PATH}/freetvarr/csrf-secret`                        |
+| Variable                    | Purpose                                                                                                                                       |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUID`/`PGID`               | UID and GID to run as (default `1000`); use your own user (`id -u` and `id -g`). Both Docker containers use the same pair                     |
+| `CONFIG_PATH`               | Host folder for both Docker containers' config (default `./config`); Freetvarr's database lives in `${CONFIG_PATH}/freetvarr`                 |
+| `DATA_PATH`                 | Host folder (default `./data`) holding `recordings/` (TVHeadend's output) and `media/` (your media library)                                   |
+| `FREETVARR_PORT`            | Host port to serve on (default `3733`)                                                                                                        |
+| `TZ`                        | IANA time zone (e.g. `Australia/Sydney`). Pre-fills Freetvarr's time zone (a zone chosen in Settings wins), and applies to TVHeadend when set |
+| `COMPOSE_PROFILES`          | `plex` adds the Plex service, for a host with no media server yet                                                                             |
+| `PLEX_CLAIM`                | `plex` profile only. The claim code from `https://plex.tv/claim` (expires after 4 minutes)                                                    |
+| `PLEX_PREFS_PATH`           | Path to Plex's `Preferences.xml`, used by **Auto-detect token**, for a Plex on this host that the `plex` profile did not start                |
+| `SONARR_CONFIG_PATH`        | Path to Sonarr's `config.xml`, mounted read-only so Freetvarr can read Sonarr's API key                                                       |
+| `RADARR_CONFIG_PATH`        | Path to Radarr's `config.xml`, mounted read-only so Freetvarr can read Radarr's API key                                                       |
+| `TVH_URL`                   | Fixes the address **Auto-discover TVHeadend** offers; omit to let Freetvarr probe port `9981` on the host                                     |
+| `LIVE_TV_MAX_SESSIONS`      | The most live streams the player plays at once. Unset, Freetvarr measures the computer and sets the default                                   |
+| `MOVIES_ROOT`               | The default folder for films with no series folder, e.g. `/data/media/movies`; empty sends them to the one-off folder                         |
+| `FREETVARR_ALLOWED_HOSTS`   | Extra names Freetvarr answers to, separated by commas, e.g. `freetvarr.example.com`                                                           |
+| `FREETVARR_LOGIN`           | `off` turns [Sign-in](https://furey.github.io/freetvarr/guide/sign-in) off and keeps the password, e.g. when you forgot it                    |
+| `FREETVARR_TRUSTED_PROXIES` | Addresses of sign-in proxies on other computers, separated by commas, e.g. `192.168.1.20`                                                     |
+| `CSRF_SECRET`               | Override. Freetvarr otherwise generates a secret on first start and saves it to `${CONFIG_PATH}/freetvarr/csrf-secret`                        |
 
 After a change, run `docker compose up -d` in the `freetvarr` folder to restart the Docker containers. [Configuration](https://furey.github.io/freetvarr/guide/configuration) covers every variable, the folders under `DATA_PATH`, and the live TV settings.
 

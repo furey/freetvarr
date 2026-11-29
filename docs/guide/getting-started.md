@@ -216,4 +216,6 @@ To back up first, go back to an older version, or see what changes in each relea
 - [Series rules and folders](/guide/series): assign series folders and sync recordings into your library.
 - [Updating Freetvarr](/guide/updating): update, back up, and go back to an older version.
 - [Configuration](/guide/configuration): the full `.env` reference.
+- [Sign-in](/guide/sign-in): ask for a household password.
+- [Away from home](/guide/away-from-home): reach Freetvarr from your phone over Tailscale.
 - [Troubleshooting](/guide/troubleshooting): if the TVHeadend connection, an import, or Plex does not work.

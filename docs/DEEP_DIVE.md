@@ -1269,7 +1269,7 @@ flowchart LR
 | `index.m3u8`, `live.m3u8`, `seg<N>.ts` | Master playlist, media playlist, video segments                                                                                                                   |
 | `live_vtt.m3u8`, `live<N>.vtt`         | Caption playlist and segments ([WebVTT](https://developer.mozilla.org/en-US/docs/Web/API/WebVTT_API) from [DVB teletext](https://en.wikipedia.org/wiki/Teletext)) |
 
-`GET /api/live/:session/:file` serves these names only (`LIVE_FILE_PATTERN`), with `Cache-Control: no-store`. A playlist request waits up to `15 s` for the session to go live. The server rewrites files before it sends them: caption labels in `index.m3u8`, the first segment out of the copy-mode playlists, program date-times into `live_vtt.m3u8`, and two-row roll-up cues into each `live<N>.vtt` (`servedCaptionSegment`).
+`GET /api/live/:session/:file` serves these names only (`LIVE_FILE_PATTERN`), with `Cache-Control: no-store`. A playlist request waits up to `15 s` for the session to go live. The server rewrites files before it sends them: caption labels and a peak `BANDWIDTH` in `index.m3u8` (`servedMasterPlaylist`), the first segment out of the copy-mode playlists, program date-times into `live_vtt.m3u8`, and two-row roll-up cues into each `live<N>.vtt` (`servedCaptionSegment`).
 
 When `ffmpeg` exits while the session is still `tuning`, the session restarts it once per fallback: first with the full probe (for missing codec parameters), then without teletext (for teletext errors). A stop during a restart ends it before the new `ffmpeg` starts.
 
@@ -1303,6 +1303,16 @@ The reaper runs every `5 s` (`LIVE_REAPER_MS`). A session that is not held and h
 - The player draws its own controls. A scrubber appears when the buffer allows at least `4 s` of rewind. Double taps on the left or right third skip `10 s` (`src/web/double-tap.js`).
 - A hidden page sends `POST .../hold` with `keepalive`, and a page that is visible again sends `POST .../unhold`. A `pagehide` that does not persist sends `DELETE`.
 - A fatal hls.js network error detaches the video and lets the preflight poll attach it again while the session lives, at most `2` times in a row (`liveErrorActionOf`). The count resets when the video starts.
+- `withPeakBandwidth` (`src/live-tv.js`) raises the `BANDWIDTH` of each `#EXT-X-STREAM-INF` line to a floor for the picture height: `5000000` up to `576` lines, `10000000` up to `720`, and `16000000` for `1080` or an unknown height. A higher declared figure stays. ffmpeg writes an audio-only figure for copied video.
+- When the preflight poll finds that the server no longer knows the session, for example after a server restart, the player and each Multiview picture start the channel again once (`pollOutcomeOf`, `LIVE_MAX_RETUNES` `1`, `src/web/live-start.js`). A second miss ends playback with `Stopped: the stream is no longer available.`
+
+#### AirPlay
+
+`src/web/airplay-target.js` and `useAirplayTarget` in `src/web/shared/player-shared.js` serve the live and recording players. The `<video>` has `x-webkit-airplay="allow"`.
+
+- `listenForAirplay` sets `airplay` from `webkitplaybacktargetavailabilitychanged` and `playingOnTv` from `webkitCurrentPlaybackTargetIsWireless` on `webkitcurrentplaybacktargetiswirelesschanged`.
+- The AirPlay action (`airplayActionOf`, `src/web/player-top-actions.js`) calls `webkitShowPlaybackTargetPicker`.
+- `airplayReachHintOf` adds a hint to the `Playing on your TV` screen when the page address is not a home address. A `ts.net` name or a `100.64.0.0/10` address gets `Use your home address, or add the TV to Tailscale.` Any other name with a dot, outside the local suffixes, gets `Use your home address.`
 
 ### Stream limit
 

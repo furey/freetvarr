@@ -63,12 +63,14 @@ Press **⋯** on a card (or hold the card on a touch screen) for more choices:
 
 The reason under a card names how you came to the show:
 
-| Reason                          | What it means                                                                                            |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| **Because you watched** a show  | You watched at least `10` minutes, or a quarter, of an episode. Watching most of an episode counts most. |
-| **Because you recorded** a show | You recorded it, or asked Freetvarr to record it.                                                        |
-| **More like** a show            | You pressed **More like this** on it.                                                                    |
-| **Because you like** a genre    | Most of what you watched and recorded is in that genre.                                                  |
+| Reason                                               | What it means                                                                                                                                                         |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Because you watched** a show                       | You watched at least `10` minutes, or a quarter, of an episode. Watching most of an episode counts most.                                                              |
+| **Because you recorded** a show                      | You recorded it, or asked Freetvarr to record it.                                                                                                                     |
+| **More like** a show                                 | You pressed **More like this** on it.                                                                                                                                 |
+| **Because you like** a genre                         | Most of what you watched and recorded is in that genre.                                                                                                               |
+| **Similar to** a show                                | Its description is close to a show you watched or recorded. The card names a show only when the match is strong, and only a film for a film or a series for a series. |
+| **Like shows you watch** or **Like films you watch** | Its description is close to what you watch, but not close enough to name one show, and no other reason applies.                                                       |
 
 Only time you spend watching counts: the Freetvarr page is on screen and the picture plays, with or without sound. A hidden tab or a paused picture does not count. In [Multiview](/guide/player#multiview) with more than one picture, a picture counts only when it has the sound or shows captions. Time on a live channel counts towards each programme by the minutes you watched of it. Opening a programme's details counts a little towards a show, but never gives a reason on its own.
 
@@ -176,7 +178,7 @@ A seasonal row collects the programmes about an occasion in the days around it, 
 
 The occasions depend on the country of the time zone in Settings → SYSTEM → **Schedule**. With no known country, you get the occasions for all countries only.
 
-The table lists the occasions in date order for Australia. Settings → For you → **Categories** lists them in date order for this year in your country, so some rows move: Father's Day comes in June in the United Kingdom and the United States, and in September in Australia and New Zealand.
+The table lists the occasions in date order for Australia. Settings → WATCHING → For you → **Categories** lists them in date order for this year in your country, so some rows move: Father's Day comes in June in the United Kingdom and the United States, and in September in Australia and New Zealand.
 
 | Occasion            | Countries                                                         | The row shows                                                                                                                 |
 | ------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
