@@ -31,8 +31,10 @@ import {
   sessionValueOf,
   verifyPassword,
 } from '../src/sign-in-store.js'
-import { resetConfirm } from '../src/web/confirm-copy.js'
-import { proxyChoicesOf, proxyIdentityText, signInStateText } from '../src/web/sign-in-text.js'
+import { resetConfirm, signInGuardDialog } from '../src/web/confirm-copy.js'
+import { TYPE_CURRENT_PASSWORD_MESSAGE, guardBodyOf, guardProblemOf, keepsGuardOpen, passwordFieldsOf, proxyChoicesOf, proxyIdentityText, signInStateText } from '../src/web/sign-in-text.js'
+import { searchSettings } from '../src/web/settings-index.js'
+import { readFileSync } from 'node:fs'
 
 const PASSWORD = 'correct horse battery'
 const MEDIA_ID = 'a'.repeat(32)
@@ -336,6 +338,7 @@ test('resetConfirm: says the sign-in password stays', () => {
 
 test('sign-in text: state lines, proxy choices, and the proxy identity', () => {
   assert.match(signInStateText({}), /^Off\./)
+  assert.match(signInStateText({}, { choosing: true }), /Save password/)
   assert.match(signInStateText({ password_set: true, turned_off_by_env: true }), /FREETVARR_LOGIN=off/)
   assert.match(signInStateText({ password_set: true, signed_in_via: 'header', signed_in_as: 'alice@example.com' }), /alice@example\.com/)
   assert.deepEqual(proxyChoicesOf(['tailscale-user-login', 'remote-user', 'x-other']).map(({ value }) => value), ['', 'tailscale-user-login', 'remote-user'])
@@ -461,4 +464,53 @@ test('routes: a wrong current password is refused, and the sixth try in a minute
   } finally {
     await close()
   }
+})
+
+test('passwordFieldsOf: Password and Confirm password before a password exists, then Current, New, and Confirm new', () => {
+  assert.deepEqual(passwordFieldsOf({}), { current: false, password: 'Password', confirm: 'Confirm password' })
+  assert.deepEqual(passwordFieldsOf({ password_set: true }), { current: true, password: 'New password', confirm: 'Confirm new password' })
+  assert.deepEqual(passwordFieldsOf({ password_set: true, turned_off_by_env: true }), { current: false, password: 'New password', confirm: 'Confirm new password' })
+})
+
+test('settings search: type it again and confirm new password both find the confirm field', () => {
+  for (const query of ['type it again', 'confirm new password']) {
+    assert.ok(searchSettings(query).slice(0, 3).some(({ label }) => label === 'Confirm password'), query)
+  }
+})
+
+test('SignInSettingsView: renders nothing until the sign-in state has loaded', () => {
+  const source = readFileSync(new URL('../src/web/views/sign-in-settings-view.js', import.meta.url), 'utf8')
+  assert.match(source, /v-else-if="loaded"/)
+  assert.match(source, /loaded = computed\(\(\) => signInState\.value !== null\)/)
+  assert.doesNotMatch(source, /const state = ref\(/)
+})
+
+test('signInGuardDialog: each protected action names itself in the title and the button', () => {
+  assert.equal(signInGuardDialog({ action: 'change-password' }).confirmLabel, 'Change password')
+  assert.equal(signInGuardDialog({ action: 'turn-off' }).danger, true)
+  assert.equal(signInGuardDialog({ action: 'api-key' }).title, 'Make an API key')
+  assert.equal(signInGuardDialog({ action: 'api-key', replacing: true }).title, 'Make a new API key?')
+  assert.equal(signInGuardDialog({ action: 'proxy', header: 'tailscale-user-login' }).title, 'Turn on the Tailscale sign-in proxy')
+  assert.equal(signInGuardDialog({ action: 'proxy', header: 'remote-user' }).title, 'Turn on the Remote-User sign-in proxy')
+  assert.equal(signInGuardDialog({ action: 'proxy', header: '' }).title, 'Turn off the sign-in proxy')
+  assert.equal(signInGuardDialog({ action: 'proxy', header: 'tailscale-user-login' }).confirmLabel, 'Turn on Tailscale')
+  for (const action of ['change-password', 'turn-off', 'api-key', 'proxy']) assert.ok(signInGuardDialog({ action }).failure, action)
+})
+
+test('guard dialog: asks for the password only when one is needed, and keeps the dialog open on a wrong one', () => {
+  assert.equal(guardProblemOf({ needsPassword: true, typed: '' }), TYPE_CURRENT_PASSWORD_MESSAGE)
+  assert.equal(guardProblemOf({ needsPassword: true, typed: 'x' }), null)
+  assert.equal(guardProblemOf({ needsPassword: false, typed: '' }), null)
+  assert.deepEqual(guardBodyOf({ needsPassword: true, typed: 'secret words' }), { current_password: 'secret words' })
+  assert.deepEqual(guardBodyOf({ needsPassword: false, typed: 'ignored' }), {})
+  assert.equal(keepsGuardOpen({ code: CURRENT_PASSWORD_WRONG }), true)
+  assert.equal(keepsGuardOpen({ code: 'rate-limited' }), true)
+  assert.equal(keepsGuardOpen({ code: 'offline' }), false)
+})
+
+test('SignInSettingsView: no inline current password field; protected actions go through the dialog', () => {
+  const source = readFileSync(new URL('../src/web/views/sign-in-settings-view.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /sign-in-current-password/)
+  assert.match(source, /<confirm-dialog :open="Boolean\(guard\)"/)
+  for (const action of ['change-password', 'turn-off', 'proxy', 'api-key']) assert.match(source, new RegExp(`action: '${action}'`), action)
 })

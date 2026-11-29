@@ -1,3 +1,5 @@
+import { proxyActionLabel, proxyLabelOf } from './sign-in-text.js'
+
 export const deleteSyncConfirm = ({ syncId }) => ({
   title: `Delete sync #${syncId}`,
   body: [
@@ -87,3 +89,34 @@ export const newApiKeyConfirm = () => ({
   confirmLabel: 'Make a new key',
   busyLabel: 'Making…',
 })
+
+export const signInGuardDialog = ({ action, header = '', replacing = false }) => GUARD_DIALOGS[action]({ header, replacing })
+
+const GUARD_DIALOGS = {
+  'change-password': () => ({
+    title: 'Change the password',
+    body: ['Every other device must sign in again with the new password.'],
+    confirmLabel: 'Change password',
+    busyLabel: 'Changing…',
+    failure: 'Password not changed',
+  }),
+  'turn-off': () => ({ ...signInOffConfirm(), failure: 'Sign-in not turned off' }),
+  'api-key': ({ replacing }) => (replacing
+    ? { ...newApiKeyConfirm(), failure: 'API key not made' }
+    : {
+      title: 'Make an API key',
+      body: ['Freetvarr shows the key once. Copy it into the app straight away.'],
+      confirmLabel: 'Make an API key',
+      busyLabel: 'Making…',
+      failure: 'API key not made',
+    }),
+  proxy: ({ header }) => ({
+    title: proxyActionLabel(header),
+    body: [header
+      ? 'People that this proxy signed in skip the password. Pick it only when it is the only way into Freetvarr\'s port.'
+      : 'Everyone signs in with the password again.'],
+    confirmLabel: header ? `Turn on ${proxyLabelOf(header)}` : 'Turn off the proxy',
+    busyLabel: 'Saving…',
+    failure: 'Sign-in proxy not saved',
+  }),
+}

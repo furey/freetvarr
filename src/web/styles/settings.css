@@ -1774,3 +1774,7 @@ a.settings-row-link:hover {
 .sign-in-settings .settings-hint + .ui-banner {
   margin-top: 12px;
 }
+
+.sign-in-guard-field {
+  margin-top: 16px;
+}
