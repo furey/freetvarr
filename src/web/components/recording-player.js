@@ -25,6 +25,7 @@ import {
   useInfoCloseReveal,
 } from '/components/player-controls.js'
 import { PlayerMini, usePictureInPicture } from '/components/player-mini.js'
+import { UpNextCard, useUpNext } from '/components/up-next-card.js'
 import { miniMetaOf, captionLineOf, recordingMiniMetaOnTvOf, onTvArtUrlOf } from '/mini-player.js'
 import { airplayActionOf, castActionOf } from '/player-top-actions.js'
 import { airplayReachHintOf } from '/airplay-target.js'
@@ -41,6 +42,7 @@ import {
   togglePlayCaptions,
   playVideo,
   playHls,
+  playRecording,
   stopPlayback,
   savePlaybackPosition,
   seekPlaybackTo,
@@ -68,12 +70,13 @@ import {
   playback,
   playerMini,
   playerMuted,
+  playNextAutomatically,
 } from '/shared/player-shared.js'
 import { tz, fmtTime, fmtClockTz, now } from '/shared/time.js'
 import { VIDEO_STATE_EVENTS, initialPausedState, pausedStateAfter, rebaselinedState } from '/player-paused.js'
 
 export const RecordingPlayer = {
-  components: { ...PLAYER_CHROME_COMPONENTS, 'player-mini': PlayerMini },
+  components: { ...PLAYER_CHROME_COMPONENTS, 'player-mini': PlayerMini, 'up-next-card': UpNextCard },
   template: `
     <teleport to="body">
     <transition name="pl-fade">
@@ -116,7 +119,7 @@ export const RecordingPlayer = {
           @back="stopPlayback" @toggle-pip="togglePip" @minimise="minimise" @toggle-mute="togglePlayerMuted"
           :actions="topActions" @action="onTopAction" />
         <transition name="pl-reveal">
-        <player-center-controls v-if="playback.phase !== 'ended' && !infoOpen" :paused="shownPaused"
+        <player-center-controls v-if="playback.phase !== 'ended' && !infoOpen && !upNextPlan.shown" :paused="shownPaused"
           :show-start-over="playback.resumed" @start-over="startPlaybackOver" @toggle-pause="togglePause" />
         </transition>
         <div v-if="playback.phase === 'ended'" class="pl-ended">
@@ -127,8 +130,13 @@ export const RecordingPlayer = {
           </div>
         </div>
         <transition name="pl-reveal">
-        <button v-if="inAdBreak && !infoOpen" type="button" class="pl-pill pl-skip-ad" @click="skipCurrentAd">Skip ad</button>
+        <button v-if="inAdBreak && !infoOpen && !upNextPlan.shown" type="button" class="pl-pill pl-skip-ad" @click="skipCurrentAd">Skip ad</button>
         </transition>
+        <transition name="pl-reveal">
+        <up-next-card v-if="upNextPlan.shown && upNextCard" v-bind="upNextCard" :counting="upNextPlan.counting" :left-s="upNextLeftS"
+          @play="playUpNext" @cancel="cancelUpNext" />
+        </transition>
+        <span class="sr-only" role="status" aria-live="polite">{{ upNextAnnouncement }}</span>
         <footer v-if="playback.phase !== 'ended'" ref="footerEl" class="pl-bottom">
           <transition name="pl-reveal">
           <player-scrubber v-if="!infoOpen" :min="0" :max="scrubMax" :value="Math.floor(shownPosition)" :step="1"
@@ -316,7 +324,9 @@ export const RecordingPlayer = {
     })
     watch([mini, controlsShown], remeasure, { flush: 'post' })
 
-    const { showAirplayPicker } = useAirplayTarget({ videoEl, state: playback, isOpen: () => playback.open })
+    const { showAirplayPicker } = useAirplayTarget({
+      videoEl, state: playback, isOpen: () => playback.open, resyncKey: () => playback.recording?.recording_id,
+    })
     const airplayHint = airplayReachHintOf(location.hostname)
     const castHint = castReachHintOf(location.hostname)
     const onTvScreen = computed(() => onTvScreenOf({
@@ -331,6 +341,16 @@ export const RecordingPlayer = {
       if (key === 'cast') return requestCast()
       if (key === 'airplay') showAirplayPicker()
     }
+
+    const { upNextPlan, upNextCard, upNextLeftS, upNextAnnouncement, markFinished, playUpNext, cancelUpNext } = useUpNext({
+      playback,
+      isHidden: () => mini.value || pipActive.value,
+      infoOpen,
+      autoPlay: playNextAutomatically,
+      castFinished: () => playback.casting && cast.finished,
+      play: playRecording,
+      focusPlayer: () => stageEl.value?.focus({ preventScroll: true }),
+    })
 
     let pausedState = initialPausedState
     const syncPaused = (event) => {
@@ -406,6 +426,7 @@ export const RecordingPlayer = {
     }
 
     const onPlaying = () => {
+      markFinished(false)
       playback.started = true
       playback.waiting = false
       playback.paused = false
@@ -419,6 +440,7 @@ export const RecordingPlayer = {
     }
 
     const onEnded = () => {
+      markFinished(true)
       playback.paused = true
       playback.position = endedPositionOf({ offset: playback.offset, currentTime: playVideo.currentTime })
       savePlaybackPosition()
@@ -454,6 +476,7 @@ export const RecordingPlayer = {
       toggleFullscreen, isStageFullscreen, topActions, onTvScreen, chooseScreen, onTopAction, shownPaused,
       captionsOn: liveCaptionsOn, togglePlayCaptions,
       onFramePointerDownAll, onFramePointerUpAll, onFrameClickAll, onFrameDoubleClickAll,
+      upNextPlan, upNextCard, upNextLeftS, upNextAnnouncement, playUpNext, cancelUpNext,
       mini, minimise, miniInRow, expand, miniMeta, miniMetaOnTv, onTvArt, canPip, pipActive, togglePip, playerMuted, togglePlayerMuted,
     }
   },

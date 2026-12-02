@@ -1,5 +1,5 @@
 import { ControlsHideSetting } from '/components/controls-hide-setting.js'
-import { playerMuted } from '/shared/player-shared.js'
+import { playerMuted, playNextAutomatically } from '/shared/player-shared.js'
 
 export const PlayerSettingsView = {
   components: { ControlsHideSetting },
@@ -17,6 +17,15 @@ export const PlayerSettingsView = {
               </span>
             </toggle-switch>
           </div>
+          <div class="settings-row" data-setting="play-next">
+            <toggle-switch :model-value="playNextAutomatically" class="settings-toggle"
+              @update:model-value="playNextAutomatically = $event">
+              <span class="settings-toggle-text">
+                <span class="settings-row-title">Play the next episode automatically</span>
+                <span class="settings-row-meta">Saved on this device.</span>
+              </span>
+            </toggle-switch>
+          </div>
           <controls-hide-setting />
         </div>
       </div>
@@ -24,6 +33,6 @@ export const PlayerSettingsView = {
     </div>
   `,
   setup() {
-    return { playerMuted }
+    return { playerMuted, playNextAutomatically }
   },
 }
