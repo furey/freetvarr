@@ -3,6 +3,7 @@ import { zoneOf, skipLabel, skipSpoken } from '/double-tap.js'
 import { LIVE_CAPTIONS_KEY } from '/shared/constants.js'
 import { storedFlag, browserStorage } from '/shared/storage.js'
 import { loadPlayerMuted, savePlayerMuted } from '/player-mute.js'
+import { loadPlayNextAutomatically, savePlayNextAutomatically } from '/play-next.js'
 import { PAGE_RESYNC_EVENTS } from '/player-paused.js'
 import { initialRotateState, rotateStepOf, fullscreenExitedState, isPhoneScreen } from '/rotate-fullscreen.js'
 import { liftedCaptionLineOf } from '/mini-player.js'
@@ -44,6 +45,10 @@ export const liveCaptionsOn = storedFlag({ key: LIVE_CAPTIONS_KEY, fallback: fal
 export const playerMuted = ref(loadPlayerMuted(browserStorage()))
 
 watch(playerMuted, (muted) => savePlayerMuted(browserStorage(), muted))
+
+export const playNextAutomatically = ref(loadPlayNextAutomatically(browserStorage()))
+
+watch(playNextAutomatically, (on) => savePlayNextAutomatically(browserStorage(), on))
 
 export const captionTracksOf = (video) =>
   [...(video?.textTracks || [])].filter((t) => t.kind === 'subtitles' || t.kind === 'captions')
@@ -124,10 +129,10 @@ export const useRotateToFullscreen = ({ isEligible, enter, getVideo }) => {
   })
 }
 
-export const useAirplayTarget = ({ videoEl, state, isOpen }) => {
+export const useAirplayTarget = ({ videoEl, state, isOpen, resyncKey = () => null }) => {
   const showAirplayPicker = () => videoEl.value?.webkitShowPlaybackTargetPicker?.()
   let listener = null
-  watch(isOpen, (open) => listener?.syncOpen(open))
+  watch(() => [isOpen(), resyncKey()], ([open]) => listener?.syncOpen(open))
   onMounted(() => { listener = listenForAirplay({ video: videoEl.value, state }) })
   onUnmounted(() => listener?.stop())
   return { showAirplayPicker }

@@ -25,6 +25,7 @@ const ENTRIES = [
   { page: 'player', description: 'How the player starts, and how many live streams play at once.', tags: ['player', 'video'] },
   { label: 'This device', page: 'player', setting: 'player-device', description: 'Player settings saved on this device.', tags: ['browser', 'local'] },
   { label: 'Start muted', page: 'player', setting: 'start-muted', description: 'Every video starts with the sound off.', tags: ['sound', 'audio', 'volume', 'mute'] },
+  { label: 'Play the next episode automatically', page: 'player', setting: 'play-next', description: 'When an episode ends, the next unwatched one plays after 10 seconds.', tags: ['up next', 'autoplay', 'binge', 'series', 'countdown'] },
   { label: 'Hide player controls after', page: 'player', setting: 'controls-hide', description: 'How long the player controls stay on screen.', tags: ['overlay', 'controls', 'timeout'] },
   { label: 'Live TV', page: 'player', setting: 'player-live-tv', description: 'Live TV settings for every device in the home.', tags: ['live'] },
   { label: 'Live streams at once', page: 'player', setting: 'live-streams', description: 'How many live pictures play at once, in Multiview and the player.', tags: ['streams', 'multiview', 'stutter', 'tuner', 'transcoding'] },
