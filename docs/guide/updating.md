@@ -12,8 +12,10 @@ Freetvarr runs as a [Docker](https://docs.docker.com/) container. To update it, 
 The steps, in order:
 
 1. Read the [version notes](#version-notes) for the releases between your version and the newest one.
-2. [Back up](#back-up) the Freetvarr settings folder.
+2. Optional: [back up](#back-up) the Freetvarr settings folder.
 3. [Update](#update).
+
+Before an update changes the database, Freetvarr saves a copy of the database by itself ([Automatic snapshots](#automatic-snapshots)). A backup by hand also keeps the rest of the settings folder, such as your uploaded pictures.
 
 ## The compose folder
 
@@ -24,6 +26,8 @@ Each command on this page runs in the folder that holds your `docker-compose.yml
 - **Set up as a project in a NAS container app** (e.g. Synology [Container Manager](https://www.synology.com/en-global/dsm/feature/container-manager)): the folder you made for the project (e.g. `docker/freetvarr`).
 
 ## Back up
+
+A backup by hand is optional: [automatic snapshots](#automatic-snapshots) keep the database. Make one when you want a copy of the whole settings folder. The copy also holds the `backups` folder with the automatic snapshots.
 
 Freetvarr keeps its database and settings in a folder called `freetvarr`, inside the `config` folder next to your `docker-compose.yml` (the setting `CONFIG_PATH` in the `.env` file beside `docker-compose.yml` can move the `config` folder). The database is the file `state.db`. Its most recent changes sit in two files beside it, `state.db-wal` and `state.db-shm`, so always copy the whole folder:
 
@@ -39,6 +43,79 @@ Freetvarr keeps its database and settings in a folder called `freetvarr`, inside
 In a NAS container app, stop the project, copy the `config/freetvarr` folder in the NAS file manager, and start the project again.
 
 A backup matters most before an update that changes the database, because an older Freetvarr cannot always open a database that a newer one updated. Without a backup, you can undo database changes one at a time ([Go back without a backup](#go-back-without-a-backup)). [Backups](/guide/configuration#backups) also covers the settings folder of [TVHeadend](https://tvheadend.org/).
+
+## Automatic snapshots
+
+When an update has database changes to make, Freetvarr copies the database before it makes them. The copy goes in the `backups` folder of the settings folder, such as `config/freetvarr/backups`, and has a name like this:
+
+```text
+state.db.pre-0055-to-3.6.0-20261202-070501Z
+```
+
+- **`pre-0055`**: the database had change `0055` as its newest change. Each [version note](#version-notes) names the database change that its release adds.
+- **`to-3.6.0`**: the Freetvarr version that made the database changes.
+- **`20261202-070501Z`**: the date and time of the copy, in UTC.
+
+Freetvarr keeps the newest 3 snapshots and deletes older ones after an update that works. It never deletes other files, such as a backup that you made by hand. An update with no database changes takes no snapshot. Health shows the newest snapshot under **Database snapshot**.
+
+Freetvarr copies the database while it runs, so the copy is complete without the `state.db-wal` and `state.db-shm` files. Only the user that Freetvarr runs as can read it, because the database holds your passwords and keys.
+
+When the disk has too little free space for the copy and some space to spare, Freetvarr writes a warning in its log, updates the database without a copy, and starts as usual. It does the same when the copy fails for another reason. To see the log, run:
+
+```sh
+docker compose logs freetvarr
+```
+
+If a database change fails, Freetvarr stops, and the log names the snapshot and the commands to restore it. The container then restarts and tries again. A try within 6 hours keeps the same snapshot; a later try takes a new one.
+
+### Restore a snapshot
+
+1. Open a terminal in the [compose folder](#the-compose-folder).
+2. Stop Freetvarr:
+
+   ```sh
+   docker compose stop freetvarr
+   ```
+
+3. Go to the settings folder:
+
+   ```sh
+   cd config/freetvarr
+   ```
+
+4. Keep the current database, and its newest changes in `state.db-wal`, under other names:
+
+   ```sh
+   mv state.db state.db.before-restore
+   if [ -e state.db-wal ]; then mv state.db-wal state.db.before-restore-wal; fi
+   ```
+
+5. Delete `state.db-shm`, the index that SQLite keeps beside the database. SQLite makes a new one:
+
+   ```sh
+   rm -f state.db-shm
+   ```
+
+6. Copy the snapshot to `state.db`. Use the name of your snapshot:
+
+   ```sh
+   cp backups/state.db.pre-0055-to-3.6.0-20261202-070501Z state.db
+   ```
+
+7. Go back to the compose folder:
+
+   ```sh
+   cd ../..
+   ```
+
+8. In your `docker-compose.yml`, change the image of the `freetvarr` service from `ghcr.io/furey/freetvarr:latest` to the version you had before the update, such as `ghcr.io/furey/freetvarr:3.5.2`. The newer version would make the same database changes again at its next start.
+9. Start Freetvarr:
+
+   ```sh
+   docker compose up -d
+   ```
+
+Run the commands as the user that owns the settings folder. If Freetvarr cannot write to `state.db` after the restore, it stops at start, and the log gives the `chown` command. In a NAS container app, stop the project and do steps 4 to 6 in the NAS file manager.
 
 ## Update
 
@@ -104,7 +181,7 @@ The settings, from the Watchtower [container selection](https://watchtower.nickf
 - **`WATCHTOWER_SCHEDULE`**: when Watchtower checks, as a cron expression with 6 fields (seconds first). `0 0 4 * * *` checks every day at 4am, in the time zone that `/etc/localtime` gives it.
 - **`WATCHTOWER_CLEANUP`**: Watchtower deletes the old Freetvarr image after an update, to free disk space.
 
-Watchtower updates without a [backup](#back-up) and without reading the [version notes](#version-notes). If you want a backup before each update, leave Watchtower out and update by hand. TVHeadend and Plex have no label, so they update only when you run the [update](#update) commands.
+Watchtower updates without reading the [version notes](#version-notes). Freetvarr still saves a copy of the database before each database change ([Automatic snapshots](#automatic-snapshots)), but no copy of the rest of the settings folder. If you want a full [backup](#back-up) before each update, leave Watchtower out and update by hand. TVHeadend and Plex have no label, so they update only when you run the [update](#update) commands.
 
 ## Version notes
 
@@ -313,7 +390,7 @@ This is the update from Freetvarr 1.x. Back up first: Freetvarr 1.x cannot open 
 
 ## Go back to an older version
 
-To go back, restore the backup you made before the update:
+To go back with an automatic snapshot, see [Restore a snapshot](#restore-a-snapshot). To go back with a backup that you made by hand, restore it:
 
 1. Stop Freetvarr:
 

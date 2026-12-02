@@ -170,3 +170,7 @@ Warns when no time zone is chosen and the system runs on `UTC`, or when `TZ` or 
 ## Allowed hostnames {#host-names}
 
 Lists the names that Freetvarr refused in the last 14 days because they are not on [Allowed hostnames](/guide/troubleshooting#allowed-hostnames), with the number of requests, the last time, and the address of the device. Freetvarr refused these names with `403`. **Allow `<name>`** adds the most used name that you opened from the address bar, a bookmark, or the Home Screen. Names seen only in background requests get **Open setup** instead, so a website cannot put its own name on the button. Add only names you use yourself: a name you do not know can be a website that tried to reach Freetvarr through a browser on your network. It passes when there are no such names, and warns while the list holds `*`, because Freetvarr then answers to any name.
+
+## Database snapshot {#db-snapshot}
+
+Shows the newest copy of the database that Freetvarr saved before an update changed the database: the date, the version it updated to, and its size. Health shows it only when such a copy exists. See [Automatic snapshots](/guide/updating#automatic-snapshots).

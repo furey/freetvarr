@@ -17,6 +17,7 @@ import {
   hostNamesCheck,
   guidePicturesCheck,
   guideSourcesCheck,
+  snapshotCheck,
 } from '../src/doctor.js'
 import { healthSummaryOf } from '../src/health-summary.js'
 
@@ -119,6 +120,7 @@ const doctorDeps = async ({ url, timeZone = '', ...overrides } = {}) => {
     libraryRootProblem: async () => null,
     anchorFailures: async () => [],
     hostNames: async () => ({ anyHost: false, added: 0, seen: [] }),
+    latestSnapshot: async () => null,
     ...overrides,
   }
 }
@@ -758,6 +760,24 @@ test('host.names: * warns, and Health skips the check outside the running server
   assert.equal(byId(report)['host.names'].status, 'warn')
   assert.equal(byId(report)['host.names'].group, 'host')
   assert.equal(byId(report)['host.names'].title, 'Allowed hostnames')
+})
+
+test('db.snapshot: names the latest automatic snapshot, and hides with none', async () => {
+  const snapshot = {
+    file: 'state.db.pre-0055-to-3.6.0-20261202-070501Z',
+    toVersion: '3.6.0',
+    takenAt: new Date('2026-12-02T07:05:01Z'),
+    size: 42_000_000,
+  }
+  const check = snapshotCheck(snapshot)
+  assert.equal(check.status, 'pass')
+  assert.equal(check.detail, 'Latest automatic snapshot: taken 2026-12-02 before the update to 3.6.0 (42 MB), in the backups folder beside the database.')
+  const now = Date.now()
+  const shown = await runAgainst({ routes: healthyRoutes({ now }), now, latestSnapshot: async () => snapshot })
+  assert.equal(byId(shown)['db.snapshot'].title, 'Database snapshot')
+  assert.equal(byId(shown)['db.snapshot'].group, 'host')
+  const hidden = await runAgainst({ routes: healthyRoutes({ now }), now })
+  assert.equal(byId(hidden)['db.snapshot'], undefined)
 })
 
 const oneOffCheck = async ({ oneOffRoot, items }) => {
