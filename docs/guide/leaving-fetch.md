@@ -1,8 +1,8 @@
 ---
 title: Leaving Fetch TV
 description: >-
-  A step-by-step guide for Fetch TV customers who want to own their
-  free-to-air setup before the Gen 3 Extended Service Levy: save your
+  A step-by-step guide for Fetch TV Gen 3 owners who want to own their
+  free-to-air setup after the Gen 3 Extended Service Levy: save your
   recordings, buy a tuner, and cancel.
 image: /social/leaving-fetch.png
 imageAlt: 'A step-by-step guide: Leaving Fetch TV? Keep recording free-to-air TV and watching it on your TV.'
@@ -12,7 +12,7 @@ imageAlt: 'A step-by-step guide: Leaving Fetch TV? Keep recording free-to-air TV
 
 <Illustration name="leaving-fetch" />
 
-[Fetch TV](https://www.fetchtv.com.au/) is an Australian set-top box service. If you have a Fetch Mini Gen 3 or Mighty Gen 3, Fetch now asks for a one-off levy to keep it working until at least June 2028. Fetch also removes some apps from these boxes, whether you pay or not. The steps below replace the box with hardware you own. Free-to-air TV is free to receive, so after the one-off purchase there is nothing more to pay.
+[Fetch TV](https://www.fetchtv.com.au/) is an Australian set-top box service. If you have a Fetch Mini Gen 3 or Mighty Gen 3, Fetch asked you to opt in to a one-off levy by `30 November 2026` to keep it working until at least `June 2028`. Fetch suspends a box whose owner did not act. Fetch also removes some apps from these boxes, whether you pay or not. The steps below replace the box with hardware you own. Free-to-air TV is free to receive, so after the one-off purchase there is nothing more to pay.
 
 <!-- markdownlint-disable-next-line MD033 -->
 <YouTubeVideo id="oBGxlVlb2Lk" title="Leaving Fetch TV? Record free-to-air TV with Freetvarr" duration="3:03" />
@@ -55,26 +55,28 @@ Path 1 and Path 2 in the table are the two ways to replace the box: Path 1 is fo
 
 Fetch's paid channel packs and streamed international channels have no free replacement. See [Channel packs](#channel-packs).
 
-## The deadline
+<a id="the-deadline"></a>
 
-The facts below come from Fetch's [levy FAQ](https://main.fetchtv.com.au/gen-3-extended-service-levy), as of `5 November 2026`:
+## The levy
 
-- **Who pays**: households with a Mini Gen 3 (`H626T`) or Mighty Gen 3 (`M616T`) on a retail account and no active Fetch subscription (Fetch Access, Multiroom, Movie Box, or a channel pack; these are Fetch's monthly subscriptions). Apps billed through Fetch, such as Netflix, do not count. The cheapest subscription that avoids the levy is Movie Box at `$3.99` a month. Fetch checks the account on `1 December 2026`: if you have upgraded, started an eligible subscription, or cancelled by then, Fetch does not charge the levy. If you get Fetch through an internet provider such as Optus or Aussie Broadband, you do not pay the levy.
+The facts below come from Fetch's [levy FAQ](https://main.fetchtv.com.au/gen-3-extended-service-levy), as of `5 November 2026`. I checked the deadline, suspension, and payment details again on `2 December 2026`:
+
+- **Who pays**: households with a Mini Gen 3 (`H626T`) or Mighty Gen 3 (`M616T`) on a retail account and no active Fetch subscription (Fetch Access, Multiroom, Movie Box, or a channel pack; these are Fetch's monthly subscriptions). Apps billed through Fetch, such as Netflix, do not count. The cheapest subscription that avoids the levy is Movie Box at `$3.99` a month. Fetch checks each account from `1 December 2026`: if you upgraded, started an eligible subscription, or cancelled by `30 November 2026`, Fetch does not charge the levy. If you get Fetch through an internet provider such as Optus or Aussie Broadband, you do not pay the levy.
 - **More than one box**: a second box needs Multiroom at `$4.49` a month, so most homes with two or more boxes do not pay the levy. They already pay Fetch `$53.88` a year.
 - **How much**: `$29.99` once per household, however many Gen 3 boxes you have.
-- **How to pay**: submit Fetch's [opt-in form](https://main.fetchtv.com.au/extended-service-levy-opt-in). The deadline is `30 November 2026`. Submit the form as soon as you can, and update your payment details by the same date. From `1 December 2026`, Fetch charges the payment details it holds with at least 7 days' notice, or emails a payment link.
+- **How to pay**: the deadline to submit Fetch's [opt-in form](https://main.fetchtv.com.au/extended-service-levy-opt-in) was `30 November 2026`. The FAQ does not say whether the form still accepts submissions; if you missed the date, see **If you did nothing** below. If you opted in, Fetch charges the payment details it holds from `1 December 2026`, with at least 7 days' notice. If Fetch has no payment details, it emails a payment link from `1 December 2026`; pay by the due date in that email.
 - **Concessions and hardship**: pensioners, eligible concession card holders, and households in financial difficulty can ask Fetch Customer Support to review their circumstances. Members of Fetch user groups report that Fetch asks for evidence (e.g. a letter from a financial counsellor, a bank statement, or a statutory declaration), and that some had to raise a concession card more than once.
 - **Credit if you upgrade**: if you buy a new Fetch box or start an eligible subscription within 30 days of the levy charge, Fetch credits the full levy to your account. There is no credit after 30 days, or while the account is suspended.
 - **What it buys**: service until at least `30 June 2028`. Fetch makes no promise after that. Members report that some Fetch support replies give "at least 31 October 2027" instead, so check the date in your own Fetch email or account.
 - **Free trials**: levy payers can claim one month of the Ultimate Pack and Movie Box at `$0`. Each trial continues at the full monthly price unless you cancel it before the month ends.
-- **If you do nothing**: Fetch suspends the box from `1 December 2026`, then deactivates it permanently. A Mighty loses its recordings for good. While the account is suspended, Fetch can still restore it on request.
+- **If you did nothing**: Fetch's FAQ says access on the box is suspended from `1 December 2026`. If you still take no action, Fetch deactivates the box permanently; the FAQ gives no date for this. A deactivated Mighty loses its recordings for good. While the account is suspended, the FAQ says you can still recover it, recordings included: contact Fetch and take one of its options (the levy, a new box, or a subscription).
 - **If you cancel**: Fetch says a cancelled box "cannot be reactivated in the future by you or anyone else". The box still turns on, but it restarts at Fetch's setup screen and asks for an activation code, which needs an active Fetch account, so it shows no TV and lists no recordings.
 - **Used boxes**: Fetch says Gen 3 boxes "should not be re-sold", because Fetch does not reactivate a cancelled box. Members report that a Gen 3 box bought secondhand was deactivated and factory reset remotely when its original account was unknown. Do not buy or sell a used Gen 3 box.
 - **Apps**: Fetch removes some apps from Gen 3 boxes whether you pay the levy or not. [CyberShack reports](https://cybershack.com.au/consumer-advice/fetch-tv-gen-3/) that the Mini loses Netflix, Paramount+, SBS On Demand, and Hayu, and the Mighty loses Paramount+.
 
 Fetch changed these terms in October 2026, then moved the opt-in deadline from `31 October 2026` to `30 November 2026`. Its September emails said Fetch would charge the card automatically on `1 November 2026` and cover the box until 2027. If your email says that, the FAQ is newer.
 
-Members report that Fetch emailed opt-in links on 28 and 29 October, and that some cannot sign in or reset their password. If that happens to you, contact Fetch through its [contact page](https://www.fetchtv.com.au/contact-us) (an email form or Live Chat) as soon as you can, and keep a copy of what you send.
+To recover a suspended account, contact Fetch through its [contact page](https://www.fetchtv.com.au/contact-us) (an email form or Live Chat), and keep a copy of what you send. Use the same page if you cannot sign in to your Fetch account or reset its password; members reported both problems in late October 2026.
 
 Fetch's own offer is a new Fetch box, which needs a Fetch Access subscription at `$4.99` a month.
 
@@ -84,7 +86,7 @@ Fetch's own offer is a new Fetch box, which needs a Fetch Access subscription at
 </div>
 
 > [!WARNING]<br>
-> Save your recordings before you cancel and before Fetch suspends the box. While the box is suspended, you cannot play or copy them until Fetch restores it. Once you cancel, they are out of reach for good, even though they stay on the drive. [Saving your Fetch recordings](#saving-your-fetch-recordings) takes an afternoon; do it before you cancel.
+> Save your recordings before you cancel. If Fetch has suspended the box and it lists no recordings, recover the account first, then save them before Fetch deactivates the box. Once you cancel, they are out of reach for good, even though they stay on the drive. [Saving your Fetch recordings](#saving-your-fetch-recordings) takes an afternoon; do it before you cancel.
 
 ## Two paths
 
@@ -195,7 +197,7 @@ An hour of HD free-to-air takes about `3–6GB` on disk, and SD about half that.
 
 ## Saving your Fetch recordings
 
-Save your recordings before you cancel and before Fetch suspends the box. After that, you cannot reach them; see [Switching over](#switching-over) for what the author tested on a cancelled Mighty.
+Save your recordings before you cancel. After that, you cannot reach them; see [Switching over](#switching-over) for what the author tested on a cancelled Mighty. If Fetch has suspended the box and the steps below find no recordings, recover the account first ([The levy](#the-levy)).
 
 <!-- markdownlint-disable-next-line MD033 -->
 <YouTubeVideo id="cCP5A1czJes" title="Fetch My Recordings: Save your Fetch TV recordings from your Fetch TV box" duration="2:40" />
@@ -555,7 +557,7 @@ flowchart LR
   split --> tuner
 ```
 
-If the new setup will not be ready in time, the `$29.99` levy keeps the Fetch box going until at least `30 June 2028` while you finish. The opt-in deadline is `30 November 2026` ([The deadline](#the-deadline)).
+If you opted in to the `$29.99` levy, the Fetch box keeps working until at least `30 June 2028`, so you can take as long as you need to finish the new setup. If Fetch has suspended the box, recover the account before you rely on it ([The levy](#the-levy)).
 
 ## FAQ
 
@@ -585,7 +587,7 @@ If the Fetch box gets a clear picture now, the tuner will too: it uses the same 
 
 ### Staying with Fetch
 
-For many households the cheapest choice is the `$29.99` levy: it keeps the box you already have until at least `30 June 2028`, against about `A$280–1,400` for the two paths. It does not keep the apps Fetch removes ([The deadline](#the-deadline)). This guide is for people who want to leave Fetch anyway.
+If you opted in to the `$29.99` levy, or recover a suspended account through it, keeping the box is often the cheapest choice: it keeps the box you already have until at least `30 June 2028`, against about `A$280–1,400` for the two paths. It does not keep the apps Fetch removes ([The levy](#the-levy)). This guide is for people who want to leave Fetch anyway.
 
 A new Fetch box can also come out cheaper than either path. Fetch's prices from its [store](https://store.fetchtv.com.au/) and its [Gen 3 upgrade offer](https://store.fetchtv.com.au/pages/fetch-gen-3-upgrade), in `October 2026`:
 
