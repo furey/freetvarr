@@ -23,6 +23,8 @@ import {
   playerMini,
 } from '/shared/player-shared.js'
 import { wait } from '/shared/utils.js'
+import { cast, castLoad, castTogglePause, castSeek, castStopMedia, castProducedEnd, onCastConnection } from '/shared/cast-session.js'
+import { castMediaOf, castUrlOf, castSeekPlanOf, isCurrentCastLoad } from '/cast-target.js'
 
 const SEEK_RESTART_DELAY_MS = 400
 
@@ -61,6 +63,7 @@ let playRun = 0
 let playHeartbeatTimer = null
 let lastSavedPosition = null
 let autoRestarts = 0
+let playPlaylist = null
 
 export const playRecording = (recording, { fromStart = false } = {}) => {
   if (live.open) stopLive()
@@ -85,8 +88,10 @@ export const stopPlayback = () => {
   clearTimeout(playSingleTapTimer)
   closePictureInPictureOf({ video: playVideo, doc: document })
   detachPlayVideo()
+  if (playback.casting) castStopMedia()
+  playPlaylist = null
   if (playback.sessionId) api('DELETE', `/api/play/${playback.sessionId}`).catch(() => {})
-  Object.assign(playback, { open: false, sessionId: null, phase: 'idle', message: '', playingOnTv: false })
+  Object.assign(playback, { open: false, sessionId: null, phase: 'idle', message: '', playingOnTv: false, casting: false })
   playInfoOpen.value = false
   if (!live.open) playerMini.value = false
 }
@@ -137,6 +142,8 @@ const startPlaybackAt = async (offset, { delayMs = 0 } = {}) => {
 }
 
 const attachPlayVideo = async (run, playlist) => {
+  playPlaylist = playlist
+  if (cast.connected) return sendPlaybackToTv(run, { startTime: 0 })
   if (playsNativeHlsOnly(playVideo)) {
     playVideo.src = playlist
     playVideo.play()?.catch(() => {})
@@ -164,6 +171,52 @@ const attachPlayVideo = async (run, playlist) => {
   playHls.attachMedia(playVideo)
   playVideo.play()?.catch(() => {})
 }
+
+const sendPlaybackToTv = (run, { startTime }) => {
+  Object.assign(playback, { casting: true, playingOnTv: true, waiting: true })
+  const recording = playback.recording
+  const media = castMediaOf({
+    url: castUrlOf({ origin: location.origin, playlist: playPlaylist }),
+    live: false,
+    title: recording?.title ?? '',
+    subtitle: recording?.channel_name ?? '',
+    startTime,
+  })
+  castLoad(media).catch(() => {
+    if (isCurrentCastLoad({ run, currentRun: playRun, casting: playback.casting })) endPlayback(run, CAST_LOAD_FAILED)
+  })
+}
+
+const handOverToTv = () => {
+  if (!playback.open) return
+  Object.assign(playback, { casting: true, playingOnTv: true })
+  if (!playPlaylist || playback.phase !== 'playing') return
+  const startTime = Math.max(0, playback.position - playback.offset)
+  detachPlayVideo()
+  sendPlaybackToTv(playRun, { startTime })
+}
+
+const takeBackFromTv = () => {
+  if (!playback.casting) return
+  Object.assign(playback, { casting: false, playingOnTv: false })
+  if (playback.open && playback.phase === 'playing') startPlaybackAt(Math.floor(playback.position))
+}
+
+onCastConnection((connected) => (connected ? handOverToTv() : takeBackFromTv()))
+
+watch(() => [cast.currentTime, cast.paused, cast.buffering, cast.finished], () => {
+  if (!playback.casting || playback.phase !== 'playing') return
+  if (cast.finished) {
+    Object.assign(playback, { paused: true, waiting: false, position: playback.offset + castProducedEnd() })
+    return savePlaybackPosition()
+  }
+  Object.assign(playback, {
+    started: true,
+    paused: cast.paused,
+    waiting: cast.buffering,
+    position: playback.offset + cast.currentTime,
+  })
+})
 
 const playsNativeHlsOnly = (video) =>
   !('MediaSource' in window) && video.canPlayType('application/vnd.apple.mpegurl') !== ''
@@ -247,16 +300,25 @@ export const seekPlaybackTo = (target) => {
     producedEnd: producedEndOf(),
     duration: playback.duration,
   })
+  if (playback.casting) return seekOnTv({ target, restartAt })
   if (plan.kind === 'restart') return restartAt(plan.offset)
   playVideo.currentTime = plan.time
   playback.position = playback.offset + plan.time
   if (playVideo.paused) playVideo.play()?.catch(() => {})
 }
 
+const seekOnTv = ({ target, restartAt }) => {
+  const plan = castSeekPlanOf({ target, offset: playback.offset, producedEnd: castProducedEnd() })
+  if (plan.kind === 'restart') return restartAt(plan.offset)
+  castSeek(plan.time)
+  playback.position = target
+}
+
 export const togglePlayback = () => {
   if (playback.phase === 'ended') return startPlaybackAt(retryOffset())
   if (!playback.sessionId && playback.phase === 'playing') return startPlaybackAt(retryOffset())
   if (!playVideo || playback.phase !== 'playing') return
+  if (playback.casting) return cast.finished ? seekPlaybackTo(0) : castTogglePause()
   if (playVideo.ended) return seekPlaybackTo(0)
   if (toggleActionOf({ paused: playVideo.paused, stuck: playback.stuck }) === 'play') return playVideo.play()?.catch(() => {})
   playVideo.pause()
@@ -353,7 +415,9 @@ const sendPlaybackBeacon = () => {
 
 const playCaptionsShown = () => Boolean(playback.captions && liveCaptionsOn.value && !playInfoOpen.value)
 
-addAttentionSource(() => [{ kind: 'play', sessionId: playback.sessionId, video: playVideo, captions: playCaptionsShown() }])
+addAttentionSource(() => [{
+  kind: 'play', sessionId: playback.sessionId, video: playVideo, captions: playCaptionsShown(), casting: playback.casting && !cast.paused,
+}])
 
 watch(playCaptionsShown, reportAttention)
 
@@ -375,6 +439,7 @@ const PLAY_HLS_CONFIG = {
   maxBufferLength: 30,
   backBufferLength: 60,
 }
+const CAST_LOAD_FAILED = 'Your TV could not play this recording.'
 const PLAY_HEARTBEAT_MS = 15_000
 const PLAY_MAX_AUTO_RESTARTS = 2
 

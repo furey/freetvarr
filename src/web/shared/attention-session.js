@@ -17,8 +17,8 @@ export const setSharedScreen = (check) => {
 
 export const reportAttention = () => {
   const shared = isSharedScreen()
-  const current = [...sources].flatMap((source) => source()).map(({ kind, sessionId, video, captions, picture }) => ({
-    kind, sessionId, attending: isAttending({ visible: isVisible(video), video, captions, shared: Boolean(picture) && shared }),
+  const current = [...sources].flatMap((source) => source()).map(({ kind, sessionId, video, captions, picture, casting }) => ({
+    kind, sessionId, attending: isAttending({ visible: isVisible(video), video, captions, shared: Boolean(picture) && shared, casting }),
   }))
   const outcome = attentionChangesOf({ sent, current })
   sent = outcome.sent

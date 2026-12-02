@@ -201,6 +201,16 @@ export const AirplayIcon = {
   `,
 }
 
+export const CastIcon = {
+  template: `
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M1.75 5V3.75A1.25 1.25 0 0 1 3 2.5h10a1.25 1.25 0 0 1 1.25 1.25v8.5A1.25 1.25 0 0 1 13 13.5H9.5"/>
+      <path d="M1.75 8a5.5 5.5 0 0 1 5.5 5.5M1.75 10.75a2.75 2.75 0 0 1 2.75 2.75"/>
+      <circle cx="1.9" cy="13.35" r="0.4" fill="currentColor"/>
+    </svg>
+  `,
+}
+
 export const PlusIcon = {
   template: `
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

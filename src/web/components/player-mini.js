@@ -73,6 +73,7 @@ export const PlayerMini = {
     playingOnTv: Boolean,
     art: { type: String, default: null },
     onTvMeta: { type: String, default: '' },
+    onTvIcon: { type: String, default: 'airplay-icon' },
   },
   emits: ['expand', 'toggle-pause', 'close', 'toggle-pip', 'toggle-mute', 'toggle-captions'],
   setup(props, { emit }) {
@@ -268,7 +269,7 @@ export const PlayerMini = {
       @focusin="syncFocus" @focusout="onFocusOut">
       <div v-if="playingOnTv" class="pl-mini-airplay" aria-hidden="true">
         <img v-if="art && !artFailed" :src="art" alt="" decoding="async" @error="artFailed = true">
-        <airplay-icon /><span class="pl-mini-airplay-label">Playing on your TV</span>
+        <component :is="onTvIcon" /><span class="pl-mini-airplay-label">Playing on your TV</span>
       </div>
       <button type="button" class="pl-mini-expand" :aria-label="'Open full player: ' + title" @click="$emit('expand')"></button>
       <div class="pl-mini-picture" aria-hidden="true" @click="onPictureClick"><span class="pl-mini-scrim"></span></div>

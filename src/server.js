@@ -129,6 +129,7 @@ import { createTitleAliases } from './title-aliases.js'
 import { createSourceHealthStore } from './guide-source-health.js'
 import { readListingChoice, unmergeTargetOf } from './guide-listings.js'
 import { trustworthyOriginHeaders } from './trustworthy-origin-headers.js'
+import { CAST_SENDER_SCRIPT_SOURCES, castableMediaHeaders } from './cast-media.js'
 import { createGuideSourceService, createMergedFeedSwitch, mountGuideSourceRoutes } from './guide-source-routes.js'
 import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, rootSettingsProblem } from './path-check.js'
 import { applyDefaultFavourites } from './default-favourites.js'
@@ -397,7 +398,7 @@ app.use(
         'default-src': ["'self'"],
         // Vue's in-browser template compiler uses Function() — needs 'unsafe-eval'.
         // To drop it, move to a build step (Vite) that pre-compiles templates.
-        'script-src': ["'self'", "'unsafe-eval'"],
+        'script-src': ["'self'", "'unsafe-eval'", ...CAST_SENDER_SCRIPT_SOURCES],
         'style-src': ["'self'", "'unsafe-inline'"],
         'img-src': ["'self'", 'data:'],
         'media-src': ["'self'", 'blob:'],
@@ -1103,7 +1104,7 @@ app.get('/api/live/preflight', async (req, res) => {
   }
 })
 
-app.get('/api/live/:session/:file', async (req, res) => {
+app.get('/api/live/:session/:file', castableMediaHeaders, async (req, res) => {
   const { session: sessionId, file } = req.params
   const filePath = liveSessions.fileFor(sessionId, file)
   if (!filePath) return res.status(404).json({ error: 'not found' })
@@ -1292,7 +1293,7 @@ app.post('/api/recordings/:recording_id/position', playPingLimiter, doubleCsrfPr
   res.json({ ok: true, seconds, pending: true })
 })
 
-app.get('/api/play/:session/:file', async (req, res) => {
+app.get('/api/play/:session/:file', castableMediaHeaders, async (req, res) => {
   const { session: sessionId, file } = req.params
   const filePath = playbackSessions.fileFor(sessionId, file)
   if (!filePath) return res.status(404).json({ error: 'not found' })

@@ -122,7 +122,7 @@ export const PlayerTopBar = {
       </div>
       <div ref="actionsEl" class="pl-actions">
         <template v-for="action in inlineActions" :key="action.key">
-          <button v-if="action.round" type="button" :class="['pl-round', { 'is-on': action.on }]" :aria-label="action.ariaLabel"
+          <button v-if="action.round" type="button" :class="['pl-round', action.className, { 'is-on': action.on }]" :aria-label="action.ariaLabel"
             :title="action.title || null" @click="chooseAction(action.key)"><component :is="action.icon" v-bind="action.iconProps || {}" /></button>
           <button v-else type="button" :class="['pl-pill', { 'is-on': action.on }]" :disabled="action.disabled || null"
             :title="action.title || null" :aria-label="action.ariaLabel"
@@ -173,6 +173,8 @@ export const PlayerOnTv = {
     showStatus: Boolean,
     detail: { type: String, default: 'AirPlay' },
     hint: { type: String, default: '' },
+    icon: { type: String, default: 'airplay-icon' },
+    backLabel: { type: String, default: 'Watch on iPhone' },
   },
   emits: ['choose-screen'],
   setup(props) {
@@ -186,13 +188,13 @@ export const PlayerOnTv = {
     </div>
     <div v-if="showStatus" class="pl-airplay-status">
       <div class="pl-airplay-message" role="status">
-        <airplay-icon />
+        <component :is="icon" />
         <p class="pl-airplay-title">Playing on your TV</p>
         <p class="pl-airplay-detail">{{ detail }}</p>
       </div>
       <p v-if="hint" class="pl-airplay-hint">{{ hint }}</p>
       <button type="button" class="pl-pill pl-airplay-back" @click="$emit('choose-screen')">
-        <phone-icon />Watch on iPhone
+        <phone-icon />{{ backLabel }}
       </button>
     </div>
   `,
