@@ -114,6 +114,10 @@ While the TV plays:
 
 To stop AirPlay and watch on the iPhone again, press **Watch on iPhone** under `Playing on your TV`, then choose **iPhone** in the list. The AirPlay button opens the same list. Closing the player also stops AirPlay; for live TV, it frees the tuner too.
 
+## Cast
+
+The Cast button plays live TV or a recording on a Chromecast or Google TV, from Chrome on a computer or an Android phone. Chrome shows it only at an https address, such as `https://freetvarr.tail1234.ts.net`, and the TV must be able to reach that address too.
+
 ## Full screen
 
 Press the **Full screen** button, at the bottom right of the player. On a computer, you can also press `f`, or double-click the picture. Press the button again, or press `f`, to leave full screen.

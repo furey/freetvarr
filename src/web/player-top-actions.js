@@ -14,7 +14,7 @@ export const LABELLED_PILL_WIDTHS = {
   record: 120,
 }
 
-export const MENU_ORDER = ['series', 'multiview', 'airplay']
+export const MENU_ORDER = ['series', 'multiview', 'airplay', 'cast']
 
 export const BASE_ROW_BUTTON_WIDTH = 44
 export const BASE_ROW_BUTTON_GAP = 8
@@ -30,6 +30,22 @@ export const airplayActionOf = ({ available, playingOnTv }) => ({
   ariaLabel: playingOnTv ? 'AirPlay: playing on your TV' : 'AirPlay',
   title: 'AirPlay',
   menuLabel: 'AirPlay',
+  round: true,
+  hidden: !available && !playingOnTv,
+  on: playingOnTv,
+  menuValue: playingOnTv ? 'On' : '',
+})
+
+export const castActionOf = ({ available, playingOnTv, device = '' }) => ({
+  key: 'cast',
+  order: 0,
+  priority: 2,
+  icon: 'cast-icon',
+  label: 'Cast',
+  ariaLabel: playingOnTv ? `Cast: playing on ${device || 'your TV'}` : 'Cast',
+  title: 'Cast',
+  menuLabel: 'Cast',
+  className: 'pl-cast',
   round: true,
   hidden: !available && !playingOnTv,
   on: playingOnTv,

@@ -38,6 +38,8 @@ import {
   playbackHooks,
   playerMini,
 } from '/shared/player-shared.js'
+import { cast, castLoad, castTogglePause, castStopMedia, onCastConnection } from '/shared/cast-session.js'
+import { castMediaOf, castUrlOf, isCurrentCastLoad } from '/cast-target.js'
 
 export let liveVideo = null
 export let liveHls = null
@@ -54,6 +56,7 @@ let fromStartBeatTimer = null
 let fromStartRestarts = 0
 let liveReattaches = 0
 let liveRetunes = 0
+let livePlaylist = null
 
 export const DEVICE_TOKEN = deviceTokenFrom({
   storage: browserStorage(),
@@ -110,10 +113,12 @@ export const stopLive = () => {
   clearTimeout(livePollTimer)
   closeLivePictureInPicture()
   detachLiveVideo()
+  if (live.casting) castStopMedia()
+  livePlaylist = null
   if (live.sessionId) api('DELETE', `/api/live/${live.sessionId}`).catch(() => {})
   stopFromStartSession()
   Object.assign(live, {
-    open: false, sessionId: null, phase: 'idle', message: '', holders: [], conflict: null, captions: false, playingOnTv: false,
+    open: false, sessionId: null, phase: 'idle', message: '', holders: [], conflict: null, captions: false, playingOnTv: false, casting: false,
   })
   playerMini.value = false
   for (const hook of liveStopHooks) hook()
@@ -312,6 +317,8 @@ const playsHlsOnlyNatively = () =>
   !('MediaSource' in window) && liveVideo.canPlayType('application/vnd.apple.mpegurl') !== ''
 
 const attachLiveVideo = async (run, playlist, { eager = false, config = LIVE_HLS_CONFIG } = {}) => {
+  livePlaylist = playlist
+  if (cast.connected) return eager ? undefined : sendLiveToTv(run, playlist, { startTime: config.startPosition })
   liveAttached = true
   liveEdgeAnchor = null
   if (!playsHlsOnlyNatively()) return attachHlsJs(run, playlist, { eager, config })
@@ -329,6 +336,52 @@ const attachLiveVideo = async (run, playlist, { eager = false, config = LIVE_HLS
   liveVideo.src = playlist
   liveVideo.play()?.catch(() => {})
 }
+
+const sendLiveToTv = (run, playlist, { startTime = 0 } = {}) => {
+  liveAttached = true
+  Object.assign(live, { casting: true, playingOnTv: true, stuck: false })
+  const media = castMediaOf({
+    url: castUrlOf({ origin: location.origin, playlist }),
+    live: !live.fromStart,
+    title: live.fromStart?.recording?.title || live.nowTitle || live.channel?.name || '',
+    subtitle: live.channel?.name ?? '',
+    startTime,
+  })
+  castLoad(media)
+    .then(() => markLiveStarted(run))
+    .catch(() => {
+      if (isCurrentCastLoad({ run, currentRun: liveRun, casting: live.casting })) endLive(run, { code: 'cast' })
+    })
+}
+
+const handLiveToTv = () => {
+  if (!live.open) return
+  Object.assign(live, { casting: true, playingOnTv: true })
+  if (!liveAttached || !livePlaylist || live.phase === 'ended') return
+  const startTime = live.fromStart ? liveVideo?.currentTime ?? 0 : 0
+  detachLiveVideo()
+  sendLiveToTv(liveRun, livePlaylist, { startTime })
+}
+
+const takeLiveBackFromTv = () => {
+  if (!live.casting) return
+  const resumeAt = cast.currentTime
+  Object.assign(live, { casting: false, playingOnTv: false, paused: false })
+  detachLiveVideo()
+  if (!live.open || live.phase === 'ended') return
+  if (live.fromStart?.playlist) {
+    return attachLiveVideo(liveRun, live.fromStart.playlist, { config: { ...FROM_START_HLS_CONFIG, startPosition: resumeAt } })
+  }
+  clearTimeout(livePollTimer)
+  pollLive(liveRun)
+}
+
+onCastConnection((connected) => (connected ? handLiveToTv() : takeLiveBackFromTv()))
+
+watch(() => [cast.paused, cast.finished], () => {
+  if (!live.casting || live.phase !== 'live') return
+  live.paused = cast.paused || cast.finished
+})
 
 const keepRecordingStart = (run) => {
   if (run !== liveRun || !live.fromStart) return
@@ -428,6 +481,7 @@ const endLive = (run, reason) => {
   if (run !== liveRun) return
   clearTimeout(livePollTimer)
   detachLiveVideo()
+  if (live.casting) castStopMedia()
   if (live.sessionId) api('DELETE', `/api/live/${live.sessionId}`).catch(() => {})
   live.sessionId = null
   clearTimeout(fromStartBeatTimer)
@@ -497,6 +551,7 @@ export const liveReasonText = (reason) => {
   if (reason.code === 'no-input') return 'Stopped: TVHeadend gets no signal for this channel.'
   if (reason.code === 'gone') return 'Stopped: TVHeadend ended the stream.'
   if (reason.code === 'idle') return 'Stopped: nobody was watching.'
+  if (reason.code === 'cast') return 'Your TV could not play this channel.'
   if (reason.code === 'replaced') return 'Stopped: this device started another stream.'
   if (reason.code === 'shutdown') return 'Stopped: Freetvarr restarted.'
   if (reason.code === 'unavailable') return 'Stopped: the stream is no longer available.'
@@ -545,11 +600,13 @@ const sendLiveBeacon = ({ method, suffix = '' }) => {
   }).catch(() => {})
 }
 
+const liveCastPlaying = () => live.casting && !cast.paused
+
 const liveCaptionsShown = () => Boolean(live.captions && liveCaptionsOn.value && !liveInfoOpen.value)
 
 addAttentionSource(() => [
-  { kind: 'live', sessionId: live.sessionId, video: liveVideo, captions: liveCaptionsShown(), picture: true },
-  { kind: 'play', sessionId: live.fromStart?.sessionId, video: liveVideo, captions: liveCaptionsShown(), picture: true },
+  { kind: 'live', sessionId: live.sessionId, video: liveVideo, captions: liveCaptionsShown(), picture: true, casting: liveCastPlaying() },
+  { kind: 'play', sessionId: live.fromStart?.sessionId, video: liveVideo, captions: liveCaptionsShown(), picture: true, casting: liveCastPlaying() },
 ])
 
 watch(liveCaptionsShown, reportAttention)
@@ -657,7 +714,7 @@ let liveTapStart = null
 let liveClickPlan = 'pass'
 let liveSingleClickTimer = null
 
-const canSkip = () => live.phase === 'live' && (live.bufferSeconds > 0 || Boolean(live.fromStart)) && liveAttached
+const canSkip = () => !live.casting && live.phase === 'live' && (live.bufferSeconds > 0 || Boolean(live.fromStart)) && liveAttached
 
 export const onLivePointerDown = (e) => {
   liveTapStart = e.isPrimary && isPictureTarget(e.target, liveVideo)
@@ -709,6 +766,7 @@ export const onLiveClick = (e) => {
 }
 
 export const toggleLivePause = () => {
+  if (live.casting) return castTogglePause()
   if (!liveAttached) return
   if (toggleActionOf({ paused: liveVideo.paused, stuck: live.stuck }) === 'pause') return liveVideo.pause()
   if (live.stuck) {
@@ -721,6 +779,7 @@ export const toggleLivePause = () => {
 let livePausedState = initialPausedState
 
 export const syncLivePaused = (event) => {
+  if (live.casting) return
   livePausedState = pausedStateAfter(livePausedState, {
     type: event?.type ?? 'sync', video: liveVideo, nowMs: Date.now(), pageVisible: document.visibilityState !== 'hidden',
   })
@@ -770,7 +829,7 @@ export const skipLiveByKey = (side) => {
 }
 
 export const jumpToLive = () => {
-  if (!liveVideo) return
+  if (!liveVideo || live.casting) return
   const { target } = currentLiveWindow()
   if (target != null && Math.abs(target - liveVideo.currentTime) > LIVE_SEEK_EPSILON_S) liveVideo.currentTime = target
   playAfterSeek()

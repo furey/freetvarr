@@ -2,7 +2,7 @@ export const AVAILABILITY_EVENT = 'webkitplaybacktargetavailabilitychanged'
 export const WIRELESS_EVENT = 'webkitcurrentplaybacktargetiswirelesschanged'
 
 export const listenForAirplay = ({ video, state }) => {
-  const syncTarget = () => { state.playingOnTv = isPlayingOnTv(video) }
+  const syncTarget = () => { state.playingOnTv = Boolean(state.casting) || isPlayingOnTv(video) }
   const syncAvailability = (event) => { state.airplay = event.availability === 'available' }
   const syncOpen = (open) => {
     if (open) return syncTarget()

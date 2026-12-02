@@ -33,6 +33,7 @@ export const live = reactive({
   stuck: false,
   fromStart: null,
   airplay: false,
+  casting: false,
   playingOnTv: false,
 })
 
@@ -244,6 +245,7 @@ export const playback = reactive({
   scrubValue: 0,
   skipHint: null,
   airplay: false,
+  casting: false,
   playingOnTv: false,
   adBreaks: [],
   source: '',
