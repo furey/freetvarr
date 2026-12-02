@@ -139,6 +139,7 @@ export default withMermaid(defineConfig({
         text: 'Connect it up',
         items: [
           { text: 'Plex', link: '/guide/plex' },
+          { text: 'Jellyfin and Kodi', link: '/guide/jellyfin-and-kodi' },
           { text: 'Sonarr and Radarr', link: '/guide/sonarr-radarr' },
           { text: 'Ad removal', link: '/guide/ad-removal' },
           { text: 'TV apps', link: '/guide/tv-apps' },
