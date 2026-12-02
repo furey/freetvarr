@@ -30,6 +30,9 @@ import { airplayActionOf } from '/player-top-actions.js'
 import { airplayReachHintOf } from '/airplay-target.js'
 import { stampedShowImage } from '/shared/artwork-stamps.js'
 import {
+  createMediaSessionBinding, recordingMetadataOf, recordingActionsOf, positionStateOf,
+} from '/shared/media-session.js'
+import {
   playInfoOpen,
   applyPlayCaptions,
   syncPlayCaptionPreference,
@@ -261,6 +264,34 @@ export const RecordingPlayer = {
     const onTvArt = computed(() => {
       const title = playback.recording?.show_title_override || playback.recording?.title || ''
       return onTvArtUrlOf({ source: imageSource.value, title, stamp: (url) => stampedShowImage(url, title) })
+    })
+    const mediaSession = createMediaSessionBinding()
+    const recordingActions = recordingActionsOf({
+      play: () => { if (playback.paused) togglePlayback() },
+      pause: () => { if (!playback.paused) togglePlayback() },
+      stop: stopPlayback,
+      seekTo: (target) => {
+        seekPlaybackTo(target)
+        mediaSession.updatePosition(currentPositionState(), { force: true })
+      },
+      position: () => playback.position,
+      duration: () => playback.duration,
+    })
+    const currentPositionState = () => positionStateOf({ duration: playback.duration, position: playback.position })
+    watch(() => [playback.open, playback.recording, onTvArt.value], ([open, recording, artworkUrl], [wasOpen] = []) => {
+      if (!open || !recording) return wasOpen ? mediaSession.clear() : undefined
+      mediaSession.bind({
+        metadata: recordingMetadataOf({ recording, artworkUrl, baseUrl: location.href }),
+        actions: recordingActions,
+      })
+    }, { immediate: true })
+    watch(() => playback.paused, (paused) => {
+      if (!playback.open) return
+      mediaSession.setPlaying(!paused)
+      mediaSession.updatePosition(currentPositionState(), { force: true })
+    })
+    watch(() => playback.position, () => {
+      if (playback.open) mediaSession.updatePosition(currentPositionState())
     })
     const {
       controlsShown, revealControls, hideControls, onPointerMove: onControlsPointerMove, onPointerDown: onControlsPointerDown,

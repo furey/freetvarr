@@ -27,6 +27,7 @@ import { airplayActionOf } from '/player-top-actions.js'
 import { syncThemeColor, syncBarTint } from '/player-theme-color.js'
 import { airplayReachHintOf } from '/airplay-target.js'
 import { stampedShowImage } from '/shared/artwork-stamps.js'
+import { createMediaSessionBinding, liveMetadataOf, liveActionsOf } from '/shared/media-session.js'
 import { startOverOptionsOf, startOverNoteOf, startOverActionOf, behindLiveText, fromStartRecordingOf, NOTHING_BUFFERED_TEXT, retryActionOf } from '/start-over.js'
 import {
   behindPillText,
@@ -732,6 +733,26 @@ export const LivePlayer = {
       const program = info.value.now
       const title = program?.title || live.nowTitle || ''
       return onTvArtUrlOf({ eventId: program?.has_image ? program.program_id : null, title, stamp: (url) => stampedShowImage(url, title) })
+    })
+
+    const mediaSession = createMediaSessionBinding()
+    const toggleLiveOrKeyPicture = () => (multi.active ? toggleKeyPicturePause() : toggleLivePause())
+    const liveActions = liveActionsOf({
+      play: () => { if (live.paused) toggleLiveOrKeyPicture() },
+      pause: () => { if (!live.paused) toggleLiveOrKeyPicture() },
+      stop: stopLive,
+    })
+    watch(() => [live.open, live.phase, live.channel?.name, playerTitle.value, onTvArt.value],
+      ([open, phase, channelName, programmeTitle, artworkUrl], [wasOpen] = []) => {
+        if (!open || phase !== 'live') return wasOpen ? mediaSession.clear() : undefined
+        mediaSession.bind({
+          metadata: liveMetadataOf({ programmeTitle, channelName, artworkUrl, baseUrl: location.href }),
+          actions: liveActions,
+        })
+        mediaSession.setPlaying(!live.paused)
+      }, { immediate: true })
+    watch(() => live.paused, (paused) => {
+      if (live.open) mediaSession.setPlaying(!paused)
     })
 
     const playerSubtitle = computed(() => joinedParts([
