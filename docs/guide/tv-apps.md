@@ -12,7 +12,7 @@ description: >-
 In Freetvarr, Settings → WATCHING → **Watch on TV** is so you can use [Jellyfin](https://jellyfin.org/) or [Kodi](https://kodi.tv/) instead of your tuner's own app (e.g. the app for an [HDHomeRun](https://www.silicondust.com/hdhomerun/) tuner). It makes a watch-only login in [TVHeadend](https://tvheadend.org/) (the TV login) and shows the details to copy into the app, so you never open TVHeadend's own settings. You still record in Freetvarr's [TV guide](/guide/tv-guide).
 
 > [!NOTE]<br>
-> Once set up, the app plays straight from TVHeadend, so your live TV keeps working, even if Freetvarr was stopped for whatever reason. The app also gets TVHeadend's TV guide listings from TVHeadend. Your recordings appear separately, in [Plex](https://www.plex.tv/) or [Infuse](https://firecore.com/infuse).
+> Once set up, the app plays straight from TVHeadend, so your live TV keeps working, even if Freetvarr was stopped for whatever reason. The app also gets TVHeadend's TV guide listings from TVHeadend. Your recordings appear separately, in [Plex](https://www.plex.tv/), [Infuse](https://firecore.com/infuse), or a Jellyfin or Kodi library ([Jellyfin and Kodi](/guide/jellyfin-and-kodi)).
 
 > [!TIP]<br>
 > A Freetvarr app for Apple TV and Android TV is planned. Stay tuned!
@@ -22,7 +22,7 @@ In Freetvarr, Settings → WATCHING → **Watch on TV** is so you can use [Jelly
 | Jellyfin | Apple TV, Google TV and Android TV, Fire TV, some smart TVs (e.g. LG)              | A Jellyfin server on an always-on computer (e.g. the NAS) |
 | Kodi     | Google TV and Android TV (from Google Play); Apple TV and Fire TV take extra steps | Nothing else; the app talks to TVHeadend itself           |
 
-If you already run Jellyfin, use it: one server feeds every Jellyfin app in the house, and it can show your recordings too. If you don't, Kodi on a Google TV or Android TV is the quickest start.
+If you already run Jellyfin, use it: one server feeds every Jellyfin app in the house, and it can show your recordings too ([Jellyfin and Kodi](/guide/jellyfin-and-kodi)). If you don't, Kodi on a Google TV or Android TV is the quickest start.
 
 ## The TV login
 

@@ -50,7 +50,7 @@ When TVmaze finds no show, finds more than one with no clear winner, or does not
 Folders that already exist keep their names. New episodes of a series keep going to its folder until you rename it.
 
 > [!NOTE]<br>
-> Plex reads the TVDB number in the folder name. [Jellyfin](https://jellyfin.org) reads `{tvdb-…}` from Jellyfin 12; older Jellyfin versions ignore it and match the show by name, where the country code helps. [Infuse](https://firecore.com/infuse), reading the share directly, matches by the folder and file names; if it picks the wrong show, correct the match in Infuse's own metadata editor.
+> Plex reads the TVDB number in the folder name. [Jellyfin](https://jellyfin.org) reads `{tvdb-…}` from Jellyfin 12; Jellyfin 10.11 and earlier search with the whole folder name, number included, and can miss the show; choose **Identify** on the show to fix it (see [Jellyfin and Kodi](jellyfin-and-kodi.md)). [Infuse](https://firecore.com/infuse), reading the share directly, matches by the folder and file names; if it picks the wrong show, correct the match in Infuse's own metadata editor.
 
 ### Check which show this is
 
