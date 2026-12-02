@@ -98,7 +98,6 @@ import { pollHealth } from '/shared/health.js'
 import { installImageFocus } from '/shared/image-focus.js'
 import { installVisibleViewport } from '/shared/visible-viewport.js'
 import { installStatusTap, installWindowPinning } from '/shared/page-scroll.js'
-import { isViewportDebugOn, showViewportDebug } from '/viewport-debug.js'
 import { installTypeAheadEnter } from '/shared/type-ahead-enter.js'
 import { loadArtworkStamps } from '/shared/artwork-stamps.js'
 import { artStream } from '/shared/art-stream.js'
@@ -365,7 +364,6 @@ installVisibleViewport()
 installTypeAheadEnter()
 installWindowPinning()
 installStatusTap()
-if (isViewportDebugOn(location.search)) showViewportDebug()
 app.mount('#app')
 registerViewLoader((key) => (VIEW_COMPONENTS[key]?.__asyncLoader ?? VIEW_LOADERS[key])?.() ?? Promise.resolve())
 document.addEventListener('pointerdown', warmLinkOnPress, { capture: true, passive: true })
