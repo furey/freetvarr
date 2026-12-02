@@ -122,6 +122,9 @@ const doctorDeps = async ({ url, timeZone = '', ...overrides } = {}) => {
     receptionRows: async () => [],
     hostNames: async () => ({ anyHost: false, added: 0, seen: [] }),
     latestSnapshot: async () => null,
+    recordingSamples: async () => [],
+    spacePolicies: async () => ({ removed: new Set(), cut: new Set() }),
+    remuxEnabled: async () => false,
     ...overrides,
   }
 }
@@ -555,7 +558,7 @@ test('runDoctor: free space over 1000GB reads as TB', async () => {
   const now = Date.now()
   const statfs = async () => ({ bavail: (30249 * GB) / 4096, bsize: 4096, blocks: (250000 * GB) / 4096 })
   const check = byId(await runAgainst({ routes: healthyRoutes({ now }), now, statfs }))['disk.free']
-  assert.match(check.detail, /30\.2TB free/)
+  assert.match(check.detail, /30\.2 TB free/)
 })
 
 const encoderCheck = async ({ liveEncoder, dockerVm = () => null }) => {
@@ -996,4 +999,69 @@ test('guide.sources: after confirming, warns when the TVHeadend grabber no longe
   assert.equal(result.status, 'warn')
   assert.match(result.detail, /not read.*merged guide/)
   assert.equal(guideSourcesCheck({ view: sourcesView(), grabber: { enabled: false, url: POINTED.url }, nowMs: SOURCES_NOW }).status, 'warn')
+})
+
+const upcomingRow = ({ now, startH, hours }) => ({
+  uuid: `u-${startH}`,
+  disp_title: 'Evening News',
+  channel: 'ch-a',
+  channelname: 'Channel A',
+  start: Math.round((now + startH * HOUR_MS) / 1000),
+  stop: Math.round((now + (startH + hours) * HOUR_MS) / 1000),
+  enabled: true,
+})
+
+const spaceCheck = async ({ freeGb, upcoming = [], ...overrides }) => {
+  const now = Date.now()
+  const routes = { ...healthyRoutes({ now }), '/api/dvr/entry/grid_upcoming': () => ({ entries: upcoming.map((u) => upcomingRow({ now, ...u })) }) }
+  const statfs = async () => ({ bavail: (freeGb * GB) / 4096, bsize: 4096, blocks: (100 * GB) / 4096 })
+  const recordingSamples = async () => [1, 2, 3].map(() => ({ channelId: 'ch-a', size: 2 * GB, durationS: 3600 }))
+  return byId(await runAgainst({ routes, now, statfs, recordingSamples, ...overrides }))['disk.free']
+}
+
+test('disk.free: says how many hours of recording fit', async () => {
+  const check = await spaceCheck({ freeGb: 50 })
+  assert.equal(check.status, 'pass')
+  assert.match(check.detail, /Room for about 25 hrs of\u00a0recording\./)
+})
+
+test('disk.free: warns when the next 7 days of recordings need more than the free space', async () => {
+  const check = await spaceCheck({ freeGb: 30, upcoming: [{ startH: 1, hours: 10 }, { startH: 30, hours: 10 }] })
+  assert.equal(check.status, 'warn')
+  assert.match(check.fix, /next 7 days of scheduled recordings need about 40 GB, but 30 GB is free/)
+})
+
+test('disk.free: names a disk shared by recordings and the library once', async () => {
+  const now = Date.now()
+  const statfs = async () => ({ bavail: (61.4 * GB) / 4096, bsize: 4096, blocks: (1000 * GB) / 4096 })
+  const probeHardlink = async () => ({ hardlinks: true, sameDevice: true })
+  const check = byId(await runAgainst({ routes: healthyRoutes({ now }), now, statfs, probeHardlink }))['disk.free']
+  assert.match(check.detail, /^61 GB free \(6% of the disk\) for recordings and the library\./)
+})
+
+test('disk.free: an unanswered hardlink probe counts one copy, not two', async () => {
+  const probeHardlink = async () => ({ hardlinks: null, sameDevice: null })
+  const check = await spaceCheck({ freeGb: 50, upcoming: [{ startH: 1, hours: 20 }], probeHardlink })
+  assert.equal(check.status, 'pass')
+})
+
+test('disk.free: slow reads still give the hours line well inside the check timeout', async () => {
+  const never = () => new Promise(() => {})
+  const startedAt = Date.now()
+  const check = await spaceCheck({
+    freeGb: 50,
+    upcoming: [{ startH: 1, hours: 40 }],
+    timeoutMs: 600,
+    recordingSamples: never,
+    probeHardlink: never,
+    spacePolicies: never,
+  })
+  assert.equal(check.status, 'pass')
+  assert.match(check.detail, /Room for about 15 hrs of\u00a0recording\./)
+  assert.ok(Date.now() - startedAt < 3000)
+})
+
+test('disk.free: under the hard minimum still fails', async () => {
+  const check = await spaceCheck({ freeGb: 5, upcoming: [{ startH: 1, hours: 10 }] })
+  assert.equal(check.status, 'fail')
 })

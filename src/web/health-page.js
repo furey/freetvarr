@@ -81,7 +81,7 @@ const CHECK_GROUPS = [
   { key: 'working', label: 'Working', statuses: ['pass', 'skip'] },
 ]
 
-const diskSize = (bytes) => formatDiskSize(bytes).replace(/([\d.])([A-Z])/, '$1 $2')
+const diskSize = formatDiskSize
 
 const isoOf = (at) => (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(at || '') ? `${at.replace(' ', 'T')}Z` : at)
 

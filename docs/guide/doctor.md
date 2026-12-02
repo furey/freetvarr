@@ -141,7 +141,20 @@ Makes a real test hardlink from the recordings folder into the media folder, the
 
 ## Free space {#disk-free}
 
-Reads the free space on the recordings and media folders. It warns under `20GB` or `10%` free, and fails under `10GB`. Sizes of `1000GB` or more show as `TB`. Recordings fail when the disk fills. With Docker on a Mac or Windows PC ([Docker Desktop](https://docs.docker.com/desktop/)), the figure is Docker's virtual disk. The real limit is your computer's own disk.
+Reads the free space on the recordings and media folders, and names the disk once when both folders are on it. It warns under `20 GB` or `10%` free, and fails under `10 GB`. Sizes of `1000 GB` or more show as `TB`. Recordings fail when the disk fills.
+
+The row also says how many hours of recording fit on the recordings disk. Freetvarr measures the size per hour of each channel from your recordings of the last 30 days. A channel with too few recordings uses the median of the library. With no recordings yet, it uses `3 GB` per hour for HD channels and `3.5 GB` per hour for other channels.
+
+It warns when the recordings scheduled in TVHeadend for the next 7 days, with their padding, need more than the free space on the recordings disk. The estimate counts how each recording uses that disk:
+
+- **Hardlinked imports**: the library file and TVHeadend's copy share data, so each recording counts once.
+- **Copied imports or MKV remux on the same disk**: each recording counts twice, because the library file and TVHeadend's copy both stay. With remove after import, it counts once, plus the largest single recording.
+- **Library on another disk**: each recording counts once on the recordings disk. With remove after import, only the largest single recording counts.
+- **Ad cut on the same disk**: the original stays as a backup for the days set in ad removal, so each cut recording adds about `0.8` of its size.
+
+When Freetvarr cannot test the hardlink, it counts each recording once.
+
+With Docker on a Mac or Windows PC ([Docker Desktop](https://docs.docker.com/desktop/)), the figure is Docker's virtual disk. The real limit is your computer's own disk.
 
 ## Plex library {#plex-reach}
 
