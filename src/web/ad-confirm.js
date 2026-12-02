@@ -59,8 +59,8 @@ export const restoreConfirmOf = ({ episode }) => {
       icon: 'restart',
       title: 'This episode',
       detail: backup.uncut
-        ? `Goes back to the original recording, with the ads. ${file}.orig becomes the episode file again`
-        : `Goes back to the version kept before the last ad removal. ${file}.orig becomes the episode file again`,
+        ? `Goes back to the original recording, with the ads. ${backupNameOf({ backup, file })} becomes the episode file again`
+        : `Goes back to the version kept before the last ad removal. ${backupNameOf({ backup, file })} becomes the episode file again`,
     }],
     stays: [{ icon: 'check', title: 'The episode in your library', detail: 'Same name and folder. Freetvarr asks Plex to check it again' }],
     note: '',
@@ -77,7 +77,7 @@ export const adsOfRecording = (recording) => ({
   showMode: recording.show_ad_removal || 'off',
   cut: Boolean(recording.ad_cut_at),
   backup: recording.ad_backup_saved_at
-    ? { keptUntil: recording.ad_backup_kept_until ?? null, uncut: Boolean(recording.ad_backup_uncut) }
+    ? { keptUntil: recording.ad_backup_kept_until ?? null, uncut: Boolean(recording.ad_backup_uncut), ...(recording.ad_backup_path ? { name: fileNameOf(recording.ad_backup_path) } : {}) }
     : null,
   progress: recording.progress ? { phase: recording.progress.phase, percent: recording.progress.percent ?? null } : null,
 })
@@ -128,13 +128,15 @@ const findAdsConfirmOf = ({ episode }) => ({
   danger: false,
 })
 
+const backupNameOf = ({ backup, file }) => backup?.name || `${file}.orig`
+
 const restartTextOf = (backup) => {
   if (!backup) return ''
   return backup.uncut ? 'Freetvarr starts again from the original' : 'Freetvarr starts again from the earlier version'
 }
 
 const keptLineOf = ({ backup, cut, file, date }) => {
-  const kept = `Kept until ${date} as ${file}.orig`
+  const kept = `Kept until ${date} as ${backupNameOf({ backup, file })}`
   if (backup) return { icon: 'check', title: backup.uncut ? 'The original with ads' : 'The earlier version', detail: kept }
   if (cut) return { icon: 'check', title: 'This episode as it is now', detail: `${kept}. The original with ads is already gone` }
   return { icon: 'check', title: 'The original with ads', detail: kept }

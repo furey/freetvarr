@@ -13,6 +13,7 @@ import {
   TvheadendError,
 } from './tvheadend.js'
 import { processRecordingAds, pruneCutOriginals, shouldQueueAutoDelete } from './commercials.js'
+import { isMkvPath, isRemuxEnabled, mkvPathOf, remuxRecording } from './remux.js'
 import { makeImportProgress } from './progress.js'
 import { sweepLibraryStates } from './library-files.js'
 import { findArtwork, pruneRecordingArtwork, removeArtwork } from './artwork.js'
@@ -741,7 +742,8 @@ export const refreshSection = async (key) => {
   return notifyPlexSectionRefresh({ sectionId })
 }
 
-const destinationFor = ({ item, show, kind, roots }) => freeDestination({
+const destinationFor = async ({ item, show, kind, roots }) => freeDestination({
+  mkvSiblings: await isRemuxEnabled(),
   candidateFor: candidateBuilderFor({ item, show, kind, roots }),
   recordingId: item.id,
   sourcePath: item.sourcePath,
@@ -767,22 +769,32 @@ export const freeDestination = async ({
   sourcePath = null,
   ownersOf = recordingIdsAt,
   statOf = statOrNull,
+  mkvSiblings = false,
 }) => {
   const source = sourcePath ? await statOf(sourcePath) : null
   for (let copy = 1; ; copy++) {
     const filePath = candidateFor(copy)
-    if (await isFreeFor({ filePath, recordingId, source, ownersOf, statOf })) {
+    if (await isFreeFor({ filePath, recordingId, source, ownersOf, statOf, mkvSiblings })) {
       return { filePath, takenPath: copy > 1 ? candidateFor(1) : null }
     }
   }
 }
 
-const isFreeFor = async ({ filePath, recordingId, source, ownersOf, statOf }) => {
+const isFreeFor = async ({ filePath, recordingId, source, ownersOf, statOf, mkvSiblings }) => {
+  if (await isMkvSiblingTaken({ filePath, recordingId, ownersOf, statOf, mkvSiblings })) return false
   const owners = (await ownersOf(filePath)).map(String)
   if (owners.some((owner) => owner !== String(recordingId))) return false
   if (owners.length) return true
   const existing = await statOf(filePath)
   return !existing || isSameFile(existing, source) || isSameSize(existing, source)
+}
+
+const isMkvSiblingTaken = async ({ filePath, recordingId, ownersOf, statOf, mkvSiblings }) => {
+  const mkvPath = mkvPathOf(filePath)
+  if (mkvPath === filePath) return false
+  const owners = (await ownersOf(mkvPath)).map(String)
+  if (owners.length) return owners.some((owner) => owner !== String(recordingId))
+  return mkvSiblings && Boolean(await statOf(mkvPath))
 }
 
 const isSameFile = (a, b) => Boolean(b) && a.dev === b.dev && a.ino === b.ino
@@ -801,6 +813,7 @@ const processItem = async ({ item, show, kind, override = null, roots, rootProbl
   const existing = await db('recordings').where({ recording_id: item.id }).first()
   if (existing?.status === 'done') return { summaryKey: 'skipped' }
   if (existing?.deleted_from_tvh_at) return { summaryKey: 'skipped' }
+  if (await hasRemuxedFile(existing)) return keepRemuxedFile(existing)
 
   if (!item.sourcePath) {
     return skipItem({ item, show, existing, error: `TVHeadend file path is outside the recordings mount (${item.statusText || 'no file'})` })
@@ -827,6 +840,14 @@ const processItem = async ({ item, show, kind, override = null, roots, rootProbl
     { kind: 'import', title: `Import · ${showTitle}`, ref: { recordingId: item.id }, subject: importSubjectOf({ item, kind, filePath, showTitle, kindOverride: override }) },
     (job) => importItem({ item, show, filePath, takenPath, sourceStat, job }),
   )
+}
+
+export const hasRemuxedFile = async (existing, statOf = statOrNull) =>
+  existing?.remux_status === 'done' && isMkvPath(existing.file_path) && Boolean(await statOf(existing.file_path))
+
+const keepRemuxedFile = async (existing) => {
+  await db('recordings').where({ recording_id: existing.recording_id }).update({ status: 'done', error: null })
+  return { summaryKey: 'skipped' }
 }
 
 const skipItem = async ({ item, show, existing, error }) => {
@@ -884,9 +905,17 @@ const importItem = async ({ item, show, filePath, takenPath, sourceStat, job }) 
       adResult = await processRecordingAds({ filePath, mode: show.ad_removal, recordingId: item.id })
     }
   }
-  job.outcome(importOutcomeOf({ outcome, adResult }))
+  const remuxResult = outcome.dbStatus === 'done' ? await remuxImported({ recordingId: item.id, job }) : null
+  job.outcome(importOutcomeOf({ outcome, adResult, remuxResult }))
   if (outcome.summaryKey === 'failed') job.fail(outcome.error || 'Import failed')
-  return { summaryKey: outcome.summaryKey, adResult, size: outcome.sizeToStore, error: outcome.error }
+  return { summaryKey: outcome.summaryKey, adResult, remuxResult, size: outcome.sizeToStore, error: outcome.error }
+}
+
+const remuxImported = async ({ recordingId, job, enabled = isRemuxEnabled, remux = remuxRecording }) => {
+  if (!(await enabled())) return null
+  const result = await remux({ recordingId })
+  if (result.status === 'failed') job.log('The .ts file stays in the library', 'warn')
+  return result
 }
 
 const noteItem = ({ summary, item, kind = null, outcome, size = null, error = null, adResult = null, ms = null }) => {
@@ -1004,7 +1033,8 @@ const pendingRemovals = async ({ finished, shows, queued }) => {
     .filter((row) => finishedIds.has(row.recording_id) && !queuedIds.has(row.recording_id))
     .filter((row) => {
       const show = showById.get(row.show_id)
-      return Boolean(show?.delete_after_import) && shouldQueueAutoDelete({ show, adResult: { status: row.ad_status } })
+      return Boolean(show?.delete_after_import)
+        && shouldQueueAutoDelete({ show, adResult: { status: row.ad_status } })
     })
     .map((row) => ({ recording_id: row.recording_id, title: row.title }))
 }
@@ -1133,10 +1163,10 @@ export const syncOutcomeOf = (summary) => {
   return parts.length ? parts.join(' · ') : 'Nothing new'
 }
 
-export const importOutcomeOf = ({ outcome, adResult }) => {
+export const importOutcomeOf = ({ outcome, adResult, remuxResult = null }) => {
   if (outcome.summaryKey === 'failed') return 'Failed'
-  const ads = AD_OUTCOMES[adResult?.status]
-  return ads ? `Imported · ${ads}` : 'Imported'
+  const parts = ['Imported', AD_OUTCOMES[adResult?.status], REMUX_OUTCOMES[remuxResult?.status]].filter(Boolean)
+  return parts.join(' · ')
 }
 
 const formatBytes = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${Math.round(bytes / 1e6)} MB`)
@@ -1147,6 +1177,12 @@ const AD_OUTCOMES = {
   no_breaks: 'no ads found',
   detect_failed: 'ad scan failed',
   cut_failed: 'ad cut failed',
+}
+
+const REMUX_OUTCOMES = {
+  done: 'saved as MKV',
+  skipped: 'kept as .ts',
+  failed: 'MKV save failed',
 }
 
 const SYNC_STEP_LABELS = {

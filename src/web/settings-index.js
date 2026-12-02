@@ -79,6 +79,7 @@ const ENTRIES = [
   { label: 'Enable ad removal', page: 'ad-removal', setting: 'enable-ad-removal', description: 'Turns on the ad mode for each series.', tags: ['ads', 'commercials', 'skip'] },
   { label: 'Keep the original after a cut', page: 'ad-removal', setting: 'ad-retention', description: 'Days to keep the recording from before the cut.', tags: ['ads', 'orig', 'backup', 'days'] },
   { label: 'Detection settings', page: 'ad-removal', setting: 'ad-detection', description: 'Built in, or your own comskip.ini.', tags: ['ads', 'comskip.ini'] },
+  { label: 'Save as MKV with chapters', page: 'ad-removal', setting: 'remux-mkv', description: 'Saves new recordings as .mkv files with chapters and text captions.', tags: ['mkv', 'matroska', 'chapters', 'captions', 'subtitles', 'remux'] },
 
   { page: 'storage', description: 'What goes into your library, and the folders it saves to.', tags: ['recording folders', 'library', 'folders', 'paths'] },
   { label: 'What to import', page: 'storage', setting: 'what-to-import', description: 'Which recordings go into your library.', tags: ['import'] },

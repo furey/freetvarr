@@ -218,7 +218,7 @@ test('restoreOriginal refuses when the backup is gone', async () => {
 test('swapInCut: the first swap makes the backup, a later swap only replaces the episode', async () => {
   const outPath = path.join(episodeDir, 'out-1.ts')
   await fs.writeFile(outPath, 'cut one')
-  assert.deepEqual(await swapInCut({ filePath, outPath }), { backupCreated: true })
+  assert.deepEqual(await swapInCut({ filePath, outPath }), { backupCreated: true, backupPath: `${filePath}.orig` })
   await fs.writeFile(outPath, 'cut two')
   assert.deepEqual(await swapInCut({ filePath, outPath }), { backupCreated: false })
   assert.equal(await read(filePath), 'cut two')

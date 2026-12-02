@@ -22,7 +22,8 @@ import { ensureShowFolder, existingFolderFor } from './show-folders.js'
 import { showIdentityFor } from './show-identity.js'
 import { listShowFolders } from './folder-matcher.js'
 import { getSeries } from './series.js'
-import { backupPathOf, isAdJobRunning, skipMarkerPath } from './commercials.js'
+import { adBackupPathOf, isAdJobRunning, movedBackupPathOf, skipMarkerPath } from './commercials.js'
+import { isRemuxRunning } from './remux.js'
 import { trackJob } from './activity.js'
 import { showKeyOf } from './web/show-key.js'
 import { AUTO_ORIGIN } from './show-origin.js'
@@ -201,7 +202,7 @@ const applyPlan = async ({ plan, shows, roots, identityFor, job }) => {
 }
 
 const applyMove = async ({ move, shows, roots, identityFor }) => {
-  if (isAdJobRunning(move.id)) return { state: 'skip', detail: 'ad removal is running; tries again next time' }
+  if (isAdJobRunning(move.id) || isRemuxRunning(move.id)) return { state: 'skip', detail: 'ad removal is running; tries again next time' }
   const row = await db('recordings').where({ recording_id: move.id }).first()
   if (!row || row.file_path !== move.from) return { state: 'skip', detail: 'the recording changed since the plan' }
   if (!(await exists(move.from))) return { state: 'skip', detail: 'file not found' }
@@ -209,13 +210,26 @@ const applyMove = async ({ move, shows, roots, identityFor }) => {
   const to = show && move.showId == null ? buildDestPath({ item: move.item, show, mediaRoot: roots.mediaRoot }) : move.to
   if (await exists(to)) return { state: 'skip', detail: 'a file already exists there' }
   await moveFile({ from: move.from, to })
-  for (const sidecar of [backupPathOf, skipMarkerPath]) {
-    const from = sidecar(move.from)
-    const sidecarTo = sidecar(to)
-    if (await exists(from) && !(await exists(sidecarTo))) await moveFile({ from, to: sidecarTo })
-  }
-  await db('recordings').where({ recording_id: move.id }).update({ file_path: to, show_id: show?.id ?? null })
+  const backupPath = await moveSidecars({ row, to })
+  await db('recordings').where({ recording_id: move.id }).update({ file_path: to, show_id: show?.id ?? null, ...backupPath })
   return { state: 'done' }
+}
+
+const moveSidecars = async ({ row, to }) => {
+  const backupFrom = adBackupPathOf(row)
+  const backupTo = movedBackupPathOf({ backupPath: backupFrom, to })
+  const moves = [
+    { from: backupFrom, to: backupTo },
+    { from: skipMarkerPath(row.file_path), to: skipMarkerPath(to) },
+  ]
+  const moved = []
+  for (const sidecar of moves) {
+    if (await exists(sidecar.from) && !(await exists(sidecar.to))) {
+      await moveFile(sidecar)
+      moved.push(sidecar.from)
+    }
+  }
+  return moved.includes(backupFrom) && row.ad_backup_path ? { ad_backup_path: backupTo } : {}
 }
 
 const showFor = async ({ move, shows, identityFor }) => {
