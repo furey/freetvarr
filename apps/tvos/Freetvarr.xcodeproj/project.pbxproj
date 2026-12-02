@@ -1,0 +1,308 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F7A000000000000000000101 /* FreetvarrApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000001 /* FreetvarrApp.swift */; };
+		F7A000000000000000000102 /* ServerConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000002 /* ServerConnection.swift */; };
+		F7A000000000000000000103 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000003 /* Models.swift */; };
+		F7A000000000000000000104 /* RemoteImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000004 /* RemoteImage.swift */; };
+		F7A000000000000000000105 /* SetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000005 /* SetupView.swift */; };
+		F7A000000000000000000106 /* LiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000006 /* LiveView.swift */; };
+		F7A000000000000000000107 /* RecordingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000007 /* RecordingsView.swift */; };
+		F7A000000000000000000108 /* PlayerScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000008 /* PlayerScreen.swift */; };
+		F7A000000000000000000109 /* libwebp in Frameworks */ = {isa = PBXBuildFile; productRef = F7A000000000000000000801 /* libwebp */; };
+		F7A000000000000000000111 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000011 /* Assets.xcassets */; };
+		F7A000000000000000000112 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000012 /* Design.swift */; };
+		F7A000000000000000000113 /* Skeletons.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A000000000000000000013 /* Skeletons.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		F7A000000000000000000001 /* FreetvarrApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FreetvarrApp.swift; sourceTree = "<group>"; };
+		F7A000000000000000000002 /* ServerConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnection.swift; sourceTree = "<group>"; };
+		F7A000000000000000000003 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		F7A000000000000000000004 /* RemoteImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteImage.swift; sourceTree = "<group>"; };
+		F7A000000000000000000005 /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupView.swift; sourceTree = "<group>"; };
+		F7A000000000000000000006 /* LiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveView.swift; sourceTree = "<group>"; };
+		F7A000000000000000000007 /* RecordingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingsView.swift; sourceTree = "<group>"; };
+		F7A000000000000000000008 /* PlayerScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerScreen.swift; sourceTree = "<group>"; };
+		F7A000000000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F7A000000000000000000010 /* Freetvarr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Freetvarr.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F7A000000000000000000011 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F7A000000000000000000012 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
+		F7A000000000000000000013 /* Skeletons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Skeletons.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F7A000000000000000000201 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F7A000000000000000000109 /* libwebp in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F7A000000000000000000301 = {
+			isa = PBXGroup;
+			children = (
+				F7A000000000000000000302 /* Freetvarr */,
+				F7A000000000000000000303 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F7A000000000000000000302 /* Freetvarr */ = {
+			isa = PBXGroup;
+			children = (
+				F7A000000000000000000001 /* FreetvarrApp.swift */,
+				F7A000000000000000000002 /* ServerConnection.swift */,
+				F7A000000000000000000003 /* Models.swift */,
+				F7A000000000000000000004 /* RemoteImage.swift */,
+				F7A000000000000000000005 /* SetupView.swift */,
+				F7A000000000000000000006 /* LiveView.swift */,
+				F7A000000000000000000007 /* RecordingsView.swift */,
+				F7A000000000000000000008 /* PlayerScreen.swift */,
+				F7A000000000000000000011 /* Assets.xcassets */,
+				F7A000000000000000000012 /* Design.swift */,
+				F7A000000000000000000013 /* Skeletons.swift */,
+				F7A000000000000000000009 /* Info.plist */,
+			);
+			path = Freetvarr;
+			sourceTree = "<group>";
+		};
+		F7A000000000000000000303 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F7A000000000000000000010 /* Freetvarr.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F7A000000000000000000401 /* Freetvarr */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F7A000000000000000000601 /* Build configuration list for PBXNativeTarget "Freetvarr" */;
+			buildPhases = (
+				F7A000000000000000000202 /* Sources */,
+				F7A000000000000000000201 /* Frameworks */,
+				F7A000000000000000000203 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Freetvarr;
+			packageProductDependencies = (
+				F7A000000000000000000801 /* libwebp */,
+			);
+			productName = Freetvarr;
+			productReference = F7A000000000000000000010 /* Freetvarr.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F7A000000000000000000501 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1540;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					F7A000000000000000000401 = {
+						CreatedOnToolsVersion = 15.4;
+					};
+				};
+			};
+			buildConfigurationList = F7A000000000000000000602 /* Build configuration list for PBXProject "Freetvarr" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = F7A000000000000000000301;
+			packageReferences = (
+				F7A000000000000000000802 /* XCRemoteSwiftPackageReference "libwebp-Xcode" */,
+			);
+			productRefGroup = F7A000000000000000000303 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F7A000000000000000000401 /* Freetvarr */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F7A000000000000000000203 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F7A000000000000000000111 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F7A000000000000000000202 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F7A000000000000000000101 /* FreetvarrApp.swift in Sources */,
+				F7A000000000000000000102 /* ServerConnection.swift in Sources */,
+				F7A000000000000000000103 /* Models.swift in Sources */,
+				F7A000000000000000000104 /* RemoteImage.swift in Sources */,
+				F7A000000000000000000105 /* SetupView.swift in Sources */,
+				F7A000000000000000000106 /* LiveView.swift in Sources */,
+				F7A000000000000000000107 /* RecordingsView.swift in Sources */,
+				F7A000000000000000000108 /* PlayerScreen.swift in Sources */,
+				F7A000000000000000000112 /* Design.swift in Sources */,
+				F7A000000000000000000113 /* Skeletons.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		F7A000000000000000000701 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = appletvos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		F7A000000000000000000702 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				SDKROOT = appletvos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		F7A000000000000000000703 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Freetvarr/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Freetvarr;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.freetvarr.tv;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		F7A000000000000000000704 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Freetvarr/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Freetvarr;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.freetvarr.tv;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F7A000000000000000000601 /* Build configuration list for PBXNativeTarget "Freetvarr" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F7A000000000000000000703 /* Debug */,
+				F7A000000000000000000704 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F7A000000000000000000602 /* Build configuration list for PBXProject "Freetvarr" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F7A000000000000000000701 /* Debug */,
+				F7A000000000000000000702 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F7A000000000000000000802 /* XCRemoteSwiftPackageReference "libwebp-Xcode" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/SDWebImage/libwebp-Xcode.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.3.2;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F7A000000000000000000801 /* libwebp */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F7A000000000000000000802 /* XCRemoteSwiftPackageReference "libwebp-Xcode" */;
+			productName = libwebp;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = F7A000000000000000000501 /* Project object */;
+}
