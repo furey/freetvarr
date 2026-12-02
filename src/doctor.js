@@ -30,6 +30,8 @@ import { syncRowOf } from './sync-history.js'
 import { labellerStatusOf } from './labeller.js'
 import { latestSnapshotOf } from './database-snapshots.js'
 import knexConfig from '../knexfile.js'
+import { isRemuxEnabled } from './remux.js'
+import { SAMPLE_WINDOW_MS, estimateRates, roomLine, typicalRate, weekNeed } from './recording-space.js'
 import { RECEPTION_CHANNEL_DAYS, RECEPTION_WINDOW_DAYS, channelReceptionText, receptionOfRow } from './web/reception.js'
 
 export const getDoctorReport = async ({ fresh = false, deps = {} } = {}) => {
@@ -523,7 +525,7 @@ const LATER_CHECKS = [
       const targets = [...new Set([ctx.settings.mediaRoot, ctx.settings.oneOffRoot, ctx.settings.moviesRoot].filter(Boolean))]
       const probes = await Promise.all(targets.map(async (to) => ({
         to,
-        ...(await ctx.deps.probeHardlink({ from: recordingsRoot, to })),
+        ...(await hardlinkProbe({ ctx, from: recordingsRoot, to })),
       })))
       const known = probes.filter((p) => p.hardlinks != null)
       if (!known.length) return { status: 'skip', detail: 'Fix the recordings and media folders first.' }
@@ -553,13 +555,18 @@ const LATER_CHECKS = [
       const graded = readings.map((r) => ({ ...r, status: classifyDiskFree(r) }))
       const worst = graded.reduce((a, b) => (STATUS_RANK[b.status] < STATUS_RANK[a.status] ? b : a))
       const vm = ctx.deps.dockerVm()
-      const detail = `${graded.map(describeDisk).join('; ')}.${vm ? VIRTUAL_DISK_NOTE : ''}`
+      const recordingsDisk = graded.find((r) => r.folder === ctx.settings.recordingsRoot)
+      const space = recordingsDisk ? await recordingSpaceOf({ ctx, disk: recordingsDisk }) : null
+      const shared = graded.length === 2 && (await hardlinkProbe({ ctx, from: ctx.settings.recordingsRoot, to: ctx.settings.mediaRoot }))?.sameDevice === true
+      const detail = [
+        `${shared ? describeSharedDisk(graded[0]) : graded.map(describeDisk).join('; ')}.`,
+        space?.room,
+        vm ? VIRTUAL_DISK_NOTE.trim() : null,
+      ].filter(Boolean).join(' ')
+      if (worst.status === 'fail') return { status: 'fail', detail, fix: diskFullFix(worst) }
+      if (space?.shortfall) return { status: 'warn', detail, fix: space.shortfall, summary: 'The next 7 days of recordings may not fit.' }
       if (worst.status === 'pass') return { status: 'pass', detail }
-      return {
-        status: worst.status,
-        detail,
-        fix: `${formatDiskSize(worst.free)} free on ${worst.folder}. Recordings will fail when it fills.`,
-      }
+      return { status: worst.status, detail, fix: diskFullFix(worst) }
     },
   },
   {
@@ -1208,6 +1215,89 @@ const describeDisk = ({ folder, free, total }) => total > 0
   ? `${formatDiskSize(free)} free on ${folder} (${Math.round((free / total) * 100)}% of the disk)`
   : `${formatDiskSize(free)} free on ${folder}`
 
+const describeSharedDisk = ({ free, total }) => total > 0
+  ? `${formatDiskSize(free)} free (${Math.round((free / total) * 100)}% of the disk) for recordings and the library`
+  : `${formatDiskSize(free)} free for recordings and the library`
+
+const diskFullFix = ({ free, folder }) => `${formatDiskSize(free)} free on ${folder}. Recordings will fail when it fills.`
+
+const recordingSpaceOf = async ({ ctx, disk }) => {
+  const [samples, week] = await settleWithin(Promise.all([
+    ctx.deps.recordingSamples({ since: ctx.now - SAMPLE_WINDOW_MS }).catch(() => []),
+    ctx.tvhReady ? weekInputsOf(ctx).catch(() => null) : null,
+  ]), ctx.timeoutMs / 2) || []
+  const rates = estimateRates(samples || [])
+  const room = roomLine({ freeBytes: disk.free, bytesPerHour: typicalRate(rates) })
+  const need = week ? weekNeed({ ...week, rates, now: ctx.now }) : null
+  if (!need || need.bytes <= disk.free) return { room }
+  return {
+    room,
+    shortfall: `The next 7 days of scheduled recordings need about ${formatDiskSize(need.bytes)}, but ${formatDiskSize(disk.free)} is free on ${disk.folder}. Free up space, or cancel some scheduled recordings.`,
+  }
+}
+
+const weekInputsOf = async (ctx) => {
+  const { recordingsRoot, mediaRoot } = ctx.settings
+  const [grid, policies, remux, link] = await Promise.all([
+    ctx.read('dvr/entry/grid_upcoming', { limit: 1000 }),
+    ctx.deps.spacePolicies(),
+    ctx.deps.remuxEnabled(),
+    hardlinkProbe({ ctx, from: recordingsRoot, to: mediaRoot }),
+  ])
+  const titleIn = (titles) => (entry) => titles.has(showTitleKey(entry.name))
+  return {
+    upcoming: (grid?.entries || []).map(upcomingEntryOf),
+    layout: { sameDisk: link?.sameDevice !== false, hardlinks: link?.hardlinks !== false, remux },
+    removesAfterImport: titleIn(policies.removed),
+    cutsAds: titleIn(policies.cut),
+  }
+}
+
+const hardlinkProbe = ({ ctx, from, to }) => {
+  if (!from || !to) return null
+  ctx.hardlinkProbes ??= new Map()
+  const key = `${from}\0${to}`
+  if (!ctx.hardlinkProbes.has(key)) {
+    ctx.hardlinkProbes.set(key, settleWithin(ctx.deps.probeHardlink({ from, to }), ctx.timeoutMs / 2))
+  }
+  return ctx.hardlinkProbes.get(key)
+}
+
+const upcomingEntryOf = (e) => ({
+  name: e.disp_title || '',
+  channelId: e.channel || '',
+  channelName: e.channelname || '',
+  paddedStartDate: (e.start_real ?? e.start) * 1000,
+  paddedEndDate: (e.stop_real ?? e.stop) * 1000,
+  enabled: e.enabled !== false,
+  duplicateOfStart: e.duplicate > 0 ? e.duplicate * 1000 : null,
+})
+
+const readRecordingSamples = async ({ since }) => (await db('recordings')
+  .where('size', '>', 0)
+  .where('duration_s', '>', 600)
+  .where('aired_at', '>', since)
+  .where((q) => q.whereNull('ad_status').orWhereNot('ad_status', 'cut'))
+  .select('channel_id', 'channel_name', 'size', 'duration_s'))
+  .map((row) => ({ channelId: row.channel_id, channelName: row.channel_name, size: Number(row.size), durationS: row.duration_s }))
+
+const readSpacePolicies = async () => {
+  const [shows, adRemoval] = await Promise.all([
+    db('shows').select('id', 'show_pattern', 'delete_after_import', 'ad_removal'),
+    getSetting('ad_removal_enabled'),
+  ])
+  const titlesOf = async (picked) => {
+    if (!picked.length) return new Set()
+    const titles = await db('recordings').whereIn('show_id', picked.map((s) => s.id)).distinct('title').pluck('title')
+    return new Set([...picked.map((s) => s.show_pattern), ...titles].map(showTitleKey))
+  }
+  const [removed, cut] = await Promise.all([
+    titlesOf(shows.filter((s) => s.delete_after_import)),
+    titlesOf(adRemoval === 'true' ? shows.filter((s) => s.ad_removal === 'cut') : []),
+  ])
+  return { removed, cut }
+}
+
 const VIRTUAL_DISK_NOTE = " This is Docker's virtual disk. Real space is limited by the disk of your Mac or PC."
 
 const DOCKER_VM_ENCODER_DETAIL = 'Live TV uses the processor. Docker on a Mac or Windows PC cannot use the graphics chip.'
@@ -1329,6 +1419,9 @@ const defaultDeps = () => ({
   libraryRootProblem: (root) => libraryRootProblemOf(root),
   probeHardlink,
   statfs: (folder) => fs.statfs(folder),
+  recordingSamples: readRecordingSamples,
+  spacePolicies: readSpacePolicies,
+  remuxEnabled: isRemuxEnabled,
   latestSync: readLatestSync,
   anchorFailures: readAnchorFailures,
   schedulerExpression: getSchedulerExpression,

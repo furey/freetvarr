@@ -245,8 +245,7 @@ test('serveGuideFeed keeps a copy of a complete source download and serves it wh
       classifications: quietClassifications,
     }))
     assert.equal(live.text, FEED)
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    assert.equal(zlib.gunzipSync(await fs.readFile(lastSourcePath)).toString('utf8'), FEED)
+    assert.equal(await waitForGzipText(lastSourcePath), FEED)
     const fallback = await serveOnce((req, res) => serveGuideFeed({
       sourceUrl: 'https://example.test/epg.xml',
       lastSourcePath,
@@ -296,3 +295,12 @@ test('serveGuideFeed serves the whole feed when the last-good copy cannot be wri
   assert.equal(live.status, 200)
   assert.equal(live.text.length, big.length)
 })
+
+const waitForGzipText = async (filePath, timeoutMs = 5000) => {
+  const deadline = Date.now() + timeoutMs
+  while (true) {
+    const text = await fs.readFile(filePath).then((bytes) => zlib.gunzipSync(bytes).toString('utf8'), () => null)
+    if (text !== null || Date.now() > deadline) return text
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}

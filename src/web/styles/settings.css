@@ -1077,10 +1077,12 @@ a.settings-row-link:hover {
 .health-check-detail {
   margin-top: 2px;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .health-check-fix {
   display: block;
+  text-wrap: pretty;
   margin-top: 6px;
   font-size: 14px;
   line-height: 20px;

@@ -822,7 +822,7 @@ const doctorReport = (simNow) => {
     doctorCheck('paths.media', 'storage', 'Media folder', `${SANITISED_SETTINGS.media_root} is writable.`),
     doctorCheck('paths.write', 'storage', 'Write access', `Freetvarr can write to ${SANITISED_SETTINGS.recordings_root} and ${SANITISED_SETTINGS.oneoff_root}.`),
     doctorCheck('paths.hardlink', 'storage', 'Hardlinks', `Imports from ${SANITISED_SETTINGS.recordings_root} into ${SANITISED_SETTINGS.media_root} and ${SANITISED_SETTINGS.oneoff_root} and ${SANITISED_SETTINGS.movies_root} hardlink.`),
-    doctorCheck('disk.free', 'storage', 'Free space', `2.1TB free on ${SANITISED_SETTINGS.recordings_root} (54% of the disk); 2.1TB free on ${SANITISED_SETTINGS.media_root} (54% of the disk).`),
+    doctorCheck('disk.free', 'storage', 'Free space', '2.1 TB free (54% of the disk) for recordings and the library. Room for about 950 hrs of\u00a0recording.'),
     doctorCheck('plex.reach', 'plex', 'Plex library', `Section TV Shows reads ${SANITISED_SETTINGS.media_root}.`),
     doctorCheck('plex.oneoffs', 'plex', 'Plex One-offs library', 'The One-offs folder has recordings.', 'guide/troubleshooting#one-offs-that-stay-in-plex'),
     doctorCheck('sync.health', 'syncs', 'Syncs', `Last sync finished ${doctorStamp(simNow - (LAST_SYNC_AGO_MIN - 1) * MINUTE_MS)}. Runs every 30 minutes.`, 'guide/syncs'),
