@@ -129,6 +129,7 @@ import { createTitleAliases } from './title-aliases.js'
 import { createSourceHealthStore } from './guide-source-health.js'
 import { readListingChoice, unmergeTargetOf } from './guide-listings.js'
 import { trustworthyOriginHeaders } from './trustworthy-origin-headers.js'
+import { CAST_SENDER_SCRIPT_SOURCES, castableMediaHeaders } from './cast-media.js'
 import { createGuideSourceService, createMergedFeedSwitch, mountGuideSourceRoutes } from './guide-source-routes.js'
 import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, rootSettingsProblem } from './path-check.js'
 import { applyDefaultFavourites } from './default-favourites.js'
@@ -188,6 +189,7 @@ import {
   backupKeptUntil,
   originalRetentionDays,
 } from './commercials.js'
+import { resetInterruptedRemuxes } from './remux.js'
 import { snapshotProgress } from './progress.js'
 import { getRecordingNow, onRecordingFinished, recordingImageSource } from './recording-now.js'
 import { CHANNEL_LOGO_WIDTHS, HERO_IMAGE_WIDTHS, heroWidthFrom, thumbnailWidthFrom } from './image-thumbnails.js'
@@ -397,7 +399,7 @@ app.use(
         'default-src': ["'self'"],
         // Vue's in-browser template compiler uses Function() — needs 'unsafe-eval'.
         // To drop it, move to a build step (Vite) that pre-compiles templates.
-        'script-src': ["'self'", "'unsafe-eval'"],
+        'script-src': ["'self'", "'unsafe-eval'", ...CAST_SENDER_SCRIPT_SOURCES],
         'style-src': ["'self'", "'unsafe-inline'"],
         'img-src': ["'self'", 'data:'],
         'media-src': ["'self'", 'blob:'],
@@ -1103,7 +1105,7 @@ app.get('/api/live/preflight', async (req, res) => {
   }
 })
 
-app.get('/api/live/:session/:file', async (req, res) => {
+app.get('/api/live/:session/:file', castableMediaHeaders, async (req, res) => {
   const { session: sessionId, file } = req.params
   const filePath = liveSessions.fileFor(sessionId, file)
   if (!filePath) return res.status(404).json({ error: 'not found' })
@@ -1292,7 +1294,7 @@ app.post('/api/recordings/:recording_id/position', playPingLimiter, doubleCsrfPr
   res.json({ ok: true, seconds, pending: true })
 })
 
-app.get('/api/play/:session/:file', async (req, res) => {
+app.get('/api/play/:session/:file', castableMediaHeaders, async (req, res) => {
   const { session: sessionId, file } = req.params
   const filePath = playbackSessions.fileFor(sessionId, file)
   if (!filePath) return res.status(404).json({ error: 'not found' })
@@ -1772,6 +1774,7 @@ app.get('/api/settings', async (req, res) => {
     plexMoviesSectionId,
     adRemovalEnabled,
     adOriginalRetentionDays,
+    remuxMkvEnabled,
     comskipIniOverride,
     tvhOpenEntryBackup,
     storedTimeZone,
@@ -1802,6 +1805,7 @@ app.get('/api/settings', async (req, res) => {
     getSetting('plex_movies_section_id'),
     getSetting('ad_removal_enabled'),
     getSetting('ad_original_retention_days'),
+    getSetting('remux_mkv_enabled'),
     comskipIniOverrideExists(),
     getSetting(OPEN_ENTRY_BACKUP_KEY),
     getSetting('time_zone'),
@@ -1847,6 +1851,7 @@ app.get('/api/settings', async (req, res) => {
     // Default false: ad removal is opt-in.
     ad_removal_enabled: adRemovalEnabled === 'true',
     ad_original_retention_days: adOriginalRetentionDays || '7',
+    remux_mkv_enabled: remuxMkvEnabled === 'true',
     comskip_ini_override: comskipIniOverride,
     welcome_dismissed: welcomeDismissed,
     show_artwork_lookup: showArtworkLookup !== 'false',
@@ -1917,6 +1922,9 @@ app.post('/api/settings', doubleCsrfProtection, async (req, res) => {
   }
   if (body.ad_original_retention_days !== undefined) {
     await setSetting('ad_original_retention_days', String(retentionDaysOf(body.ad_original_retention_days)))
+  }
+  if (body.remux_mkv_enabled !== undefined) {
+    await setSetting('remux_mkv_enabled', body.remux_mkv_enabled ? 'true' : 'false')
   }
   if (timeZone !== undefined) {
     await setSetting('time_zone', timeZone)
@@ -2739,6 +2747,7 @@ const server = app.listen(PORT, async () => {
   try {
     await recoverInterruptedCuts()
     await resetInterruptedScans()
+    await resetInterruptedRemuxes({ protectedRoots: [await getRecordingsRoot()] })
   } catch (err) {
     console.error('[ads] failed to reconcile interrupted ad processing:', err.message)
   }

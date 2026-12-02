@@ -21,6 +21,7 @@ import {
   servedMasterPlaylist,
 } from './live-tv.js'
 import { localPathFor } from './sync.js'
+import { subtitlePageOfExtradata } from './teletext-page.js'
 
 export const PLAY_ROOT = path.join(LIVE_ROOT, 'play')
 export const PLAY_FILE_PATTERN = /^(index\.m3u8|play\.m3u8|play_vtt\.m3u8|seg\d{1,9}\.ts|play\d{1,9}\.vtt)$/
@@ -41,6 +42,7 @@ export const probeStreamsFrom = (probe) =>
       language: s.tags?.language || '',
       audioType: s.codec_type === 'audio' ? audioTypeOf(s) : null,
       height: s.height || null,
+      ...(s.codec_name === 'dvb_teletext' ? { teletextPage: subtitlePageOfExtradata(s.extradata) } : {}),
     }))
     .filter((s) => s.type)
 
@@ -57,7 +59,7 @@ export const playbackArgsFor = ({ plan, file, offset = 0, dir, piped = false, pr
   ...(offset > 0 ? ['-ss', String(offset)] : []),
   '-fflags', '+genpts+discardcorrupt',
   ...(piped ? probeArgs(probe) : []),
-  ...teletextDecoderArgs(plan),
+  ...(plan.teletext?.textTrack ? [] : teletextDecoderArgs(plan)),
   '-i', piped ? 'pipe:0' : file,
   '-map', `0:${plan.video.index}`,
   ...(plan.audio ? ['-map', `0:${plan.audio.index}`] : []),
@@ -146,7 +148,8 @@ export const playbackSourceFor = async ({ file, libraryPath, realpath = fs.realp
 export const probeRecording = (file) => new Promise((resolve, reject) => {
   execFile('ffprobe', [
     '-v', 'error',
-    '-show_entries', 'format=duration:stream=index,codec_type,codec_name,height:stream_tags=language:stream_disposition=visual_impaired',
+    '-show_data',
+    '-show_entries', 'format=duration:stream=index,codec_type,codec_name,height,extradata:stream_tags=language:stream_disposition=visual_impaired',
     '-of', 'json',
     file,
   ], { timeout: PROBE_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
@@ -163,12 +166,19 @@ export const planForFile = ({ probe, encoder }) => {
   const streams = probeStreamsFrom(probe)
   const plan = pickStreams({ streams, encoder })
   if (!plan.video) throw new LiveTvError('This recording has no video.', { code: 'no-video', status: 422 })
-  return { ...plan, teletext: encoder?.captions === false ? null : recordingTeletextOf(streams) }
+  return { ...plan, teletext: captionTrackOf({ streams, encoder }) }
 }
 
-const recordingTeletextOf = (streams) => {
+const captionTrackOf = ({ streams, encoder }) => {
+  const track = recordingTeletextOf(streams)
+  return encoder?.captions === false && !track?.textTrack ? null : track
+}
+
+export const recordingTeletextOf = (streams) => {
   const teletext = streams.find((s) => s.type === 'TELETEXT')
-  return teletext ? { index: teletext.index, page: teletextPageOf() } : null
+  if (teletext) return { index: teletext.index, page: teletext.teletextPage ?? teletextPageOf() }
+  const textTrack = streams.find((s) => s.type === 'SUBRIP')
+  return textTrack ? { index: textTrack.index, page: null, textTrack: true } : null
 }
 
 export const createPlaybackSessions = ({
@@ -478,6 +488,7 @@ const CODEC_TYPES = {
   vorbis: 'VORBIS',
   opus: 'OPUS',
   dvb_teletext: 'TELETEXT',
+  subrip: 'SUBRIP',
 }
 const PROBE_TIMEOUT_MS = 30_000
 const MAX_ERROR_LINES = 20

@@ -32,13 +32,6 @@ test('syncThemeColor does nothing without a theme-color meta', () => {
   assert.doesNotThrow(() => syncThemeColor(true, { querySelector: () => null }))
 })
 
-test('isViewportDebugOn reads the debug query switch', async () => {
-  const { isViewportDebugOn } = await import('../src/web/viewport-debug.js')
-  assert.equal(isViewportDebugOn('?debug=viewport'), true)
-  assert.equal(isViewportDebugOn('?debug=other'), false)
-  assert.equal(isViewportDebugOn(''), false)
-})
-
 const fakeBarDoc = () => {
   const moves = []
   const doc = { tint: null, moves, activeElement: null }

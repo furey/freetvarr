@@ -33,6 +33,7 @@ import {
   ExitFullscreenIcon,
   StartOverIcon,
   AirplayIcon,
+  CastIcon,
   PlusIcon,
   MinusIcon,
   UnlinkIcon,
@@ -81,6 +82,7 @@ import { ProgrammeArtBadges, ProgrammeReviewCard } from '/components/programme-r
 import { ProgrammeSheetHost } from '/components/programme-sheet-host.js'
 import { ProgressBlock } from '/components/progress-block.js'
 import { RecordingPlayer } from '/components/recording-player.js'
+import { prepareCast } from '/shared/cast-session.js'
 import { RecordingsTabs } from '/components/recordings-tabs.js'
 import { RowEndTile } from '/components/row-end-tile.js'
 import { UiSegmented } from '/components/ui-segmented.js'
@@ -98,7 +100,6 @@ import { pollHealth } from '/shared/health.js'
 import { installImageFocus } from '/shared/image-focus.js'
 import { installVisibleViewport } from '/shared/visible-viewport.js'
 import { installStatusTap, installWindowPinning } from '/shared/page-scroll.js'
-import { isViewportDebugOn, showViewportDebug } from '/viewport-debug.js'
 import { installTypeAheadEnter } from '/shared/type-ahead-enter.js'
 import { loadArtworkStamps } from '/shared/artwork-stamps.js'
 import { artStream } from '/shared/art-stream.js'
@@ -307,6 +308,7 @@ app.component('pause-icon', PauseIcon)
 app.component('fullscreen-icon', FullscreenIcon)
 app.component('exit-fullscreen-icon', ExitFullscreenIcon)
 app.component('airplay-icon', AirplayIcon)
+app.component('cast-icon', CastIcon)
 app.component('start-over-icon', StartOverIcon)
 app.component('player-info-panel', PlayerInfoPanel)
 app.component('stale-build-banner', StaleBuildBanner)
@@ -365,8 +367,8 @@ installVisibleViewport()
 installTypeAheadEnter()
 installWindowPinning()
 installStatusTap()
-if (isViewportDebugOn(location.search)) showViewportDebug()
 app.mount('#app')
+prepareCast()
 registerViewLoader((key) => (VIEW_COMPONENTS[key]?.__asyncLoader ?? VIEW_LOADERS[key])?.() ?? Promise.resolve())
 document.addEventListener('pointerdown', warmLinkOnPress, { capture: true, passive: true })
 prefetchViewsAfterLoad()

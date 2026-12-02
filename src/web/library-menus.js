@@ -5,6 +5,7 @@ import { countOf, episodeHeading, episodeMetaOf, hasRecordingsIn, isSeriesShow, 
 import { isSingleTitleKind } from './title-kind.js'
 import { showKeyOf } from './show-key.js'
 import { CHANGE_CATEGORIES } from './category-override.js'
+import { RECEPTION_DOC_URL, RECEPTION_LINK_TEXT, RECEPTION_TEXT } from './reception.js'
 
 export const allEpisodesOf = (show) => (show?.seasons || []).flatMap((season) => season.episodes).filter((episode) => !episode.scheduled)
 
@@ -260,6 +261,7 @@ export const episodeInfoOf = ({ episode, showTitle, timeZone, kind = '', year = 
     subtitle: title === showTitle ? '' : showTitle,
     more: moreInfoOfShow({ title: showTitle, kind, year }),
     note: versionCount > 1 ? versionsNoteOf({ count: versionCount, fromPlex, noun: itemNounOf(kind) }) : '',
+    reception: !fromPlex && episode.receptionProblems ? RECEPTION_LINE : null,
     text: episode.synopsis || '',
     rows: [
       airedRowOf({ episode, kind, fromPlex, timeZone }),
@@ -278,6 +280,8 @@ const airedRowOf = ({ episode, kind, fromPlex, timeZone }) => {
   if (!isSingleTitleKind(kind)) return { label: 'Aired', value }
   return fromPlex ? null : { label: 'Recorded', value }
 }
+
+const RECEPTION_LINE = { text: RECEPTION_TEXT, linkText: RECEPTION_LINK_TEXT, url: RECEPTION_DOC_URL }
 
 export const moreInfoOfShow = ({ title, kind = '', year = null }) => ({
   title: title || '',

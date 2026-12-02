@@ -23,10 +23,13 @@ import { PLAYER_CHROME_COMPONENTS } from '/components/player-chrome.js'
 import { PlayerMini, StartOverSheet, usePictureInPicture } from '/components/player-mini.js'
 import { MultiViewLayer, MultiviewSheet } from '/components/multi-view.js'
 import { minutesLeftText, miniMetaOf, liveMiniMetaOnTvOf, onTvArtUrlOf } from '/mini-player.js'
-import { airplayActionOf } from '/player-top-actions.js'
+import { airplayActionOf, castActionOf } from '/player-top-actions.js'
 import { syncThemeColor, syncBarTint } from '/player-theme-color.js'
 import { airplayReachHintOf } from '/airplay-target.js'
+import { castReachHintOf, onTvScreenOf } from '/cast-target.js'
+import { cast, requestCast, stopCasting } from '/shared/cast-session.js'
 import { stampedShowImage } from '/shared/artwork-stamps.js'
+import { createMediaSessionBinding, liveMetadataOf, liveActionsOf } from '/shared/media-session.js'
 import { startOverOptionsOf, startOverNoteOf, startOverActionOf, behindLiveText, fromStartRecordingOf, NOTHING_BUFFERED_TEXT, retryActionOf } from '/start-over.js'
 import {
   behindPillText,
@@ -128,8 +131,8 @@ export const LivePlayer = {
         @pointercancel="cancelLiveTap" @pointermove="onControlsPointerMove" @click.capture="onFrameClickAll" @dblclick.capture="onFrameDoubleClickAll">
         <video ref="videoEl" :class="['live-video', 'pl-video', primarySlotClass, { 'is-veiled': chips !== 'hidden' }]" :style="primarySlotStyle" playsinline x-webkit-airplay="allow" controlslist="nofullscreen"></video>
         <div class="player-tap-layer" aria-hidden="true"></div>
-        <player-on-tv v-if="onTvShown" :art="onTvArt" :show-status="!panelOpen && !tuneInExit" :hint="airplayHint"
-          @choose-screen="showAirplayPicker" />
+        <player-on-tv v-if="onTvShown" :art="onTvArt" :show-status="!panelOpen && !tuneInExit" v-bind="onTvScreen"
+          @choose-screen="chooseScreen" />
         <div v-if="chips !== 'hidden'" :key="chipsRun" :class="['live-chips', chips]" aria-hidden="true">
           <span v-for="n in 3" :key="n" class="live-chip-orbit" :style="{ '--i': n - 1 }">
             <span class="live-chip-arm"><i class="live-chip"></i></span>
@@ -236,7 +239,7 @@ export const LivePlayer = {
         <player-mini v-if="mini" :title="playerTitle" :meta="miniMeta" is-live :progress="miniProgress"
           :paused="shownPaused" :pause-disabled="live.phase !== 'live'" :can-pip="canPip" :pip-active="pipActive" :muted="playerMuted"
           :has-captions="Boolean(live.captions)" :captions-on="captionsOn" @toggle-captions="toggleLiveCaptions"
-          :playing-on-tv="live.playingOnTv" :art="onTvArt" :on-tv-meta="miniMetaOnTv"
+          :playing-on-tv="live.playingOnTv" :art="onTvArt" :on-tv-meta="miniMetaOnTv" :on-tv-icon="onTvScreen.icon"
           @expand="expand" @toggle-pause="toggleLivePause" @close="stopLive" @toggle-pip="togglePip" @toggle-mute="togglePlayerMuted" />
       </div>
     </div>
@@ -327,11 +330,12 @@ export const LivePlayer = {
 
     const handOffToVideo = () => {
       if (chips.value !== 'tuning' || live.phase !== 'live' || handOffPending) return
-      if (liveVideo.paused || liveVideo.readyState < HAVE_FUTURE_DATA) return
+      if (!live.casting && (liveVideo.paused || liveVideo.readyState < HAVE_FUTURE_DATA)) return
       handOffPending = true
       const wait = Math.max(0, CHIPS_MIN_SHOWN_MS - (Date.now() - chipsShownAt))
       chipsTimer = setTimeout(animateChipsAway, wait)
     }
+    watch(() => live.casting && live.phase === 'live', (castLive) => { if (castLive) handOffToVideo() })
 
     watch(now, () => {
       trackBehindLive()
@@ -727,11 +731,33 @@ export const LivePlayer = {
     const playerTitle = computed(() => info.value.now?.title || live.nowTitle || live.channel?.name || '')
 
     const airplayHint = airplayReachHintOf(location.hostname)
+    const castHint = castReachHintOf(location.hostname)
+    const onTvScreen = computed(() => onTvScreenOf({ casting: live.casting, device: cast.device, airplayHint, castHint }))
     const onTvShown = computed(() => live.playingOnTv && !mini.value && !multi.active && live.phase === 'live' && chips.value === 'hidden')
     const onTvArt = computed(() => {
       const program = info.value.now
       const title = program?.title || live.nowTitle || ''
       return onTvArtUrlOf({ eventId: program?.has_image ? program.program_id : null, title, stamp: (url) => stampedShowImage(url, title) })
+    })
+
+    const mediaSession = createMediaSessionBinding()
+    const toggleLiveOrKeyPicture = () => (multi.active ? toggleKeyPicturePause() : toggleLivePause())
+    const liveActions = liveActionsOf({
+      play: () => { if (live.paused) toggleLiveOrKeyPicture() },
+      pause: () => { if (!live.paused) toggleLiveOrKeyPicture() },
+      stop: stopLive,
+    })
+    watch(() => [live.open, live.phase, live.channel?.name, playerTitle.value, onTvArt.value],
+      ([open, phase, channelName, programmeTitle, artworkUrl], [wasOpen] = []) => {
+        if (!open || phase !== 'live') return wasOpen ? mediaSession.clear() : undefined
+        mediaSession.bind({
+          metadata: liveMetadataOf({ programmeTitle, channelName, artworkUrl, baseUrl: location.href }),
+          actions: liveActions,
+        })
+        mediaSession.setPlaying(!live.paused)
+      }, { immediate: true })
+    watch(() => live.paused, (paused) => {
+      if (live.open) mediaSession.setPlaying(!paused)
     })
 
     const playerSubtitle = computed(() => joinedParts([
@@ -894,10 +920,13 @@ export const LivePlayer = {
         pressed: seriesButton.value.set, on: seriesButton.value.set, hidden: seriesButton.value.hidden,
         menuLabel: seriesButton.value.set ? 'Series recording set' : 'Record series',
       },
-      airplayActionOf({ available: live.airplay, playingOnTv: live.playingOnTv }),
+      airplayActionOf({ available: live.airplay, playingOnTv: live.playingOnTv && !live.casting }),
+      castActionOf({ available: cast.available && !multi.active, playingOnTv: live.casting, device: cast.device }),
     ])
     const { showAirplayPicker } = useAirplayTarget({ videoEl, state: live, isOpen: () => live.open })
+    const chooseScreen = () => (live.casting ? stopCasting() : showAirplayPicker())
     const onTopAction = (key) => {
+      if (key === 'cast') return requestCast()
       if (key === 'multiview') return openPicker()
       if (key === 'airplay') return showAirplayPicker()
       if (key === 'series') recordSeriesFromLive()
@@ -910,7 +939,7 @@ export const LivePlayer = {
       bufferStartText, bufferEndText, summaryEpisode, summaryText, phonePortrait, playerTitle, playerSubtitle,
       returnToLive, startOverOpen, startOverOptions, startOverNote, startOverAction, startOverButtonTitle, openStartOver, chooseStartOver,
       canPip, pipActive, togglePip, playerMuted, togglePlayerMuted, mini, minimise, miniInRow, expand, miniMeta, miniProgress,
-      miniMetaOnTv, onTvShown, onTvArt, airplayHint, showAirplayPicker,
+      miniMetaOnTv, onTvShown, onTvArt, onTvScreen, chooseScreen, showAirplayPicker,
       multi, primarySlotClass, primarySlotStyle, multiFrameStyle, pickerOpen, pickerTarget, openPicker, openPickerFor,
       openAddPicker, choosePickerChannel,
       onFramePointerDownAll, onFramePointerUpAll, onFrameClickAll, onFrameDoubleClickAll,

@@ -27,7 +27,7 @@
 </p>
 
 > [!IMPORTANT]<br>
-> Leaving Fetch TV? See the [step-by-step guide](https://furey.github.io/freetvarr/guide/leaving-fetch) to save your recordings and own your setup before Fetch's Gen 3 Extended Service Levy.
+> Leaving Fetch TV? See the [step-by-step guide](https://furey.github.io/freetvarr/guide/leaving-fetch) to save your recordings and own your setup after Fetch's Gen 3 Extended Service Levy.
 
 > [!TIP]<br>
 > Have a [Plex Pass](https://www.plex.tv/plex-pass/)? Plex's own DVR may be all you need. See [Plex DVR](#plex-dvr).

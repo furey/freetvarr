@@ -141,6 +141,14 @@ The common faults:
 
 Only with a power injector: if its `TELEVISION` port is not fully isolated it can pass a few volts AC through to the tuner. Tuners tolerate this, but if the readings look strange, a `$5` inline DC block (Jaycar `LT3068`, or any F-type DC block) between the adapter and the tuner removes it.
 
+### Reception in recordings
+
+TVHeadend counts the damaged pieces of broadcast data (data errors) in each recording. Freetvarr reads the count at each sync. A recording with at least `100` data errors, and at least `100` for each hour of the recording file (padding included), shows `Reception problems during this recording.` in its Info sheet and in its details in the recording log. Damaged data shows as blocky patches, frozen frames, or skips in the sound.
+
+A few dozen data errors in an hour are normal, and Freetvarr shows nothing for them. When one channel has reception problems on `2` or more days in the last `7` days, [Health](/guide/doctor#tvh-reception) warns and names the channel. Several damaged recordings on one evening count as one day.
+
+The cause is the signal, not Freetvarr. Check the readings above for the channel's frequency, then check the aerial lead and its plugs. Bad weather and a loose plug cause short problems. A problem on one channel every day points to a weak signal on that channel's frequency.
+
 ## The computer
 
 Freetvarr runs in Docker on one computer that stays on: a NAS (e.g. Synology, QNAP, etc.), a mini PC, or an old laptop or desktop. The install runs TVHeadend on the same computer, in its own Docker container. Recording takes almost no processor time, because TVHeadend saves the broadcast to disk as it arrives, with no conversion. The processor and graphics chip matter for [live TV](/guide/live-tv) in a browser, [ad removal](/guide/ad-removal), and the [For you](/guide/for-you) suggestions.

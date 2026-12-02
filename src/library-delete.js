@@ -24,6 +24,8 @@ export const blockedReasonOf = ({ rows, syncing }) => {
   if (importing) return `${labelOf(importing)} is still being imported. Try again when it finishes.`
   const scanning = rows.find((row) => row.ad_status === 'scanning')
   if (scanning) return `${labelOf(scanning)} is being scanned for ad breaks. Try again when it finishes.`
+  const remuxing = rows.find((row) => row.remux_status === 'running')
+  if (remuxing) return `${labelOf(remuxing)} is being saved as MKV. Try again when it finishes.`
   return null
 }
 
@@ -44,7 +46,7 @@ export const deletionTargets = (row, roots) => {
   const found = rootFor(file, roots)
   if (!found) return { error: 'The library file is outside the library folders' }
   const replacement = row.library_replacement ? path.resolve(row.library_replacement) : null
-  const sidecars = [skipMarkerPathOf(file), `${file}${ORIG_SUFFIX}`]
+  const sidecars = [skipMarkerPathOf(file), backupPathOfRow({ row, file })]
   return {
     kind: found.kind,
     root: found.root,
@@ -313,6 +315,8 @@ const isInside = (child, parent) => {
 }
 
 const skipMarkerPathOf = (file) => path.join(path.dirname(file), `${path.basename(file, path.extname(file))}.edl`)
+
+const backupPathOfRow = ({ row, file }) => (row.ad_backup_path ? path.resolve(row.ad_backup_path) : `${file}${ORIG_SUFFIX}`)
 
 const entryOf = (stat) => ({ dev: stat.dev, ino: stat.ino, size: stat.size, nlink: stat.nlink })
 

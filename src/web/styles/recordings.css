@@ -1021,6 +1021,23 @@
   color: var(--color-text-soft);
 }
 
+.library-info-reception,
+.recording-drawer-reception {
+  text-wrap: pretty;
+}
+
+.library-info-reception a,
+.recording-drawer-reception a {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.library-info-reception a:hover,
+.recording-drawer-reception a:hover {
+  text-decoration: underline;
+}
+
 .library-info-rows {
   margin: 0;
 }

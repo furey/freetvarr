@@ -17,7 +17,7 @@ With it, you can:
 - **[Record from a 7-day guide](/guide/tv-guide)** on your phone or computer: one episode, or every episode of a series.
 - **[Browse your recordings](/guide/recordings)** as shows with posters and episode lists, and see what records next and which tuner each recording uses.
 - **[Get suggestions](/guide/for-you)** from the next week of the TV guide, worked out on your own computer from what you record and watch.
-- **[Watch recordings in your own player](/guide/series).** Each episode goes into a series and season folder with its episode number, so your player shows the right title and artwork. If you use [Plex](/guide/plex), Freetvarr also tells Plex to scan for new episodes and keeps what you have watched the same in both.
+- **[Watch recordings in your own player](/guide/series).** Each episode goes into a series and season folder with its episode number, so your player shows the right title and artwork. If you use [Plex](/guide/plex), Freetvarr also tells Plex to scan for new episodes and keeps what you have watched the same in both. For [Jellyfin or Kodi](/guide/jellyfin-and-kodi), you add the folders to the app yourself.
 - **[Cut the ad breaks](/guide/ad-removal)**, if you want them gone. Freetvarr keeps the original in case a cut goes wrong.
 - **[Watch live TV in a browser](/guide/live-tv)** on any phone, tablet, or computer, with no app to install. Pause or rewind up to `30` minutes (the default; `LIVE_TV_BUFFER_MINUTES` raises it to `120`), start a programme over while it records, or watch up to four channels at once with [Multiview](/guide/player#multiview) (two on a phone). To watch live TV on the TV itself, use one of the TV apps that [Live TV](/guide/live-tv#the-options) lists, or send it from Safari on an iPhone to an Apple TV with [AirPlay](/guide/player#airplay).
 - **[Clear out TVHeadend](/guide/remove-from-tvheadend).** Freetvarr can delete each recording from [TVHeadend](https://tvheadend.org/) (the free recording software that runs inside Freetvarr's install) once the episode is in your media library.
@@ -57,7 +57,7 @@ Any tuner that TVHeadend can drive works: a network tuner, a USB DVB stick, a PC
 
 ## Background
 
-The author first wrote [Fetcharr](https://github.com/furey/fetcharr), which copied recordings off a Fetch TV box into Plex. When Fetch announced a levy on its Gen 3 boxes ([Leaving Fetch TV](/guide/leaving-fetch#the-deadline)), the author bought an HDHomeRun tuner, set up TVHeadend, and swapped Fetcharr's pieces one at a time until the new setup worked. That became Freetvarr. Only after all that did it turn out that the author's Plex Pass already covered Plex DVR, which records from the same tuner with no extra software; [Plex DVR instead](/guide/plex-dvr) compares the two. For people without a Plex Pass, Freetvarr is one option, but the hardware still costs a few hundred dollars. [Leaving Fetch TV](/guide/leaving-fetch) compares that cost with a new Fetch box.
+The author first wrote [Fetcharr](https://github.com/furey/fetcharr), which copied recordings off a Fetch TV box into Plex. When Fetch announced a levy on its Gen 3 boxes ([Leaving Fetch TV](/guide/leaving-fetch#the-levy)), the author bought an HDHomeRun tuner, set up TVHeadend, and swapped Fetcharr's pieces one at a time until the new setup worked. That became Freetvarr. Only after all that did it turn out that the author's Plex Pass already covered Plex DVR, which records from the same tuner with no extra software; [Plex DVR instead](/guide/plex-dvr) compares the two. For people without a Plex Pass, Freetvarr is one option, but the hardware still costs a few hundred dollars. [Leaving Fetch TV](/guide/leaving-fetch) compares that cost with a new Fetch box.
 
 ## Where next
 
@@ -71,9 +71,9 @@ The author first wrote [Fetcharr](https://github.com/furey/fetcharr), which copi
 - **[Series rules and folders](/guide/series)**: record a series and choose its folder.
 - **[Activity](/guide/syncs)**: watch imports happen and read the status of each one.
 - **[Ad removal](/guide/ad-removal)**: find ad breaks with Comskip (an ad-detection tool), and optionally cut them.
-- **[Plex](/guide/plex)**, **[TV apps](/guide/tv-apps)**, and **[Remove from TVHeadend](/guide/remove-from-tvheadend)**: the optional extras.
+- **[Plex](/guide/plex)**, **[Jellyfin and Kodi](/guide/jellyfin-and-kodi)**, **[TV apps](/guide/tv-apps)**, and **[Remove from TVHeadend](/guide/remove-from-tvheadend)**: the optional extras.
 - **[TVHeadend by hand](/guide/tvheadend-by-hand)**: what setup changes in TVHeadend, and each step by hand (for a satellite tuner or a TVHeadend you already run).
-- **[Leaving Fetch TV](/guide/leaving-fetch)**: save your recordings, buy a tuner, and cancel before the levy. Former Fetcharr users also read **[From Fetcharr](/guide/from-fetcharr)**.
+- **[Leaving Fetch TV](/guide/leaving-fetch)**: save your recordings, buy a tuner, and cancel your Fetch service. Former Fetcharr users also read **[From Fetcharr](/guide/from-fetcharr)**.
 - **[Away from home](/guide/away-from-home)** and **[Sign-in](/guide/sign-in)**: reach Freetvarr over Tailscale, and ask for a household password.
 - **[Configuration](/guide/configuration)**, **[Troubleshooting](/guide/troubleshooting)**, and **[Health](/guide/doctor)**: the [Docker Compose](https://docs.docker.com/compose/) settings, the fixes for common snags, and the built-in checks.
 

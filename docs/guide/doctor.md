@@ -72,6 +72,10 @@ Counts TVHeadend's channels. It fails at `0` (the **Channels** step of [setup](/
 
 Reads Freetvarr's own record of the one-off change to the [whole-title form](/guide/series#how-a-series-recording-works) of the series recordings it made. It warns when TVHeadend did not save that change for a series recording, and names the series. That series recording keeps its old title and can still record longer titles that contain it. Freetvarr tries again after the next sync; if the warning stays, the Freetvarr log has the TVHeadend error (`[rules] could not change the title`).
 
+## Reception {#tvh-reception}
+
+Shows only when a channel has [reception problems](/guide/hardware-requirements#reception-in-recordings) on `2` or more days in the last `7` days, counted in Freetvarr's time zone. It warns and names each such channel. Check the tuner's signal readings for that channel, then the aerial lead and its plugs.
+
 ## Guide depth {#guide-depth}
 
 Skips with "No channels yet" when TVHeadend has none. Otherwise it finds the last programme in TVHeadend's TV guide and counts the channels with nothing in the next `24` hours. It fails when the TV guide ends within `12` hours. It warns when the TV guide ends within `48` hours, or when more than a quarter of the channels are empty. It also warns when the TVHeadend guide grabber reads Freetvarr's own +1 guide feed at an address that is not Freetvarr's address now (for example after the NAS address changed), and names both addresses; run the guide step again to fix it. See [Empty guide](/guide/troubleshooting#empty-guide).
@@ -170,3 +174,7 @@ Warns when no time zone is chosen and the system runs on `UTC`, or when `TZ` or 
 ## Allowed hostnames {#host-names}
 
 Lists the names that Freetvarr refused in the last 14 days because they are not on [Allowed hostnames](/guide/troubleshooting#allowed-hostnames), with the number of requests, the last time, and the address of the device. Freetvarr refused these names with `403`. **Allow `<name>`** adds the most used name that you opened from the address bar, a bookmark, or the Home Screen. Names seen only in background requests get **Open setup** instead, so a website cannot put its own name on the button. Add only names you use yourself: a name you do not know can be a website that tried to reach Freetvarr through a browser on your network. It passes when there are no such names, and warns while the list holds `*`, because Freetvarr then answers to any name.
+
+## Database snapshot {#db-snapshot}
+
+Shows the newest copy of the database that Freetvarr saved before an update changed the database: the date, the version it updated to, and its size. Health shows it only when such a copy exists. See [Automatic snapshots](/guide/updating#automatic-snapshots).

@@ -443,6 +443,7 @@ a.settings-row-link:hover {
   line-height: 18px;
   font-weight: 400;
   color: var(--color-text-2);
+  text-wrap: pretty;
 }
 
 .settings-row-body {

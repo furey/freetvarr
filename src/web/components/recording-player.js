@@ -26,9 +26,14 @@ import {
 } from '/components/player-controls.js'
 import { PlayerMini, usePictureInPicture } from '/components/player-mini.js'
 import { miniMetaOf, captionLineOf, recordingMiniMetaOnTvOf, onTvArtUrlOf } from '/mini-player.js'
-import { airplayActionOf } from '/player-top-actions.js'
+import { airplayActionOf, castActionOf } from '/player-top-actions.js'
 import { airplayReachHintOf } from '/airplay-target.js'
+import { castReachHintOf, onTvScreenOf } from '/cast-target.js'
+import { cast, requestCast, stopCasting } from '/shared/cast-session.js'
 import { stampedShowImage } from '/shared/artwork-stamps.js'
+import {
+  createMediaSessionBinding, recordingMetadataOf, recordingActionsOf, positionStateOf,
+} from '/shared/media-session.js'
 import {
   playInfoOpen,
   applyPlayCaptions,
@@ -79,8 +84,7 @@ export const RecordingPlayer = {
         <video ref="videoEl" :class="['live-video', 'pl-video', { 'is-veiled': playback.phase !== 'playing' }]" playsinline x-webkit-airplay="allow" preload="auto"></video>
         <div class="player-tap-layer" aria-hidden="true"></div>
         <player-on-tv v-if="playback.playingOnTv && !mini" :art="onTvArt"
-          :show-status="playback.phase !== 'ended' && !infoOpen" :detail="overlayText || undefined" :hint="airplayHint"
-          @choose-screen="showAirplayPicker" />
+          :show-status="playback.phase !== 'ended' && !infoOpen" v-bind="onTvScreen" @choose-screen="chooseScreen" />
         <span v-if="overlayText && playback.phase !== 'ended' && !playback.playingOnTv" class="pl-caption" role="status">{{ overlayText }}</span>
         <div class="pl-scrim is-top" aria-hidden="true"></div>
         <div class="pl-scrim is-bottom" aria-hidden="true"></div>
@@ -144,7 +148,7 @@ export const RecordingPlayer = {
         <player-mini v-if="mini" :title="header.title" :meta="miniMeta" :progress="fillPercent"
           :paused="shownPaused" :pause-disabled="playback.phase === 'starting'" :can-pip="canPip" :pip-active="pipActive" :muted="playerMuted"
           :has-captions="Boolean(playback.captions)" :captions-on="captionsOn" :no-captions-title="NO_CAPTIONS_ON_RECORDING" @toggle-captions="togglePlayCaptions"
-          :playing-on-tv="playback.playingOnTv" :art="onTvArt" :on-tv-meta="miniMetaOnTv"
+          :playing-on-tv="playback.playingOnTv" :art="onTvArt" :on-tv-meta="miniMetaOnTv" :on-tv-icon="onTvScreen.icon"
           @expand="expand" @toggle-pause="togglePause" @close="stopPlayback" @toggle-pip="togglePip" @toggle-mute="togglePlayerMuted" />
       </div>
     </div>
@@ -262,6 +266,34 @@ export const RecordingPlayer = {
       const title = playback.recording?.show_title_override || playback.recording?.title || ''
       return onTvArtUrlOf({ source: imageSource.value, title, stamp: (url) => stampedShowImage(url, title) })
     })
+    const mediaSession = createMediaSessionBinding()
+    const recordingActions = recordingActionsOf({
+      play: () => { if (playback.paused) togglePlayback() },
+      pause: () => { if (!playback.paused) togglePlayback() },
+      stop: stopPlayback,
+      seekTo: (target) => {
+        seekPlaybackTo(target)
+        mediaSession.updatePosition(currentPositionState(), { force: true })
+      },
+      position: () => playback.position,
+      duration: () => playback.duration,
+    })
+    const currentPositionState = () => positionStateOf({ duration: playback.duration, position: playback.position })
+    watch(() => [playback.open, playback.recording, onTvArt.value], ([open, recording, artworkUrl], [wasOpen] = []) => {
+      if (!open || !recording) return wasOpen ? mediaSession.clear() : undefined
+      mediaSession.bind({
+        metadata: recordingMetadataOf({ recording, artworkUrl, baseUrl: location.href }),
+        actions: recordingActions,
+      })
+    }, { immediate: true })
+    watch(() => playback.paused, (paused) => {
+      if (!playback.open) return
+      mediaSession.setPlaying(!paused)
+      mediaSession.updatePosition(currentPositionState(), { force: true })
+    })
+    watch(() => playback.position, () => {
+      if (playback.open) mediaSession.updatePosition(currentPositionState())
+    })
     const {
       controlsShown, revealControls, hideControls, onPointerMove: onControlsPointerMove, onPointerDown: onControlsPointerDown,
     } = useControlsAutoHide({
@@ -286,13 +318,23 @@ export const RecordingPlayer = {
 
     const { showAirplayPicker } = useAirplayTarget({ videoEl, state: playback, isOpen: () => playback.open })
     const airplayHint = airplayReachHintOf(location.hostname)
-    const topActions = computed(() => [airplayActionOf({ available: playback.airplay, playingOnTv: playback.playingOnTv })])
+    const castHint = castReachHintOf(location.hostname)
+    const onTvScreen = computed(() => onTvScreenOf({
+      casting: playback.casting, device: cast.device, detail: overlayText.value, airplayHint, castHint,
+    }))
+    const chooseScreen = () => (playback.casting ? stopCasting() : showAirplayPicker())
+    const topActions = computed(() => [
+      castActionOf({ available: cast.available, playingOnTv: playback.casting, device: cast.device }),
+      airplayActionOf({ available: playback.airplay, playingOnTv: playback.playingOnTv && !playback.casting }),
+    ])
     const onTopAction = (key) => {
+      if (key === 'cast') return requestCast()
       if (key === 'airplay') showAirplayPicker()
     }
 
     let pausedState = initialPausedState
     const syncPaused = (event) => {
+      if (playback.casting) return
       const type = event?.type ?? 'sync'
       pausedState = pausedStateAfter(pausedState, { type, video: playVideo, nowMs: Date.now(), pageVisible: document.visibilityState !== 'hidden' })
       const isPlaying = playback.phase === 'playing'
@@ -371,6 +413,7 @@ export const RecordingPlayer = {
     }
 
     const onPause = () => {
+      if (playback.casting) return
       playback.paused = true
       if (playback.phase === 'playing') savePlaybackPosition()
     }
@@ -408,7 +451,7 @@ export const RecordingPlayer = {
       controlsShown, onControlsPointerMove, cancelPlayTap,
       statusText, overlayText, fmtPlayTime, inAdBreak, skipCurrentAd,
       stopPlayback, togglePlayback, togglePause, startPlaybackOver, onScrubInput, onScrubCommit,
-      toggleFullscreen, isStageFullscreen, topActions, airplayHint, showAirplayPicker, onTopAction, shownPaused,
+      toggleFullscreen, isStageFullscreen, topActions, onTvScreen, chooseScreen, onTopAction, shownPaused,
       captionsOn: liveCaptionsOn, togglePlayCaptions,
       onFramePointerDownAll, onFramePointerUpAll, onFrameClickAll, onFrameDoubleClickAll,
       mini, minimise, miniInRow, expand, miniMeta, miniMetaOnTv, onTvArt, canPip, pipActive, togglePip, playerMuted, togglePlayerMuted,

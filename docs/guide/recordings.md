@@ -369,6 +369,8 @@ Press a row to open the recording's details under it. Press the row again to clo
 - **Ads**: the ad status, with the number of breaks and minutes of ads.
 - **Playback**: where you stopped watching.
 
+A recording that TVHeadend received with many data errors also shows `Reception problems during this recording.` with a link to [Reception in recordings](/guide/hardware-requirements#reception-in-recordings). The Info sheet of the episode shows the same line.
+
 The buttons under the facts depend on the recording: **Play**, **Import** or **Import again**, **Find ads** or **Remove ads**, and **Remove from TVHeadend** or **Clear from list**.
 
 ### Statuses

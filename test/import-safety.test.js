@@ -53,3 +53,18 @@ test('freeDestination: a hard link to the TVHeadend file counts as this recordin
   const result = await freeDestination({ candidateFor, recordingId: 'r1', sourcePath: '/src.ts', ...library })
   assert.equal(result.filePath, TV_PATH)
 })
+
+test('freeDestination: with Save as MKV on, an MKV saved from another recording takes the name', async () => {
+  const mkvPath = TV_PATH.replace(/\.ts$/, '.mkv')
+  const mkvSiblings = true
+  const owned = await freeDestination({ candidateFor, recordingId: 'r1', mkvSiblings, ...libraryOf({ owners: { [mkvPath]: ['r2'] }, files: { [mkvPath]: foreignFile } }) })
+  assert.equal(owned.filePath, candidateFor(2))
+  const stray = await freeDestination({ candidateFor, recordingId: 'r1', mkvSiblings, ...libraryOf({ files: { [mkvPath]: foreignFile } }) })
+  assert.equal(stray.filePath, candidateFor(2))
+  const own = await freeDestination({ candidateFor, recordingId: 'r1', mkvSiblings, ...libraryOf({ owners: { [mkvPath]: ['r1'] } }) })
+  assert.equal(own.filePath, TV_PATH)
+  const ownedWhileOff = await freeDestination({ candidateFor, recordingId: 'r1', ...libraryOf({ owners: { [mkvPath]: ['r2'] }, files: { [mkvPath]: foreignFile } }) })
+  assert.equal(ownedWhileOff.filePath, candidateFor(2))
+  const strayWhileOff = await freeDestination({ candidateFor, recordingId: 'r1', ...libraryOf({ files: { [mkvPath]: foreignFile } }) })
+  assert.equal(strayWhileOff.filePath, TV_PATH)
+})

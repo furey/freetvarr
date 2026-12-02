@@ -495,6 +495,7 @@ export const SettingsView = {
               <p>Finds the ad breaks in a recording with comskip, and can cut them out with ffmpeg. Both come with Freetvarr.</p>
               <p>Turn it on here, then set a mode for each series under <strong>Series rules</strong>. <strong>Detect</strong> saves the breaks in a <code>.edl</code> file beside the video, so apps that read it skip them. <strong>Cut</strong> removes them and keeps the original for a set number of days.</p>
               <p>Detection is not always right. Use <strong>Detect</strong> on a channel first, and check the breaks before you let it cut.</p>
+              <p><strong>Save as MKV with chapters</strong> copies each new recording into an <code>.mkv</code> file at the same quality, and deletes the <code>.ts</code> file from the library. TVHeadend keeps its own copy until you remove it. Marked ad breaks become chapters named Programme and Advertisement. Jellyfin skips them with the Chapter Segments Provider plugin, and Kodi skips them with the <code>.edl</code> file. Plex shows the chapters, but does not skip them. Captions become a text track that Plex can show.</p>
             </info-button>
           </teleport>
           <div class="settings-group" data-setting="ad-removal">
@@ -515,6 +516,14 @@ export const SettingsView = {
               <div class="settings-row settings-row-inline" data-setting="ad-detection">
                 <span class="settings-row-title">Detection settings</span>
                 <span class="ui-group-row-value"><rich-text :text="comskipIniOverride ? 'your /config/comskip.ini' : 'built in, tuned for Australian free-to-air'" /></span>
+              </div>
+              <div class="settings-row" data-setting="remux-mkv">
+                <toggle-switch v-model="remuxMkvEnabled" class="settings-toggle">
+                  <span class="settings-toggle-text">
+                    <span class="settings-row-title">Save as MKV with chapters</span>
+                    <span class="settings-row-meta">Saves new recordings as .mkv files. Marked ad breaks become chapters, and captions become a text track that Plex can show.</span>
+                  </span>
+                </toggle-switch>
               </div>
             </div>
             <p class="settings-note">
@@ -679,6 +688,7 @@ export const SettingsView = {
     const plexSectionLoads = ref(0)
     const deleteAfterPlexRefreshOnly = ref(true)
     const adRemovalEnabled = ref(false)
+    const remuxMkvEnabled = ref(false)
     const adOriginalRetentionDays = ref('7')
     const comskipIniOverride = ref(false)
     const status = ref('')
@@ -812,6 +822,7 @@ export const SettingsView = {
       deleteAfterPlexRefreshOnly.value = s.delete_after_plex_refresh_only !== false
       adRemovalEnabled.value = Boolean(s.ad_removal_enabled)
       adOriginalRetentionDays.value = s.ad_original_retention_days || '7'
+      remuxMkvEnabled.value = Boolean(s.remux_mkv_enabled)
       comskipIniOverride.value = Boolean(s.comskip_ini_override)
     }
     const stopSectionWatch = watch(routeSection, () => isLandingPending() || scrollToRouteSection())
@@ -851,6 +862,7 @@ export const SettingsView = {
         delete_after_plex_refresh_only: deleteAfterPlexRefreshOnly.value,
         ad_removal_enabled: adRemovalEnabled.value,
         ad_original_retention_days: adOriginalRetentionDays.value,
+        remux_mkv_enabled: remuxMkvEnabled.value,
       }
       body.time_zone = timeZone.value
       if (plexToken.value) body.plex_token = plexToken.value
@@ -1148,7 +1160,7 @@ export const SettingsView = {
       plexWatchSetting,
       plexLibrarySetting,
       arrSettings,
-      adRemovalEnabled, adOriginalRetentionDays, comskipIniOverride,
+      adRemovalEnabled, adOriginalRetentionDays, remuxMkvEnabled, comskipIniOverride,
       status, statusKind, plexStatus, plexStatusKind, saving, loaded, loading, loadError, loadSettings,
       resetting, resetError, askResetFreetvarr,
       mediaRoot, mediaRootTesting, mediaRootStatus, mediaRootStatusKind, testMediaRoot,

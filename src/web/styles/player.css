@@ -1945,3 +1945,15 @@ html :is(.mv-sound, .mv-more, .mv-meter, .pl-go-live):active:not(:disabled) {
     transition: none;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pl-actions .pl-cast {
+    animation: pl-cast-in 240ms ease-out;
+  }
+}
+
+@keyframes pl-cast-in {
+  from {
+    opacity: 0;
+  }
+}

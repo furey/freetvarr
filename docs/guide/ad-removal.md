@@ -36,6 +36,18 @@ A cut that goes wrong loses part of the show. A skip that goes wrong costs nothi
 
 If you rename or move a video by hand, rename or move its `.edl` with it. A later **Cut** or a scan that finds no breaks deletes the `.edl`.
 
+## Save as MKV with chapters
+
+Turn on **Save as MKV with chapters** in Settings → RECORDING → Ad removal, then press **Save settings**, to save each new recording as an `.mkv` file instead of a `.ts` file. It is off by default, and it works with ad removal on or off. After the import and after any cut, Freetvarr copies the picture and sound into the `.mkv` file unchanged (no re-encoding), then deletes the `.ts` file from the library folder. [TVHeadend](https://tvheadend.org/) keeps its own copy until you remove it, or until [Remove from TVHeadend](/guide/remove-from-tvheadend) removes it.
+
+- **Chapters**: in **Detect** mode, each ad break becomes a chapter named Advertisement, and each part of the show becomes a chapter named Programme. Jellyfin skips the Advertisement chapters with the Chapter Segments Provider plugin. Kodi skips the breaks with the `.edl` file, which stays beside the `.mkv`. Plex shows the chapters, but does not skip them. A cut recording has no ad breaks left, so it has no chapters.
+- **Captions**: the broadcast captions (teletext) become a text subtitle track in the `.mkv`. Plex can show this track, and so can Freetvarr's own player.
+- **Checks**: before Freetvarr deletes the `.ts` file, it checks the tracks, the chapters, and the length of the `.mkv`. If a check fails, the `.ts` file stays in the library, and TVHeadend keeps its copy even when the series removes recordings from TVHeadend after import.
+- **Kept as `.ts`**: a recording with a picture or sound format that most players cannot play from an `.mkv` file (for example, LATM sound) stays as `.ts`.
+- **Disk space**: the library `.ts` file shares its disk space with TVHeadend's copy, but the `.mkv` is a new file. While TVHeadend keeps its copy, the recording takes about twice the space (about `3.5 GB` more for each hour of HD).
+
+The setting changes new recordings only. Recordings already in the library stay as `.ts`.
+
 ## Backups and retention
 
 The first cut keeps the original recording as `<file>.ts.orig` for the number of days in **Keep the original after a cut for (days)** in Settings → RECORDING → Ad removal (default `7`). The cleanup after each sync removes the backup when the window ends, whatever the last scan found. Deleting the episode deletes its backup too.
@@ -43,6 +55,8 @@ The first cut keeps the original recording as `<file>.ts.orig` for the number of
 **Remove ads again** starts from the `.orig` backup while it exists, so the original with ads always survives a second cut. A second cut does not restart the window: the backup keeps the date from the first cut. If the scan of the original finds no breaks, Freetvarr puts the original back in place of the cut, the same as **Put the original back**. After the backup is gone, **Remove ads again** cuts the episode as it is now and keeps that version as the new `.orig` backup. The dialog says which version it keeps.
 
 To undo a cut, press **Put the original back** in the [episode menu](/guide/recordings#episode-menu) while the backup exists. A dialog shows what changes, then the `.orig` file becomes the episode file again, Freetvarr clears the ad break times, and Freetvarr asks Plex to check the episode again. When the backup is a cut version, the item reads **Put the previous version back**.
+
+For a recording saved as MKV, the backup is still the `.ts.orig` file. **Put the original back** puts the `.ts` file back and deletes the cut `.mkv`. If **Save as MKV with chapters** is on, Freetvarr then saves the original as `.mkv` again.
 
 ## The comskip.ini
 

@@ -90,7 +90,7 @@ const moveShowFolder = async ({ show, showId, to, identity, database, mediaRootO
       await trx('shows').where({ id: showId }).update({ dest_folder: to, ...(identity ? identityColumnsOf({ identity, state: show.identity_state || 'matched' }) : {}) })
       await trx('shows').where({ dest_folder: show.dest_folder }).update({ dest_folder: to })
       for (const row of recordings) {
-        await trx('recordings').where({ recording_id: row.recording_id }).update({ file_path: rebased({ filePath: row.file_path, paths }) })
+        await trx('recordings').where({ recording_id: row.recording_id }).update(rebasedRecordingPaths({ row, paths }))
       }
       for (const row of libraryItems) {
         await trx('library_items').where({ rating_key: row.rating_key, part_id: row.part_id }).update({ file_path: rebased({ filePath: row.file_path, paths }) })
@@ -158,9 +158,14 @@ const folderPathsOf = ({ mediaRoot, from, to }) => ({ from: path.join(mediaRoot,
 
 const rebased = ({ filePath, paths }) => `${paths.to}${filePath.slice(paths.from.length)}`
 
+const rebasedRecordingPaths = ({ row, paths }) => ({
+  file_path: rebased({ filePath: row.file_path, paths }),
+  ...(isUnder({ filePath: row.ad_backup_path, folder: paths.from }) ? { ad_backup_path: rebased({ filePath: row.ad_backup_path, paths }) } : {}),
+})
+
 const isUnder = ({ filePath, folder }) => Boolean(filePath) && filePath.startsWith(`${folder}${path.sep}`)
 
-const recordingsUnder = async ({ database, folder }) => (await database('recordings').whereNotNull('file_path').select('recording_id', 'file_path'))
+const recordingsUnder = async ({ database, folder }) => (await database('recordings').whereNotNull('file_path').select('recording_id', 'file_path', 'ad_backup_path'))
   .filter((row) => isUnder({ filePath: row.file_path, folder }))
 
 const libraryItemsUnder = async ({ database, folder }) => (await database('library_items').whereNotNull('file_path').select('rating_key', 'part_id', 'file_path', 'manager'))

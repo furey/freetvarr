@@ -8,6 +8,7 @@ import { db, getSetting } from './db.js'
 import { setProgress, clearProgress, formatEta } from './progress.js'
 import { currentJob, joinJob } from './activity.js'
 import { loadRecordingSubject } from './activity-subject.js'
+import { isMkvPath, remuxAfterAdChange, remuxFile, withCutCaptions } from './remux.js'
 
 export const processRecordingAds = async ({ filePath, mode, recordingId, tools = defaultTools() }) => {
   if (scansInFlight.has(recordingId)) return { status: 'busy', breaks: [], adSeconds: 0 }
@@ -50,27 +51,30 @@ const scanRecordingAds = async ({ filePath, mode, recordingId, tools }) => {
   let restored = false
   try {
     const before = await db('recordings').where({ recording_id: recordingId }).first()
+    const backupPath = adBackupPathOf({ ...before, file_path: filePath })
     await db('recordings').where({ recording_id: recordingId }).update({ ad_status: 'scanning' })
     await fs.rm(workdir, { recursive: true, force: true })
     await fs.mkdir(workdir, { recursive: true })
-    const sourcePath = await scanSourceOf({ filePath, mode, workdir })
+    const sourcePath = await scanSourceOf({ filePath, backupPath, mode, workdir })
     breaks = await tools.detect({ filePath: sourcePath, workdir, recordingId })
     if (breaks.length === 0) {
       if (sourcePath !== filePath) {
-        await putBackupBack({ filePath, recordingId, before })
+        await putBackupBack({ filePath, backupPath, recordingId, before })
         restored = true
       }
       status = 'no_breaks'
     } else if (mode !== 'cut') {
       status = 'detected'
     } else {
-      const outPath = await tools.cut({ filePath: sourcePath, workdir, breaks, recordingId })
-      const { backupCreated } = await swapInCut({ filePath, outPath })
+      const cutPath = await tools.cut({ filePath: sourcePath, workdir, breaks, recordingId })
+      const outPath = await matchingContainerOf({ cutPath, filePath, workdir, tools })
+      const swapped = await swapInCut({ filePath, outPath, backupPath })
       const { size } = await fs.stat(filePath)
       const latest = await db('recordings').where({ recording_id: recordingId }).first('playback_position_s')
       await db('recordings').where({ recording_id: recordingId }).update(cutPatchOf({
         before: { ...before, playback_position_s: latest?.playback_position_s ?? null },
-        backupCreated,
+        backupCreated: swapped.backupCreated,
+        backupPath: swapped.backupPath,
         size,
         now: new Date().toISOString(),
         breaks,
@@ -117,10 +121,20 @@ export const isAdJobRunning = (recordingId) => scansInFlight.has(recordingId)
 
 export const backupPathOf = (filePath) => `${filePath}${ORIG_SUFFIX}`
 
-export const cutPatchOf = ({ before, backupCreated, size, now, breaks = [], fromBackup = false }) => ({
+export const adBackupPathOf = (row) => row?.ad_backup_path || backupPathOf(row.file_path)
+
+export const restoreTargetOf = (backupPath) =>
+  (backupPath.endsWith(ORIG_SUFFIX) ? backupPath.slice(0, -ORIG_SUFFIX.length) : backupPath)
+
+export const movedBackupPathOf = ({ backupPath, to }) => {
+  const backupExt = path.extname(restoreTargetOf(backupPath))
+  return path.join(path.dirname(to), `${path.basename(to, path.extname(to))}${backupExt}${ORIG_SUFFIX}`)
+}
+
+export const cutPatchOf = ({ before, backupCreated, backupPath = null, size, now, breaks = [], fromBackup = false }) => ({
   size,
   ad_cut_at: now,
-  ...(backupCreated ? { ad_backup_saved_at: now, ad_backup_uncut: !before?.ad_cut_at } : {}),
+  ...(backupCreated ? { ad_backup_saved_at: now, ad_backup_uncut: !before?.ad_cut_at, ad_backup_path: backupPath } : {}),
   ...positionPatchOf(before, (seconds) => cutTimeOf({
     seconds: fromBackup ? originalTimeOf({ seconds, breaks: lastCutBreaksOf(before) }) : seconds,
     breaks,
@@ -150,46 +164,69 @@ const lastCutBreaksOf = (before) => {
   }
 }
 
-export const swapInCut = async ({ filePath, outPath }) => {
-  const backupPath = backupPathOf(filePath)
+export const swapInCut = async ({ filePath, outPath, backupPath = backupPathOf(filePath) }) => {
   if (await pathExists(backupPath)) {
     await fs.rename(outPath, filePath)
     return { backupCreated: false }
   }
-  await fs.rename(filePath, backupPath)
+  const newBackupPath = backupPathOf(filePath)
+  await fs.rename(filePath, newBackupPath)
   try {
     await fs.rename(outPath, filePath)
   } catch (err) {
-    await fs.rename(backupPath, filePath)
+    await fs.rename(newBackupPath, filePath)
     throw err
   }
-  return { backupCreated: true }
+  return { backupCreated: true, backupPath: newBackupPath }
+}
+
+const matchingContainerOf = async ({ cutPath, filePath, workdir, tools }) => {
+  if (!isMkvPath(filePath) || isMkvPath(cutPath)) return cutPath
+  const outPath = path.join(workdir, 'out.mkv')
+  const result = await tools.convert({ sourcePath: cutPath, outPath })
+  if (result.status !== 'done') throw new Error(`could not save the cut as MKV: ${result.reason}`)
+  return outPath
 }
 
 export const restoreOriginal = async ({ recordingId, filePath }) => {
   if (scansInFlight.has(recordingId)) return { error: 'busy' }
-  const backupPath = backupPathOf(filePath)
+  const before = await db('recordings').where({ recording_id: recordingId }).first()
+  const backupPath = adBackupPathOf({ ...before, file_path: filePath })
   if (!(await pathExists(backupPath))) return { error: 'gone' }
+  if (await isTakenByAnother({ filePath: restoreTargetOf(backupPath), recordingId })) return { error: 'taken' }
   scansInFlight.add(recordingId)
   try {
-    const before = await db('recordings').where({ recording_id: recordingId }).first()
-    const size = await putBackupBack({ filePath, recordingId, before })
-    return { restored: true, uncut: Boolean(before?.ad_backup_uncut), size }
+    const size = await putBackupBack({ filePath, backupPath, recordingId, before })
+    return { restored: true, uncut: Boolean(before?.ad_backup_uncut), size, filePath: restoreTargetOf(backupPath) }
   } finally {
     scansInFlight.delete(recordingId)
   }
 }
 
-const putBackupBack = async ({ filePath, recordingId, before }) => {
-  await fs.rename(backupPathOf(filePath), filePath)
+const putBackupBack = async ({ filePath, backupPath, recordingId, before }) => {
+  const restoredPath = restoreTargetOf(backupPath)
+  if (await isTakenByAnother({ filePath: restoredPath, recordingId })) {
+    throw new Error(`${path.basename(restoredPath)} belongs to another recording`)
+  }
+  await fs.rename(backupPath, restoredPath)
+  const { size } = await fs.stat(restoredPath)
+  await db('recordings').where({ recording_id: recordingId })
+    .update(restorePatchOf({ before, size, filePath: restoredPath }))
+  if (restoredPath !== filePath) await fs.rm(filePath, { force: true })
   await fs.rm(skipMarkerPath(filePath), { force: true })
-  const { size } = await fs.stat(filePath)
-  await db('recordings').where({ recording_id: recordingId }).update(restorePatchOf({ before, size }))
   return size
 }
 
-export const restorePatchOf = ({ before, size }) => ({
+const isTakenByAnother = async ({ filePath, recordingId }) => {
+  if (!(await pathExists(filePath))) return false
+  const owners = await db('recordings').where({ file_path: filePath }).whereNot({ recording_id: recordingId }).pluck('recording_id')
+  return owners.length > 0
+}
+
+export const restorePatchOf = ({ before, size, filePath = null }) => ({
   size,
+  ...(filePath && filePath !== before?.file_path ? { file_path: filePath, remux_status: null } : {}),
+  ad_backup_path: null,
   ...positionPatchOf(before, (seconds) => originalTimeOf({ seconds, breaks: lastCutBreaksOf(before) })),
   ad_status: null,
   ad_breaks_json: null,
@@ -220,6 +257,7 @@ export const adScansRunning = () => scansInFlight.size
 export const startManualAdScan = ({ filePath, mode, recordingId, onDone = () => {} }) => {
   if (scansInFlight.has(recordingId)) return false
   processRecordingAds({ filePath, mode, recordingId })
+    .then(async (result) => ({ ...result, remux: await remuxAfterAdChange({ recordingId }) }))
     .then(onDone)
     .catch((err) => console.error(`[ads] ${recordingId}: ${err.message}`))
   return true
@@ -230,13 +268,13 @@ export const pruneCutOriginals = async ({ nowMs = Date.now() } = {}) => {
   const rows = await db('recordings')
     .whereNotNull('ad_backup_saved_at')
     .whereNotNull('file_path')
-    .select('recording_id', 'file_path', 'ad_backup_saved_at')
+    .select('recording_id', 'file_path', 'ad_backup_saved_at', 'ad_backup_path')
   const expired = rows.filter((row) => isBackupExpired({ savedAt: row.ad_backup_saved_at, retentionDays, nowMs }))
   for (const row of expired) {
     if (scansInFlight.has(row.recording_id)) continue
-    await fs.unlink(backupPathOf(row.file_path)).catch(() => {})
+    await fs.unlink(adBackupPathOf(row)).catch(() => {})
     await db('recordings').where({ recording_id: row.recording_id })
-      .update({ ad_backup_saved_at: null, ad_backup_uncut: null })
+      .update({ ad_backup_saved_at: null, ad_backup_uncut: null, ad_backup_path: null })
   }
   return expired.length
 }
@@ -246,9 +284,9 @@ export const resetInterruptedScans = async () =>
 
 export const recoverInterruptedCuts = async () => {
   const rows = await db('recordings').whereNotNull('file_path')
-    .select('recording_id', 'file_path', 'ad_status', 'ad_processed_at', 'ad_cut_at', 'ad_backup_saved_at', 'ad_backup_uncut')
+    .select('recording_id', 'file_path', 'ad_status', 'ad_processed_at', 'ad_cut_at', 'ad_backup_saved_at', 'ad_backup_uncut', 'ad_backup_path')
   for (const row of rows) {
-    const backupPath = backupPathOf(row.file_path)
+    const backupPath = adBackupPathOf(row)
     const hasBackup = await pathExists(backupPath)
     const mainExists = await pathExists(row.file_path)
     if (hasBackup && !mainExists && INTERRUPTED_CUT_STATUSES.includes(row.ad_status)) {
@@ -262,10 +300,12 @@ export const recoverInterruptedCuts = async () => {
 
 const putInterruptedBackupBack = async ({ row, backupPath }) => {
   try {
-    await fs.rename(backupPath, row.file_path)
+    const restoredPath = restoreTargetOf(backupPath)
+    await fs.rename(backupPath, restoredPath)
     await fs.rm(skipMarkerPath(row.file_path), { force: true })
-    const { size } = await fs.stat(row.file_path)
-    await db('recordings').where({ recording_id: row.recording_id }).update(restorePatchOf({ before: row, size }))
+    const { size } = await fs.stat(restoredPath)
+    await db('recordings').where({ recording_id: row.recording_id })
+      .update(restorePatchOf({ before: row, size, filePath: restoredPath }))
   } catch (err) {
     console.error(`[ads] failed to restore ${backupPath}: ${err.message}`)
   }
@@ -409,15 +449,17 @@ const prepareIni = async (workdir) => {
   return merged
 }
 
-const scanSourceOf = async ({ filePath, mode, workdir }) => {
-  const backupPath = backupPathOf(filePath)
+const scanSourceOf = async ({ filePath, backupPath, mode, workdir }) => {
   if (mode !== 'cut' || !(await pathExists(backupPath))) return filePath
-  const linkPath = path.join(workdir, `original${path.extname(filePath)}`)
+  const linkPath = path.join(workdir, `original${path.extname(restoreTargetOf(backupPath))}`)
   return fs.symlink(backupPath, linkPath).then(() => linkPath, () => backupPath)
 }
 
-const cutBreaks = async ({ filePath, workdir, breaks, recordingId }) => {
+export const cutBreaks = async ({ filePath, workdir, breaks, recordingId }) => {
   const duration = await probeDuration(filePath)
+  const ext = containerExtOf(filePath)
+  const isMkvSource = isMkvPath(`source${ext}`)
+  const subtitleMap = isMkvSource ? await keptMkvSubtitleMapOf(filePath) : ['-map', '0:s?']
   const segments = computeKeepSegments({ breaks, duration })
   if (segments.length === 0) throw new Error('breaks cover the entire recording')
   const segFiles = []
@@ -429,11 +471,11 @@ const cutBreaks = async ({ filePath, workdir, breaks, recordingId }) => {
       etaLabel: null,
       detail: `segment ${i + 1}/${segments.length}`,
     })
-    const segFile = `seg-${i}.ts`
+    const segFile = `seg-${i}${ext}`
     await execFileP('ffmpeg', [
       '-hide_banner', '-loglevel', 'error',
       '-ss', String(seg.start), '-to', String(seg.end),
-      '-i', filePath, '-map', '0:v', '-map', '0:a', '-map', '0:s?', '-c', 'copy',
+      '-i', filePath, '-map', '0:v', '-map', '0:a', ...subtitleMap, '-map_chapters', '-1', '-c', 'copy',
       '-avoid_negative_ts', 'make_zero',
       path.join(workdir, segFile),
     ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: SPAWN_MAX_BUFFER })
@@ -441,7 +483,7 @@ const cutBreaks = async ({ filePath, workdir, breaks, recordingId }) => {
   }
   const listPath = path.join(workdir, 'list.txt')
   await fs.writeFile(listPath, segFiles.map((f) => `file '${f}'`).join('\n'))
-  const outPath = path.join(workdir, 'out.ts')
+  const outPath = path.join(workdir, `out${ext}`)
   await execFileP('ffmpeg', [
     '-hide_banner', '-loglevel', 'error',
     '-f', 'concat', '-i', listPath,
@@ -455,7 +497,29 @@ const cutBreaks = async ({ filePath, workdir, breaks, recordingId }) => {
     detail: null,
   })
   await verifyCut({ outPath, segments, boundaryCount: breaks.length * 2 })
-  return outPath
+  if (!isMkvSource) return outPath
+  const probedSegments = await probedSegmentsOf({ segments, segFiles, workdir })
+  return withCutCaptions({ sourcePath: filePath, cutPath: outPath, segments: probedSegments, workdir })
+}
+
+const probedSegmentsOf = async ({ segments, segFiles, workdir }) => {
+  const probed = []
+  for (const [i, segment] of segments.entries()) {
+    const duration = await probeDuration(path.join(workdir, segFiles[i]))
+    probed.push({ start: Math.max(0, segment.end - duration), end: segment.end })
+  }
+  return probed
+}
+
+export const containerExtOf = (filePath) => path.extname(restoreTargetOf(filePath)) || '.ts'
+
+const keptMkvSubtitleMapOf = async (filePath) => {
+  const { stdout } = await execFileP('ffprobe', [
+    '-v', 'error', '-select_streams', 's', '-show_entries', 'stream=index,codec_name', '-of', 'json', filePath,
+  ], { timeout: FFPROBE_TIMEOUT_MS })
+  return (JSON.parse(stdout).streams || [])
+    .filter((stream) => stream.codec_name !== TEXT_CAPTION_CODEC)
+    .flatMap((stream) => ['-map', `0:${stream.index}`])
 }
 
 const verifyCut = async ({ outPath, segments, boundaryCount }) => {
@@ -493,7 +557,7 @@ const totalBreakSeconds = (breaks) =>
 const adWorkdir = (filePath) =>
   path.join(path.dirname(filePath), WORKDIR_NAME, path.basename(filePath))
 
-const defaultTools = () => ({ detect: detectBreaks, cut: cutBreaks })
+const defaultTools = () => ({ detect: detectBreaks, cut: cutBreaks, convert: remuxFile })
 
 const sqliteUtc = (value) => {
   if (value == null) return ''
@@ -513,6 +577,7 @@ const CONFIG_COMSKIP_INI = path.join(
 const DEFAULT_COMSKIP_INI = path.join(__dirname, '..', 'assets', 'comskip.ini')
 
 const WORKDIR_NAME = '.freetvarr-adcut'
+const TEXT_CAPTION_CODEC = 'subrip'
 const ORIG_SUFFIX = '.orig'
 const EDL_COMMERCIAL_BREAK = 3
 const STALE_MARKER_STATUSES = ['cut', 'no_breaks']
