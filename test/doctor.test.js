@@ -118,6 +118,7 @@ const doctorDeps = async ({ url, timeZone = '', ...overrides } = {}) => {
     uid: () => 1000,
     libraryRootProblem: async () => null,
     anchorFailures: async () => [],
+    receptionRows: async () => [],
     hostNames: async () => ({ anyHost: false, added: 0, seen: [] }),
     ...overrides,
   }

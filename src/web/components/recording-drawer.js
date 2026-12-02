@@ -3,6 +3,7 @@ import { formatMinutes } from '/time-format.js'
 import { fmtBytes } from '/shared/format.js'
 import { fmtTime } from '/shared/time.js'
 import { sentenceCase } from '/sentence-case.js'
+import { RECEPTION_DOC_URL, RECEPTION_LINK_TEXT, RECEPTION_TEXT, receptionOfRow } from '/reception.js'
 
 export const RecordingStatus = {
   props: {
@@ -34,6 +35,7 @@ export const RecordingDrawer = {
     <div class="recording-drawer">
       <p v-if="recording.synopsis" class="recording-drawer-text is-dim">{{ recording.synopsis }}</p>
       <p v-if="stateNote" class="recording-drawer-text">{{ stateNote }}</p>
+      <p v-if="receptionProblems" class="recording-drawer-text recording-drawer-reception">{{ RECEPTION_TEXT }} <a :href="RECEPTION_DOC_URL" target="_blank" rel="noopener noreferrer" @click.stop>{{ RECEPTION_LINK_TEXT }}</a></p>
       <dl v-if="facts.length" class="sync-facts recording-facts">
         <template v-for="fact in facts" :key="fact.label">
           <dt>{{ fact.label }}</dt><dd>{{ fact.text }}</dd>
@@ -72,7 +74,8 @@ export const RecordingDrawer = {
       const { recording: r, ctx } = props
       return r.playable || ctx.canImport(r) || ctx.canAdScan(r) || ctx.canDelete(r) || ctx.canRemove(r)
     })
-    return { stateNote, facts, hasActions }
+    const receptionProblems = computed(() => receptionOfRow(props.recording))
+    return { stateNote, facts, hasActions, receptionProblems, RECEPTION_TEXT, RECEPTION_LINK_TEXT, RECEPTION_DOC_URL }
   },
 }
 

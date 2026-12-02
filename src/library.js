@@ -13,6 +13,7 @@ import { rowAiringOf, seriesKindOf } from './series-kind.js'
 import { getMoviesRoot, matchShow } from './sync.js'
 import { looksLikeFilm } from './film-rule.js'
 import { showKeyOf } from './web/show-key.js'
+import { receptionOfRow } from './web/reception.js'
 import { artKindHintOf, showImageUrlOf } from './web/artwork-stamps.js'
 import { isUserFolderRow } from './show-origin.js'
 import { artworkChoices } from './artwork-choices.js'
@@ -377,6 +378,7 @@ export const episodeOf = ({ row, playable = false }) => {
     filePath: row.file_path ?? null,
     failed: isFailed(row),
     error: row.error ?? null,
+    receptionProblems: !isPlexRow(row) && receptionOfRow(row),
     playable,
     positionS,
     playedAt: row.played_at ?? null,
@@ -567,6 +569,7 @@ const libraryEpisodeOf = ({ row, kind, stamps = NO_STAMPS }) => {
     channelId: episode.channelId,
     channelName: episode.channelName,
     classification: episode.classification,
+    receptionProblems: episode.receptionProblems,
     image: chosenImage || episode.image,
     artChosen: Boolean(chosenImage),
     positionS: episode.positionS,

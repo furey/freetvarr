@@ -91,6 +91,7 @@ export const LibraryInfoSheet = {
     <ui-sheet :open="open && Boolean(info)" :title="info?.title || ''" :subtitle="info?.subtitle || ''" @close="$emit('close')">
       <template v-if="info">
         <p v-if="info.note" class="library-info-text">{{ info.note }}</p>
+        <p v-if="info.reception" class="library-info-text library-info-reception">{{ info.reception.text }} <a :href="info.reception.url" target="_blank" rel="noopener noreferrer">{{ info.reception.linkText }}</a></p>
         <p v-if="info.text" class="library-info-text">{{ info.text }}</p>
         <more-info v-if="info.more" :key="[info.title, info.more.title].join('/')" :title="info.more.title" :kind="info.more.kind" :year="info.more.year" />
         <dl class="ui-group library-info-rows">
