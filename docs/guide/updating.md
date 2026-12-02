@@ -191,7 +191,7 @@ These releases change something on your install when you update to them. Read ea
 
 [Release notes for `3.6.0`](https://github.com/furey/freetvarr/releases/tag/3.6.0)
 
-- **Database**: the first start adds one database change (database change `0056`). `0056` adds three columns to each recording: whether Freetvarr saved it as MKV, when, and where the original from before an ad cut is kept. A version that is older than `0056` cannot open the database; to go back without a backup, see [Go back without a backup](#go-back-without-a-backup).
+- **Database**: the first start adds two database changes (database changes `0056` and `0057`). `0056` adds three columns to each recording: whether Freetvarr saved it as MKV, when, and where the original from before an ad cut is kept. `0057` adds a column for the data error count that TVHeadend gives each recording, so Freetvarr can show [reception problems](/guide/hardware-requirements#reception-in-recordings). The next sync fills it for the recordings that TVHeadend still has. A version that is older than `0056` cannot open the database; to go back without a backup, see [Go back without a backup](#go-back-without-a-backup).
 
 ### 3.5.0
 
@@ -421,7 +421,7 @@ Use this when you updated, did not make a backup, and want the older version. Th
 Run these steps on the version you want to leave, before you change the image. If you already changed the image and Freetvarr keeps restarting, change the image back to the newer version first.
 
 1. Find the database changes to undo. Each [version note](#version-notes) names the database change that its release adds:
-   - To go back from `3.6.0` to `3.2.0` or newer (up to `3.5.x`), undo `0056`. Recordings saved as MKV stay as `.mkv` files. An original kept from before an ad cut of an MKV recording stays on disk, but **Put the original back** no longer finds it; delete it by hand.
+   - To go back from `3.6.0` to `3.2.0` or newer (up to `3.5.x`), undo `0057`, then `0056`. The data error counts are lost. Recordings saved as MKV stay as `.mkv` files. An original kept from before an ad cut of an MKV recording stays on disk, but **Put the original back** no longer finds it; delete it by hand.
    - To go back from `3.2.0` to `2.34.0` or newer (up to `3.1.x`), undo `0055`. Nothing is lost: `0055` only removes the saved Freeview listings, and Freetvarr reads them from Freeview again.
    - To go back from `2.34.0` to `2.31.0` or newer (up to `2.33.x`), undo `0054`. Only the category labeller answers are lost; Freetvarr asks TypeSafe again for them when you update again with a key saved.
    - To go back from `2.34.0` to `2.28.0` or newer (up to `2.30.x`), undo `0054`, then `0053`.

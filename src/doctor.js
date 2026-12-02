@@ -30,6 +30,7 @@ import { syncRowOf } from './sync-history.js'
 import { labellerStatusOf } from './labeller.js'
 import { latestSnapshotOf } from './database-snapshots.js'
 import knexConfig from '../knexfile.js'
+import { RECEPTION_CHANNEL_DAYS, RECEPTION_WINDOW_DAYS, channelReceptionText, receptionOfRow } from './web/reception.js'
 
 export const getDoctorReport = async ({ fresh = false, deps = {} } = {}) => {
   if (!fresh && reportCache && reportCache.expiresAt > Date.now()) return reportCache.value
@@ -294,6 +295,16 @@ const LATER_CHECKS = [
         fix: 'Freetvarr tries again after the next sync. If this stays, check the Freetvarr log for the TVHeadend error.',
       }
     },
+  },
+  {
+    id: 'tvh.reception',
+    group: 'tvheadend',
+    title: 'Reception',
+    doc: 'guide/hardware-requirements#reception-in-recordings',
+    run: async (ctx) => receptionCheck({
+      rows: await ctx.deps.receptionRows(ctx.now - RECEPTION_WINDOW_DAYS * DAY_MS),
+      timeZone: resolveTimeZone({ envTz: ctx.deps.envTimeZone(), stored: ctx.settings.timeZone, system: ctx.deps.systemTimeZone() }).zone,
+    }),
   },
   {
     id: 'guide.depth',
@@ -767,6 +778,39 @@ export const snapshotCheck = (snapshot) => {
   return {
     status: 'pass',
     detail: `Latest automatic snapshot: taken ${taken} before the update to ${snapshot.toVersion} (${formatFileSize(snapshot.size)}), in the backups folder beside the database.`,
+  }
+}
+
+export const receptionCheck = ({ rows = [], timeZone = 'UTC' } = {}) => {
+  const channels = channelsWithReceptionProblems({ rows, timeZone })
+  if (!channels.length) return { status: HIDDEN }
+  const which = channels.length === 1 ? 'that channel' : 'those channels'
+  return {
+    status: 'warn',
+    detail: channels.map(channelReceptionText).join(' '),
+    fix: `Check the tuner's signal readings for ${which}, then the aerial lead and its plugs.`,
+  }
+}
+
+const channelsWithReceptionProblems = ({ rows, timeZone }) => {
+  const dayOf = localDayFormatter(timeZone)
+  const daysByChannel = new Map()
+  for (const row of rows) {
+    if (!row.channel_name || !row.aired_at || !receptionOfRow(row)) continue
+    if (!daysByChannel.has(row.channel_name)) daysByChannel.set(row.channel_name, new Set())
+    daysByChannel.get(row.channel_name).add(dayOf.format(new Date(Number(row.aired_at))))
+  }
+  return [...daysByChannel.entries()]
+    .map(([channel, days]) => ({ channel, days: days.size }))
+    .filter(({ days }) => days >= RECEPTION_CHANNEL_DAYS)
+    .sort((a, b) => b.days - a.days || a.channel.localeCompare(b.channel))
+}
+
+const localDayFormatter = (timeZone) => {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' })
   }
 }
 
@@ -1301,7 +1345,14 @@ const defaultDeps = () => ({
   latestSnapshot: () => latestSnapshotOf({ dbPath: knexConfig.connection.filename }).catch(() => null),
   guidePictureHealth: readGuidePictureHealth,
   guideSources: async () => null,
+  receptionRows: readReceptionRows,
 })
+
+const readReceptionRows = (sinceMs) => db('recordings')
+  .where('aired_at', '>=', sinceMs)
+  .whereNotNull('data_errors')
+  .select('channel_name', 'aired_at', 'data_errors', 'recorded_s', 'duration_s')
+  .catch(() => [])
 
 const URL_GRABBER_TITLE = /XMLTV URL grabber/i
 

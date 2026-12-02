@@ -588,11 +588,18 @@ const toItem = ({ entry, tvhRecordingsPath, recordingsRoot }) => ({
   year: entry.year ?? null,
   tvhFilename: entry.filename || null,
   autorecId: entry.autorecId || null,
+  dataErrors: entry.dataErrors ?? null,
+  recordedS: recordedSecondsOf(entry),
   sourcePath: entry.filename
     ? localPathFor({ tvhFilename: entry.filename, tvhRecordingsPath, recordingsRoot })
     : null,
   ext: entry.filename ? path.extname(entry.filename).slice(1) || 'ts' : 'ts',
 })
+
+const recordedSecondsOf = (entry) => {
+  const ms = Number(entry.paddedEndDate) - Number(entry.paddedStartDate)
+  return ms > 0 ? Math.round(ms / 1000) : null
+}
 
 const saveRecordingDetails = async ({ item, show = null }) => {
   const details = {
@@ -609,6 +616,8 @@ const saveRecordingDetails = async ({ item, show = null }) => {
     tvh_filename: item.tvhFilename,
     genres_json: JSON.stringify(item.genres || []),
     ...(item.year ? { year: item.year } : {}),
+    ...(item.dataErrors != null ? { data_errors: item.dataErrors } : {}),
+    ...(item.recordedS ? { recorded_s: item.recordedS } : {}),
   }
   await db('recordings')
     .insert({ recording_id: item.id, status: 'pending', show_id: show?.id ?? null, ...details, classification: item.classification ?? null })
