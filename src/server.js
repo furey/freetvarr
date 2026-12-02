@@ -189,6 +189,7 @@ import {
   backupKeptUntil,
   originalRetentionDays,
 } from './commercials.js'
+import { resetInterruptedRemuxes } from './remux.js'
 import { snapshotProgress } from './progress.js'
 import { getRecordingNow, onRecordingFinished, recordingImageSource } from './recording-now.js'
 import { CHANNEL_LOGO_WIDTHS, HERO_IMAGE_WIDTHS, heroWidthFrom, thumbnailWidthFrom } from './image-thumbnails.js'
@@ -1773,6 +1774,7 @@ app.get('/api/settings', async (req, res) => {
     plexMoviesSectionId,
     adRemovalEnabled,
     adOriginalRetentionDays,
+    remuxMkvEnabled,
     comskipIniOverride,
     tvhOpenEntryBackup,
     storedTimeZone,
@@ -1803,6 +1805,7 @@ app.get('/api/settings', async (req, res) => {
     getSetting('plex_movies_section_id'),
     getSetting('ad_removal_enabled'),
     getSetting('ad_original_retention_days'),
+    getSetting('remux_mkv_enabled'),
     comskipIniOverrideExists(),
     getSetting(OPEN_ENTRY_BACKUP_KEY),
     getSetting('time_zone'),
@@ -1848,6 +1851,7 @@ app.get('/api/settings', async (req, res) => {
     // Default false: ad removal is opt-in.
     ad_removal_enabled: adRemovalEnabled === 'true',
     ad_original_retention_days: adOriginalRetentionDays || '7',
+    remux_mkv_enabled: remuxMkvEnabled === 'true',
     comskip_ini_override: comskipIniOverride,
     welcome_dismissed: welcomeDismissed,
     show_artwork_lookup: showArtworkLookup !== 'false',
@@ -1918,6 +1922,9 @@ app.post('/api/settings', doubleCsrfProtection, async (req, res) => {
   }
   if (body.ad_original_retention_days !== undefined) {
     await setSetting('ad_original_retention_days', String(retentionDaysOf(body.ad_original_retention_days)))
+  }
+  if (body.remux_mkv_enabled !== undefined) {
+    await setSetting('remux_mkv_enabled', body.remux_mkv_enabled ? 'true' : 'false')
   }
   if (timeZone !== undefined) {
     await setSetting('time_zone', timeZone)
@@ -2740,6 +2747,7 @@ const server = app.listen(PORT, async () => {
   try {
     await recoverInterruptedCuts()
     await resetInterruptedScans()
+    await resetInterruptedRemuxes({ protectedRoots: [await getRecordingsRoot()] })
   } catch (err) {
     console.error('[ads] failed to reconcile interrupted ad processing:', err.message)
   }

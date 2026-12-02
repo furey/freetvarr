@@ -17,6 +17,7 @@ import {
 import { getRecordingState, listGuideChannels } from './epg.js'
 import { vaapiFilters, vaapiEncoderArgs, VAAPI_HEIGHT_CAP } from './live-encoder.js'
 import { CAPTION_LINE_PERCENT } from './web/live-captions.js'
+import { teletextPageOf } from './teletext-page.js'
 
 export const LIVE_ROOT = path.join(os.tmpdir(), 'freetvarr-live')
 export const MASTER_PLAYLIST = 'index.m3u8'
@@ -113,10 +114,7 @@ export const variantStreamMap = (plan) => [
   ...(plan.teletext ? ['s:0', 'sgroup:subs', 'language:en', 'default:no'] : []),
 ].join(',')
 
-export const teletextPageOf = (subtitlePid) => {
-  const page = Number(subtitlePid) - TEXTSUB_PID_OFFSET
-  return Number.isInteger(page) && page >= 100 && page <= 899 ? page : DEFAULT_CAPTION_PAGE
-}
+export { teletextPageOf }
 
 export const probeArgs = (probe) => probe === 'full'
   ? []
@@ -893,8 +891,6 @@ const SHORT_PROBE_BYTES = 500_000
 const SHORT_PROBE_MICROSECONDS = 500_000
 const MISSING_PARAMETERS = /could not find codec parameters|unspecified (sample rate|size)/i
 const COPY_ENCODER = { kind: 'copy' }
-const TEXTSUB_PID_OFFSET = 0x2000
-const DEFAULT_CAPTION_PAGE = 801
 const CAPTION_CUE_MS = 4000
 const CAPTION_TRACK_NAME = 'English'
 const MAX_INTERLEAVE_MICROSECONDS = 500_000

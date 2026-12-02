@@ -409,7 +409,7 @@ export const adsOf = (row) => ({
   showMode: row.show_ad_removal || 'off',
   cut: Boolean(row.ad_cut_at),
   backup: row.ad_backup_saved_at
-    ? { keptUntil: row.ad_backup_kept_until ?? null, uncut: Boolean(row.ad_backup_uncut) }
+    ? { keptUntil: row.ad_backup_kept_until ?? null, uncut: Boolean(row.ad_backup_uncut), ...(row.ad_backup_path ? { name: path.basename(row.ad_backup_path) } : {}) }
     : null,
   progress: row.ad_progress ?? null,
 })
