@@ -3,7 +3,8 @@ set -e
 
 # Run pending migrations against the bind-mounted state DB before starting
 # the server. knexfile.js honours DB_PATH, which the image sets to
-# /config/state.db.
+# /config/state.db. When changes are pending, src/migrate-on-start.js first
+# copies the database into /config/backups and keeps the newest 3 copies.
 db_path="${DB_PATH:-/config/state.db}"
 config_dir=$(dirname "$db_path")
 
@@ -36,7 +37,7 @@ if [ -n "$unwritable" ]; then
 fi
 
 echo "[entrypoint] running migrations…"
-node node_modules/.bin/knex migrate:latest
+node src/migrate-on-start.js
 
 echo "[entrypoint] starting freetvarr…"
 exec node src/server.js

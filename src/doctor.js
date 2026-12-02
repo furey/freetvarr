@@ -17,7 +17,7 @@ import { freeviewPictureProblem, getGuideSnapshot, guidePictureCoverage, placeho
 import { guideImageHosts, hostOfSource } from './programme-images.js'
 import { broadcastGuideHealthOf } from './broadcast-guide-health.js'
 import { showTitleKey } from './show-artwork.js'
-import { formatDiskSize } from './web/size-format.js'
+import { formatDiskSize, formatFileSize } from './web/size-format.js'
 import { formatClock, formatHours, formatSeconds } from './web/time-format.js'
 import { currentTimeZone, isKnownTimeZone, resolveTimeZone, timeZoneFromEnv } from './time-zone.js'
 import { describeSyncSchedule } from './web/sync-schedule.js'
@@ -28,6 +28,8 @@ import { guideFeedUrl, isGuideFeedUrl, localAddressToward, serverPort } from './
 import { readAnchorFailures } from './autorec-anchor.js'
 import { syncRowOf } from './sync-history.js'
 import { labellerStatusOf } from './labeller.js'
+import { latestSnapshotOf } from './database-snapshots.js'
+import knexConfig from '../knexfile.js'
 
 export const getDoctorReport = async ({ fresh = false, deps = {} } = {}) => {
   if (!fresh && reportCache && reportCache.expiresAt > Date.now()) return reportCache.value
@@ -750,7 +752,23 @@ const LATER_CHECKS = [
     doc: 'guide/troubleshooting#allowed-hostnames',
     run: async (ctx) => hostNamesCheck(await ctx.deps.hostNames()),
   },
+  {
+    id: 'db.snapshot',
+    group: 'host',
+    title: 'Database snapshot',
+    doc: 'guide/updating#automatic-snapshots',
+    run: async (ctx) => snapshotCheck(await ctx.deps.latestSnapshot()),
+  },
 ]
+
+export const snapshotCheck = (snapshot) => {
+  if (!snapshot) return { status: HIDDEN }
+  const taken = snapshot.takenAt.toISOString().slice(0, 10)
+  return {
+    status: 'pass',
+    detail: `Latest automatic snapshot: taken ${taken} before the update to ${snapshot.toVersion} (${formatFileSize(snapshot.size)}), in the backups folder beside the database.`,
+  }
+}
 
 export const guidePicturesCheck = ({
   programmes = [],
@@ -1280,6 +1298,7 @@ const defaultDeps = () => ({
   dockerVm: () => detectDockerVm(),
   uid: () => process.getuid?.() ?? null,
   hostNames: async () => null,
+  latestSnapshot: () => latestSnapshotOf({ dbPath: knexConfig.connection.filename }).catch(() => null),
   guidePictureHealth: readGuidePictureHealth,
   guideSources: async () => null,
 })
