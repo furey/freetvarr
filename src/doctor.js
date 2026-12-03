@@ -4,7 +4,7 @@ import os from 'os'
 import path from 'path'
 
 import { db, getSetting } from './db.js'
-import { tvhRead, walkTuners, resolveConnection } from './tvheadend.js'
+import { isIptvInputName, tvhRead, walkTuners, resolveConnection } from './tvheadend.js'
 import { findOpenAdminEntries } from './tvheadend-bootstrap.js'
 import { countPlexSectionItems, listPlexSections, storedPlexToken } from './plex.js'
 import { hasOneOffPlaceholder, hasRecordingFiles } from './one-off-placeholder.js'
@@ -242,8 +242,10 @@ const LATER_CHECKS = [
         ctx.deps.walkTuners(ctx.conn),
         ctx.read('status/inputs'),
       ])
-      const inputs = (body?.entries || []).map((i) => i.input).filter(Boolean)
+      const names = (body?.entries || []).map((i) => i.input).filter(Boolean)
+      const inputs = names.filter((name) => !isIptvInputName(name))
       const count = walked ?? inputs.length
+      if (!count && names.length) return iptvOnlyTuners()
       if (!count) return { status: 'fail', detail: 'TVHeadend sees no tuner.', ...noTunerFix(ctx.deps) }
       if (!inputs.length) {
         return {
@@ -1332,6 +1334,13 @@ const timeZoneProblem = ({ zone, source, stored }) => {
   }
   return null
 }
+
+const iptvOnlyTuners = () => ({
+  status: 'warn',
+  detail: 'TVHeadend sees no aerial tuner, only custom (IPTV) channels. Live TV and recording still work for custom channels.',
+  fix: 'To watch or record free-to-air channels, connect an aerial tuner, then scan for channels under SETTINGS → SETUP → CHANNELS.',
+  doc: 'guide/custom-channels',
+})
 
 const noTunerFix = ({ dockerVm, interfaces }) => {
   const vm = dockerVm()

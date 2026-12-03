@@ -534,6 +534,11 @@ const guideIdentities = new WeakMap()
 // (via invalidateRecordingState) so a successful command retries immediately.
 export const getRecordingState = (options) => recordingStateCache.get(options)
 
+export const sourceTaggerFor = (guide) => {
+  const iptvChannelIds = new Set((guide?.channels || []).filter((c) => c.iptv).map((c) => String(c.id)))
+  return (recording) => ({ ...recording, iptv: iptvChannelIds.has(String(recording.channelId)) })
+}
+
 const loadRecordingState = async (now) => {
   const [loadedState, guide, storageInfo, loadedSkips] = await Promise.all([
     getState(),
@@ -562,16 +567,17 @@ const loadRecordingState = async (now) => {
   const repeatRecordings = [...state.repeatRecordings, ...plan.repeats].sort((a, b) => a.startDate - b.startDate)
   await syncSavedDvrState({ futureRecordings: state.futureRecordings, nowMs: now })
     .catch(logHistoryError('dvr sync'))
+  const withSource = sourceTaggerFor(guide)
   const value = {
     standby: false,
     storageInfo,
     tunerCount: state.tunerCount,
     maxConcurrentRecordings: state.tunerCount,
     activeInputs: state.activeInputs,
-    futureRecordings: state.futureRecordings,
+    futureRecordings: state.futureRecordings.map(withSource),
     skippedRecordings: [...state.skippedRecordings, ...held.skipped],
     repeatRecordings,
-    upcomingRecordings,
+    upcomingRecordings: upcomingRecordings.map(withSource),
     seriesTags: withSeriesImages({ seriesTags: state.seriesTags, guide, nowMs: now }),
     activeRecordingIds: state.activeRecordingIds,
     fetchedAt: now,

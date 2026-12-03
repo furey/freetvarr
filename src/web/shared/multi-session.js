@@ -513,6 +513,7 @@ const companionErrorText = (err) => {
     return limit === 1 ? 'This NAS is already playing 1 stream.' : `This NAS is already playing ${limit || 'all its'} streams.`
   }
   if (err.code === 'no-tuner') return 'No free tuner. Every tuner is busy on another multiplex.'
+  if (err.code === 'no-iptv-stream') return err.message
   if (err.code === 'off-air') return err.message
   return `Error: ${err.message}`
 }

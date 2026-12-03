@@ -192,3 +192,5 @@ Captions arrive either as Teletext or as DVB subtitles, and your broadcaster dec
 ## Tuner budget
 
 Recording and watching share your tuners. The author's Flex Quatro has four tuners, so recording three overlapping programmes leaves one tuner for live TV. In TVHeadend's web interface, **Status → Stream** shows what is using each tuner.
+
+Custom channels from an internet TV (IPTV) source, such as [ErsatzTV](/guide/custom-channels), use no aerial tuner. Freetvarr does not count them against your tuners, and a busy aerial tuner does not stop them. TVHeadend limits them with the IPTV network's **Maximum # input streams** instead ([Custom channels limits](/guide/custom-channels#limits)).
