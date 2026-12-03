@@ -143,6 +143,7 @@ export default withMermaid(defineConfig({
           { text: 'Sonarr and Radarr', link: '/guide/sonarr-radarr' },
           { text: 'Ad removal', link: '/guide/ad-removal' },
           { text: 'TV apps', link: '/guide/tv-apps' },
+          { text: 'Custom channels', link: '/guide/custom-channels' },
           { text: 'Remove from TVHeadend', link: '/guide/remove-from-tvheadend' },
           { text: 'TVHeadend by hand', link: '/guide/tvheadend-by-hand' }
         ]
