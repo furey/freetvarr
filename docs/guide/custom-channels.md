@@ -285,6 +285,6 @@ An item often has more than one MP4 copy (e.g. a small `_512kb.mp4` copy beside 
 ## Limits
 
 - **CPU and graphics chip**: ErsatzTV encodes each channel while someone watches or records it. Freetvarr then encodes the stream again for your browser ([Video handling](/guide/live-tv#video-handling)). On a small NAS without hardware encoding, one channel can use most of the CPU.
-- **Tuners**: before Freetvarr starts live TV, it checks that a tuner is free. It counts an ErsatzTV stream as a busy tuner, and while all your aerial tuners are busy it can refuse an ErsatzTV channel too ([Tuner budget](/guide/live-tv#tuner-budget)).
+- **Tuners**: an ErsatzTV channel uses no aerial tuner. It plays while all your aerial tuners are busy, and it does not take a tuner from your free-to-air channels ([Tuner budget](/guide/live-tv#tuner-budget)). The limit is **Maximum # input streams** on the IPTV network ([Add the channels to TVHeadend](#add-the-channels-to-tvheadend), step 6). When every stream is in use, TVHeadend refuses another ErsatzTV channel, and Freetvarr says why.
 - **Third-party project**: ErsatzTV is a separate project, and Freetvarr does not control it. The project calls the current version ErsatzTV Legacy and is writing a replacement, [ErsatzTV Next](https://github.com/ErsatzTV/next). A future ErsatzTV release can change its menus, addresses, or Docker image. Freetvarr's own [Health](/guide/doctor) checks do not cover ErsatzTV.
 - **Updates**: Docker pulls a new ErsatzTV image only when you run `docker compose pull` and `docker compose up -d`.

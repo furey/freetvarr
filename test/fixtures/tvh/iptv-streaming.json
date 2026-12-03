@@ -1,0 +1,237 @@
+{
+  "_source": "TVHeadend 4.3-2897 (lscr.io/linuxserver/tvheadend) with an IPTV Automatic Network from an M3U, max_streams 2, both IPTV channels streaming. Recorded 2026-12-03. The Free-to-air rows copy the DVB-T shapes of an HDHomeRun setup.",
+  "network-grid": {
+    "entries": [
+      {
+        "uuid": "72404162f35f8bda3f95001dbda29791",
+        "enabled": true,
+        "networkname": "Free-to-air",
+        "nid": 0,
+        "num_mux": 1,
+        "num_svc": 1
+      },
+      {
+        "uuid": "d76995d967d1ccfc5e052b015f8276dd",
+        "url": "http://host.docker.internal:3921/list.m3u",
+        "max_streams": 2,
+        "max_timeout": 15,
+        "enabled": true,
+        "networkname": "Custom IPTV",
+        "num_mux": 2,
+        "num_svc": 2
+      }
+    ]
+  },
+  "mux-grid": {
+    "entries": [
+      {
+        "uuid": "09fbedd0ef0e5cb5ae78cca45ce44de7",
+        "enabled": 1,
+        "network": "Free-to-air",
+        "network_uuid": "72404162f35f8bda3f95001dbda29791",
+        "name": "177.5MHz",
+        "delsys": "DVB-T",
+        "frequency": 177500000,
+        "onid": 4115,
+        "tsid": 1282
+      },
+      {
+        "uuid": "ea1ab686a9ae99c7a9e8dee7ded8ec7a",
+        "iptv_url": "http://host.docker.internal:3921/a.ts",
+        "iptv_muxname": "list.m3u - Custom One",
+        "iptv_sname": "Custom One",
+        "channel_number": 901,
+        "enabled": 1,
+        "network": "Custom IPTV",
+        "network_uuid": "d76995d967d1ccfc5e052b015f8276dd",
+        "name": "list.m3u - Custom One",
+        "onid": 65281,
+        "tsid": 1
+      },
+      {
+        "uuid": "ee28c4585638d319e0cddc36946b0eac",
+        "iptv_url": "http://host.docker.internal:3921/b.ts",
+        "iptv_muxname": "list.m3u - Custom Two",
+        "iptv_sname": "Custom Two",
+        "channel_number": 902,
+        "enabled": 1,
+        "network": "Custom IPTV",
+        "network_uuid": "d76995d967d1ccfc5e052b015f8276dd",
+        "name": "list.m3u - Custom Two",
+        "onid": 65281,
+        "tsid": 1
+      }
+    ]
+  },
+  "service-grid": {
+    "entries": [
+      {
+        "uuid": "141bb5bb144b67c6b821116e41acfeca",
+        "network": "Free-to-air",
+        "multiplex": "177.5MHz",
+        "multiplex_uuid": "09fbedd0ef0e5cb5ae78cca45ce44de7",
+        "sid": 1312,
+        "svcname": "7",
+        "provider": "Seven Network",
+        "dvb_servicetype": 25,
+        "enabled": true
+      },
+      {
+        "uuid": "52920308b8f777f89397a284a243ee30",
+        "network": "Custom IPTV",
+        "multiplex": "list.m3u - Custom One",
+        "multiplex_uuid": "ea1ab686a9ae99c7a9e8dee7ded8ec7a",
+        "sid": 1,
+        "svcname": "Service01",
+        "provider": "FFmpeg",
+        "dvb_servicetype": 1,
+        "enabled": true
+      },
+      {
+        "uuid": "1ba2ed1a539a4d6f72db3fae8ff64550",
+        "network": "Custom IPTV",
+        "multiplex": "list.m3u - Custom Two",
+        "multiplex_uuid": "ee28c4585638d319e0cddc36946b0eac",
+        "sid": 1,
+        "svcname": "Service01",
+        "provider": "FFmpeg",
+        "dvb_servicetype": 1,
+        "enabled": true
+      }
+    ]
+  },
+  "status-inputs": {
+    "entries": [
+      {
+        "uuid": "e5bb2a55defc3e9c327308b79879a249",
+        "input": "IPTV #1",
+        "stream": "list.m3u - Custom One in Custom IPTV",
+        "subs": 2,
+        "weight": 100,
+        "pids": [
+          0,
+          1,
+          16,
+          17,
+          18,
+          256,
+          257,
+          4096,
+          8187
+        ],
+        "signal": 0,
+        "signal_scale": 0,
+        "ber": 0,
+        "snr": 0,
+        "snr_scale": 0,
+        "unc": 0,
+        "bps": 1048288,
+        "te": 0,
+        "cc": 0,
+        "ec_bit": 0,
+        "tc_bit": 0,
+        "ec_block": 0,
+        "tc_block": 0
+      },
+      {
+        "uuid": "7eb812e217cf66024e6abb62d1ee2efe",
+        "input": "IPTV #2",
+        "stream": "list.m3u - Custom Two in Custom IPTV",
+        "subs": 1,
+        "weight": 100,
+        "pids": [
+          0,
+          1,
+          16,
+          17,
+          256,
+          257,
+          4096,
+          8187
+        ],
+        "signal": 0,
+        "signal_scale": 0,
+        "ber": 0,
+        "snr": 0,
+        "snr_scale": 0,
+        "unc": 0,
+        "bps": 0,
+        "te": 0,
+        "cc": 0,
+        "ec_bit": 0,
+        "tc_bit": 0,
+        "ec_block": 0,
+        "tc_block": 0
+      }
+    ],
+    "totalCount": 2
+  },
+  "status-subscriptions": {
+    "entries": [
+      {
+        "id": 16,
+        "start": 1796293632,
+        "errors": 0,
+        "state": "Running",
+        "client": "curl/8.12.1",
+        "title": "HTTP",
+        "channel": "Custom Two",
+        "service": "IPTV #2/Custom IPTV/list.m3u - Custom Two/Service01",
+        "pids": [
+          256,
+          257,
+          4096
+        ],
+        "profile": "pass",
+        "in": 136112,
+        "out": 136112,
+        "total_in": 589192,
+        "total_out": 589192
+      },
+      {
+        "id": 15,
+        "start": 1796293632,
+        "errors": 0,
+        "state": "Running",
+        "client": "curl/8.12.1",
+        "title": "HTTP",
+        "channel": "Custom One",
+        "service": "IPTV #1/Custom IPTV/list.m3u - Custom One/Service01",
+        "pids": [
+          256,
+          257,
+          4096
+        ],
+        "profile": "pass",
+        "in": 0,
+        "out": 0,
+        "total_in": 388784,
+        "total_out": 388784
+      },
+      {
+        "id": 4,
+        "start": 1796293468,
+        "errors": 0,
+        "state": "Running",
+        "title": "epggrab",
+        "service": "IPTV #1/Custom IPTV/list.m3u - Custom One/Raw PID Subscription",
+        "pids": [
+          0,
+          1,
+          16,
+          17,
+          18,
+          256,
+          257,
+          4096,
+          8187
+        ],
+        "in": 0,
+        "out": 0,
+        "total_in": 5767652,
+        "total_out": 0
+      }
+    ],
+    "totalCount": 3
+  }
+}

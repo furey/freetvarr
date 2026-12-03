@@ -10,6 +10,7 @@ import {
   listSubscriptions,
   listServiceMuxes,
   isOffAir,
+  isAerialInput,
   getChannelServiceInfo,
   getDefaultLanguages,
   openChannelStream,
@@ -278,24 +279,54 @@ const CUT_IN_FILES = { [MEDIA_PLAYLIST]: 'seg0.ts', [CAPTIONS_PLAYLIST]: 'live0.
 
 export const tunerVerdict = ({
   channelMux,
+  channelSource = AERIAL_SOURCE,
   inputs = [],
   tunerCount,
   recordings = [],
   now,
   windowMs = CONFLICT_WINDOW_MS,
 }) => {
-  const tuners = tunerCount ?? inputs.length
-  const tuned = inputs.filter((i) => i.mux)
-  const conflict = findConflict({ channelMux, tuners, recordings, now, windowMs })
+  if (channelSource.iptv) return iptvStreamVerdict({ channelMux, source: channelSource, inputs })
+  const aerialInputs = inputs.filter(isAerialInput)
+  const tuners = tunerCount ?? aerialInputs.length
+  const tuned = aerialInputs.filter((i) => i.mux)
+  const aerialRecordings = recordings.filter((r) => !r.iptv)
+  const conflict = findConflict({ channelMux, tuners, recordings: aerialRecordings, now, windowMs })
   if (tuned.some((i) => i.mux === channelMux)) return { ok: true, via: 'shared', conflict }
   if (tuned.length < tuners) return { ok: true, via: 'idle', conflict }
-  return {
-    ok: false,
-    code: 'no-tuner',
-    conflict,
-    holders: tuned.map((i) => ({ tuner: i.input, mux: i.mux, holders: i.holders || [] })),
-  }
+  return { ok: false, code: 'no-tuner', conflict, holders: tuned.map(holderOf) }
 }
+
+export const channelSourceOf = ({ channel, services = new Map() }) => {
+  const service = services.get(channel?.serviceIds?.[0])
+  if (!service?.iptv) return AERIAL_SOURCE
+  const networkMuxes = new Set([...services.values()]
+    .filter((s) => s.iptv && s.network === service.network)
+    .map((s) => s.muxName))
+  return { iptv: true, streamLimit: service.streamLimit || 0, networkMuxes }
+}
+
+const iptvStreamVerdict = ({ channelMux, source, inputs }) => {
+  const tuned = inputs.filter((i) => i.iptv && i.mux)
+  if (tuned.some((i) => i.mux === channelMux)) return { ok: true, via: 'iptv', conflict: null }
+  const onNetwork = tuned.filter((i) => source.networkMuxes?.has(i.mux) && !onlyGuideGrabbing(i))
+  if (!source.streamLimit || onNetwork.length < source.streamLimit) return { ok: true, via: 'iptv', conflict: null }
+  return { ok: false, code: 'no-iptv-stream', conflict: null, holders: onNetwork.map(holderOf) }
+}
+
+const onlyGuideGrabbing = (input) =>
+  Array.isArray(input.holders) && input.holders.every((holder) => holder === GUIDE_GRABBER)
+
+export const upstreamReasonOf = ({ err, plan }) => {
+  if (err.code === 'no-source' && plan?.iptv) return 'no-iptv-source'
+  return UPSTREAM_REASONS.has(err.code) ? err.code : 'upstream'
+}
+
+const GUIDE_GRABBER = 'epggrab'
+
+const holderOf = (input) => ({ tuner: input.input, mux: input.mux, holders: input.holders || [] })
+
+const AERIAL_SOURCE = { iptv: false }
 
 export const liveStreamWeightOf = (pictureRank = 0) => {
   const rank = Math.min(Math.max(0, Math.floor(Number(pictureRank) || 0)), MAX_PICTURE_RANK)
@@ -482,10 +513,7 @@ export const createLiveSessions = ({
       upstream.pipe(session.child.stdin)
     } catch (err) {
       if (session.ending) return session.child?.stdin?.end()
-      end(session, {
-        code: UPSTREAM_REASONS.has(err.code) ? err.code : 'upstream',
-        detail: err.message,
-      })
+      end(session, { code: upstreamReasonOf({ err, plan: session.plan }), detail: err.message })
     }
   }
 
@@ -702,17 +730,17 @@ export const preflightChannel = async ({ channelId, now = Date.now() }) => {
   if (isOffAir({ serviceIds: channel.serviceIds, services: muxes })) {
     return { ok: false, code: 'off-air', channel: { id: channel.id, name: channel.name } }
   }
-  const muxOfChannel = (id) => {
-    const c = channels.find((ch) => String(ch.id) === String(id))
-    return muxes.get(c?.serviceIds?.[0])?.muxName || null
-  }
+  const channelById = (id) => channels.find((ch) => String(ch.id) === String(id))
+  const muxOfChannel = (id) => muxes.get(channelById(id)?.serviceIds?.[0])?.muxName || null
   const verdict = tunerVerdict({
     channelMux: muxOfChannel(channel.id),
+    channelSource: channelSourceOf({ channel, services: muxes }),
     inputs: holdersByInput({ inputs: tuners.inputs, subscriptions }),
     tunerCount: tuners.tunerCount,
     recordings: (state.futureRecordings || []).map((r) => ({
       name: r.name,
       mux: muxOfChannel(r.channelId),
+      iptv: channelSourceOf({ channel: channelById(r.channelId), services: muxes }).iptv,
       start: r.paddedStartDate ?? r.startDate,
       end: r.paddedEndDate ?? r.endDate,
       running: r.schedStatus === 'recording',
@@ -764,7 +792,7 @@ const planForChannel = async ({ channelId, encoder }) => {
   if (!plan.video) {
     throw new LiveTvError('This channel carries no video.', { code: 'no-video' })
   }
-  return plan
+  return { ...plan, iptv: info.iptv === true }
 }
 
 const findChannel = async (channelId) => {
@@ -903,5 +931,6 @@ const MAX_PICTURE_RANK = 3
 const LIVE_REFUSALS = {
   'off-air': "This channel isn't broadcasting right now, so TVHeadend can't tune it.",
   'no-tuner': 'Every tuner is busy on another multiplex.',
+  'no-iptv-stream': "Every stream on this channel's IPTV network is busy. TVHeadend sets the limit in Maximum # input streams on the network.",
 }
 const UPSTREAM_REASONS = new Set(['no-tuner', 'no-source'])

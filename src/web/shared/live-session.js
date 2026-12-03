@@ -556,6 +556,7 @@ export const liveReasonText = (reason) => {
   if (reason.code === 'shutdown') return 'Stopped: Freetvarr restarted.'
   if (reason.code === 'unavailable') return 'Stopped: the stream is no longer available.'
   if (reason.code === 'no-tuner') return 'No free tuner.'
+  if (reason.code === 'no-iptv-source') return "Stopped: TVHeadend can't play this custom channel. Every stream on its IPTV network is busy, or the IPTV source is down."
   if (reason.code === 'no-source') return "Stopped: TVHeadend can't tune this channel. It isn't broadcasting, or every tuner is busy."
   if (reason.code === 'ffmpeg') return `ffmpeg failed${detail}`
   if (reason.code === 'upstream') return `TVHeadend refused the stream${detail}`
@@ -567,6 +568,7 @@ export const liveReasonText = (reason) => {
 const liveStartErrorText = (err) => {
   if (err.code === 'stream-limit') return streamLimitText(err)
   if (err.code === 'no-tuner') return 'No free tuner. Every tuner is busy on another multiplex:'
+  if (err.code === 'no-iptv-stream') return err.message
   if (err.code === 'off-air') return err.message
   return `Error: ${err.message}`
 }

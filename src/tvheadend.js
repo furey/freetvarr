@@ -42,7 +42,7 @@ export const testConnection = async ({ url, username, password, persist = true }
     version: info?.sw_version || '',
     apiVersion: info?.api_version ?? null,
     channels: channels.length,
-    tuners: inputs.length,
+    tuners: inputs.filter(isAerialInput).length,
   }
 }
 
@@ -108,8 +108,12 @@ export const listChannels = async (conn) => {
       serviceIds: c.services || [],
       offAir: isOffAir({ serviceIds: c.services || [], services }),
       radio: isRadioChannel({ serviceIds: c.services || [], services }),
+      iptv: isIptvChannel({ serviceIds: c.services || [], services }),
     }))
 }
+
+export const isIptvChannel = ({ serviceIds = [], services = new Map() }) =>
+  services.get(serviceIds[0])?.iptv === true
 
 export const isRadioChannel = ({ serviceIds = [], services = new Map() }) => {
   const types = serviceIds.map((id) => services.get(id)).filter(Boolean).map((service) => service.serviceType)
@@ -581,24 +585,43 @@ const needsPastAirings = (upcoming) => upcoming.some((e) => e.duplicateOfStart
 
 export const getTunerStatus = async (conn) => {
   const c = conn || (await resolveConnection())
-  const [inputs, tunerCount] = await Promise.all([
+  const [inputs, tunerCount, services] = await Promise.all([
     listInputs(c),
     countTuners(c).catch(() => null),
+    listServiceMuxes(c).catch(() => new Map()),
   ])
-  return { inputs, tunerCount: tunerCount ?? inputs.length }
+  return aerialCountedStatus({ inputs, tunerCount, services })
 }
+
+export const aerialCountedStatus = ({ inputs, tunerCount, services = new Map() }) => {
+  const classified = withInputKinds({ inputs, services })
+  return { inputs: classified, tunerCount: tunerCount ?? classified.filter(isAerialInput).length }
+}
+
+export const withInputKinds = ({ inputs = [], services = new Map() }) => {
+  const iptvMuxNames = new Set([...services.values()].filter((s) => s.iptv).map((s) => s.muxName))
+  return inputs.map((i) => ({ ...i, iptv: i.iptv || iptvMuxNames.has(i.mux) }))
+}
+
+export const isAerialInput = (input) => !input.iptv
+
+export const isIptvInputName = (name) => IPTV_INPUT_NAME.test(name || '')
+
+export const isIptvMux = (mux) => Object.hasOwn(mux || {}, 'iptv_url')
 
 export const listServiceMuxes = async (conn) => {
   if (serviceMuxCache && serviceMuxCache.expiresAt > Date.now()) return serviceMuxCache.value
-  const body = await apiGet('mpegts/service/grid', { limit: 10000 }, conn)
-  const value = new Map((body?.entries || []).map((s) => [s.uuid, {
-    muxId: s.multiplex_uuid,
-    muxName: muxDisplayName({ multiplex: s.multiplex, network: s.network }),
-    enabled: s.enabled !== false,
-    serviceType: s.dvb_servicetype,
-    sid: s.sid ?? null,
-  }]))
-  serviceMuxCache = { value, expiresAt: Date.now() + SERVICE_MUX_TTL_MS }
+  serviceMuxPending ||= loadServiceMuxes(conn).finally(() => { serviceMuxPending = null })
+  return serviceMuxPending
+}
+
+const loadServiceMuxes = async (conn) => {
+  const [body, muxKinds] = await Promise.all([
+    apiGet('mpegts/service/grid', { limit: 10000 }, conn),
+    listMuxKinds(conn).catch(() => null),
+  ])
+  const value = serviceMuxesOf({ services: body?.entries, muxKinds: muxKinds || new Map() })
+  if (muxKinds) serviceMuxCache = { value, expiresAt: Date.now() + SERVICE_MUX_TTL_MS }
   return value
 }
 
@@ -626,6 +649,33 @@ export const dvbTripletOf = ({ onid, tsid, sid }) => {
   if (!parts.every((part) => Number.isInteger(part) && part >= 0 && part <= 0xffff)) return null
   return parts.map((part) => part.toString(16).padStart(4, '0')).join(':')
 }
+
+export const serviceMuxesOf = ({ services = [], muxKinds = new Map() }) =>
+  new Map(services.map((s) => [s.uuid, {
+    muxId: s.multiplex_uuid,
+    muxName: muxDisplayName({ multiplex: s.multiplex, network: s.network }),
+    enabled: s.enabled !== false,
+    serviceType: s.dvb_servicetype,
+    sid: s.sid ?? null,
+    ...(muxKinds.get(s.multiplex_uuid) || AERIAL_MUX),
+  }]))
+
+export const muxKindsOf = ({ muxes = [], networks = [] }) => {
+  const streamLimits = new Map(networks.map((n) => [n.uuid, Number(n.max_streams) || 0]))
+  return new Map(muxes.map((m) => [m.uuid, isIptvMux(m)
+    ? { iptv: true, network: m.network || null, streamLimit: streamLimits.get(m.network_uuid) ?? 0 }
+    : AERIAL_MUX]))
+}
+
+const listMuxKinds = async (conn) => {
+  const [muxes, networks] = await Promise.all([
+    apiGet('mpegts/mux/grid', { limit: 10000 }, conn),
+    apiGet('mpegts/network/grid', { limit: 1000 }, conn).catch(() => null),
+  ])
+  return muxKindsOf({ muxes: muxes?.entries, networks: networks?.entries })
+}
+
+const AERIAL_MUX = { iptv: false }
 
 const listMuxIdentities = async (conn) => {
   const body = await apiGet('mpegts/mux/grid', { limit: 10000 }, conn)
@@ -860,6 +910,7 @@ export const listInputs = async (conn) => {
 export const normaliseInput = (i) => ({
   uuid: i.uuid || null,
   input: i.input || '',
+  iptv: isIptvInputName(i.input),
   stream: i.stream || '',
   mux: i.stream || null,
   subs: i.subs ?? 0,
@@ -954,6 +1005,7 @@ const countLeafNodes = async (nodes, conn) => {
 let dvrConfigCache = null
 let tunerCountCache = null
 let serviceMuxCache = null
+let serviceMuxPending = null
 let languagesCache = null
 
 const defaultDvrConfig = async (conn) => {
@@ -1226,6 +1278,7 @@ const PROGRAMME_IMAGE_TIMEOUT_MS = 5000
 const PROGRAMME_IMAGE_MAX_BYTES = 4 * 1024 * 1024
 const TUNER_COUNT_TTL_MS = 10 * 60 * 1000
 const SERVICE_MUX_TTL_MS = 10 * 60 * 1000
+const IPTV_INPUT_NAME = /^IPTV #\d+$/
 const LIVE_STREAM_WEIGHT = 50
 const DUPLICATE_DETECTION_EPISODE_NUMBER = 1
 const RETAIN_FOREVER = 2147483647

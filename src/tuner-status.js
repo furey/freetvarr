@@ -1,10 +1,12 @@
 import { getRecordingState, listGuideChannels } from './epg.js'
-import { holdersByInput, tunerVerdict } from './live-tv.js'
-import { getTunerStatus, isOffAir, listServiceMuxes, listSubscriptions, resolveConnection } from './tvheadend.js'
+import { channelSourceOf, holdersByInput, tunerVerdict } from './live-tv.js'
+import {
+  getTunerStatus, isAerialInput, isOffAir, listServiceMuxes, listSubscriptions, resolveConnection,
+} from './tvheadend.js'
 import { isTvheadendUnconfigured } from './tvheadend-unconfigured.js'
 
 export const describeTuners = ({ inputs = [], subscriptions = [], tunerCount }) => {
-  const tuned = inputs.filter((i) => i.mux)
+  const tuned = inputs.filter((i) => i.mux && isAerialInput(i))
   const total = Math.max(tunerCount ?? 0, tuned.length)
   const busy = tuned.map((input) => describeTuned({ input, subscriptions }))
   const free = Array.from({ length: total - busy.length }, () => ({ name: null, inUseBy: null, label: 'Free' }))
@@ -19,16 +21,20 @@ export const describeTuners = ({ inputs = [], subscriptions = [], tunerCount }) 
 
 export const channelCosts = ({ channels = [], muxes = new Map(), inputs = [], subscriptions = [], tunerCount, recordings = [], now }) => {
   const muxOf = (channel) => muxes.get(channel?.serviceIds?.[0])?.muxName || null
-  const muxById = new Map(channels.map((c) => [String(c.id), muxOf(c)]))
-  const conflictRecordings = recordings.map((r) => ({ ...r, mux: muxById.get(String(r.channelId)) ?? null }))
+  const sourceOf = (channel) => channelSourceOf({ channel, services: muxes })
+  const channelById = new Map(channels.map((c) => [String(c.id), c]))
+  const conflictRecordings = recordings.map((r) => {
+    const channel = channelById.get(String(r.channelId))
+    return { ...r, mux: channel ? muxOf(channel) : null, iptv: sourceOf(channel).iptv }
+  })
   return channels.map((channel) => {
     if (isOffAir({ serviceIds: channel.serviceIds || [], services: muxes })) {
       return { channelId: channel.id, cost: 'unavailable', reason: 'off-air', conflict: null }
     }
     const verdict = tunerVerdict({
-      channelMux: muxOf(channel), inputs, tunerCount, recordings: conflictRecordings, now,
+      channelMux: muxOf(channel), channelSource: sourceOf(channel), inputs, tunerCount, recordings: conflictRecordings, now,
     })
-    if (!verdict.ok) return { channelId: channel.id, cost: 'unavailable', reason: 'no-tuner', conflict: verdict.conflict }
+    if (!verdict.ok) return { channelId: channel.id, cost: 'unavailable', reason: verdict.code, conflict: verdict.conflict }
     const sharesWith = verdict.via === 'shared' ? sharedChannelName({ mux: muxOf(channel), inputs, subscriptions }) : null
     return { channelId: channel.id, cost: COSTS[verdict.via], reason: null, conflict: verdict.conflict, ...(sharesWith && { sharesWith }) }
   })
@@ -103,5 +109,5 @@ const describeTuned = ({ input, subscriptions }) => {
   return { name: input.input, inUseBy: 'live', label: watched ? `Watching ${watched.channel}` : 'In use' }
 }
 
-const COSTS = { shared: 'no-extra-tuner', idle: 'free-tuner' }
+const COSTS = { shared: 'no-extra-tuner', idle: 'free-tuner', iptv: 'no-tuner-needed' }
 const DVR_TITLE = /^DVR:\s*/
