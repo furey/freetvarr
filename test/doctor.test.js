@@ -245,6 +245,22 @@ test('runDoctor: an empty hardware tree and no inputs fails the tuner check', as
   assert.equal(tuners.doc, 'guide/troubleshooting#missing-tuner')
 })
 
+test('runDoctor: IPTV inputs do not count or show as tuners', async () => {
+  const now = Date.now()
+  const iptvInputs = fixture('iptv-streaming')['status-inputs'].entries
+  const withIptv = { ...healthyRoutes({ now }), '/api/status/inputs': () => ({ entries: [...fixture('status-inputs').entries, ...iptvInputs] }) }
+  const tuners = byId(await runAgainst({ routes: withIptv, now }))['tvh.tuners']
+  assert.equal(tuners.status, 'pass')
+  assert.doesNotMatch(tuners.detail, /IPTV/)
+  const iptvOnly = byId(await runAgainst({
+    routes: { ...withIptv, '/api/hardware/tree': () => [], '/api/status/inputs': () => ({ entries: iptvInputs }) },
+    now,
+  }))['tvh.tuners']
+  assert.equal(iptvOnly.status, 'warn')
+  assert.match(iptvOnly.detail, /custom \(IPTV\) channels/)
+  assert.match(iptvOnly.detail, /recording still work/)
+})
+
 const NO_TUNER_ROUTES = {
   '/api/hardware/tree': () => [],
   '/api/status/inputs': () => ({ entries: [], totalCount: 0 }),

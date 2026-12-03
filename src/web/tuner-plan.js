@@ -37,6 +37,7 @@ export const tunerRecordingsOf = ({ futureRecordings = [], upcoming = [], series
     start: Number(r.paddedStartDate ?? r.startDate),
     end: Number(r.paddedEndDate ?? r.endDate),
     mux: r.mux ?? null,
+    iptv: r.iptv === true,
   }))
   const expected = upcoming.filter((entry) => entry.source === 'series').map((entry) => {
     const tag = tagByLink.get(String(entry.seriesLinkId))
@@ -46,9 +47,10 @@ export const tunerRecordingsOf = ({ futureRecordings = [], upcoming = [], series
       start: Number(entry.startDate) - (tag?.leadTime || 0) * MINUTE_MS,
       end: Number(entry.endDate) + (tag?.lagTime || 0) * MINUTE_MS,
       mux: entry.mux ?? null,
+      iptv: entry.iptv === true,
     }
   })
-  return [...timers, ...expected].filter((r) => !skipped.has(r.id))
+  return [...timers, ...expected].filter((r) => !skipped.has(r.id) && !r.iptv)
 }
 
 export const clashById = (plan) => new Map((plan?.clashes || []).map((clash) => [String(clash.id), clash]))

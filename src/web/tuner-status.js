@@ -41,10 +41,8 @@ export const pickerTagOf = ({ channel, status }) => {
     return { text, tone: 'quiet', disabled: false }
   }
   if (channel.cost === 'free-tuner') return { text: 'Uses a free tuner', tone: 'ok', disabled: false }
-  if (channel.cost === 'unavailable') {
-    const text = channel.reason === 'off-air' ? 'Unavailable: off air' : 'Unavailable: all tuners busy'
-    return { text, tone: 'warn', disabled: true }
-  }
+  if (channel.cost === 'no-tuner-needed') return { text: 'No tuner needed', tone: 'quiet', disabled: false }
+  if (channel.cost === 'unavailable') return { text: UNAVAILABLE_TEXT[channel.reason] || UNAVAILABLE_TEXT['no-tuner'], tone: 'warn', disabled: true }
   return { text: '', tone: 'quiet', disabled: false }
 }
 
@@ -138,3 +136,9 @@ const stutterText = ({ chosen, estimated }) => {
 const liveStreamsText = (n) => (n === 1 ? '1 live stream' : `${n} live streams`)
 
 const ORDINALS = { 2: 'second', 3: 'third', 4: 'fourth' }
+
+const UNAVAILABLE_TEXT = {
+  'off-air': 'Unavailable: off air',
+  'no-tuner': 'Unavailable: all tuners busy',
+  'no-iptv-stream': 'Unavailable: all IPTV streams busy',
+}

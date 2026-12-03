@@ -66,6 +66,7 @@ import {
   getRecordingStorage,
   getServerVersion as getTvheadendVersion,
   getTunerStatus,
+  isAerialInput,
   tvhRead,
   tvhWrite,
   verifyLogin as verifyTvheadendLogin,
@@ -1537,7 +1538,7 @@ mountLiveStreams({ app, csrf: doubleCsrfProtection, limiter: liveLimiter, liveSt
 const loadTunerUse = cachedFor({
   load: async () => {
     const { inputs, tunerCount } = await getTunerStatus()
-    return { inUse: inputs.filter((input) => input.mux).length, total: tunerCount }
+    return { inUse: inputs.filter((input) => input.mux && isAerialInput(input)).length, total: tunerCount }
   },
 })
 
