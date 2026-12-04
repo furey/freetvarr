@@ -44,10 +44,16 @@ before(async () => {
   baseUrl = `http://127.0.0.1:${appServer.address().port}`
 })
 
+const closeServer = (server) => new Promise((resolve) => {
+  if (!server?.listening) return resolve()
+  server.closeAllConnections()
+  server.close(() => resolve())
+})
+
 after(async () => {
+  await closeServer(appServer)
+  await closeServer(tvhServer)
   await db.destroy()
-  await new Promise((resolve) => appServer.close(resolve))
-  await new Promise((resolve) => tvhServer.close(resolve))
   await fs.rm(tmpDir, { recursive: true, force: true })
 })
 
