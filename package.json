@@ -1,6 +1,6 @@
 {
   "name": "freetvarr",
-  "version": "3.7.3",
+  "version": "3.7.4",
   "author": "James Furey (https://about.me/jamesfurey)",
   "description": "A self-hosted companion for TVHeadend and compatible tuners: watch live TV in the browser, browse the guide, schedule recordings, and sync them into your media library.",
   "license": "GPL-3.0-or-later",
@@ -52,8 +52,9 @@
     "build:css": "tailwindcss -i src/tailwind.css -o src/web/tailwind.css --minify",
     "lint:undef": "eslint src test",
     "pretest": "npm run lint:undef",
-    "test": "node --test --import ./test/setup/no-outbound-network.js 'test/*.test.js'",
-    "test:integration": "node --test --import ./test/setup/no-outbound-network.js --test-concurrency=1 'test/integration/*.test.js'",
+    "test": "node --test --test-timeout=60000 --test-force-exit --import ./test/setup/no-outbound-network.js 'test/*.test.js'",
+    "test:integration": "node --test --test-force-exit --import ./test/setup/no-outbound-network.js --test-concurrency=1 'test/integration/*.test.js'",
+    "test:capped": "node scripts/test-capped.mjs npm test",
     "doctor": "node --env-file-if-exists=.env scripts/doctor.mjs"
   },
   "dependencies": {

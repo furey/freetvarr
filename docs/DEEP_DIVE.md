@@ -2574,17 +2574,18 @@ npm start
 
 ### Scripts
 
-| Command                    | Runs                                                                                                         |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `npm run setup`            | `npm ci --ignore-scripts && npm run rebuild:natives && npm audit signatures`                                 |
-| `npm run migrate`          | `mkdir -p config && knex migrate:latest`                                                                     |
-| `npm run migrate:refresh`  | Deletes `./config/state.db`, then migrates                                                                   |
-| `npm start`                | `npm run migrate && node --env-file-if-exists=.env src/server.js`                                            |
-| `npm run dev`              | The same with `--watch`                                                                                      |
-| `npm run build:css`        | `tailwindcss -i src/tailwind.css -o src/web/tailwind.css --minify`                                           |
-| `npm test`                 | `node --test --import ./test/setup/no-outbound-network.js 'test/*.test.js'`                                  |
-| `npm run test:integration` | `node --test --import ./test/setup/no-outbound-network.js --test-concurrency=1 'test/integration/*.test.js'` |
-| `npm run doctor`           | The health checks against the configured database ([Health checks](#health-checks))                          |
+| Command                    | Runs                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run setup`            | `npm ci --ignore-scripts && npm run rebuild:natives && npm audit signatures`                                                   |
+| `npm run migrate`          | `mkdir -p config && knex migrate:latest`                                                                                       |
+| `npm run migrate:refresh`  | Deletes `./config/state.db`, then migrates                                                                                     |
+| `npm start`                | `npm run migrate && node --env-file-if-exists=.env src/server.js`                                                              |
+| `npm run dev`              | The same with `--watch`                                                                                                        |
+| `npm run build:css`        | `tailwindcss -i src/tailwind.css -o src/web/tailwind.css --minify`                                                             |
+| `npm test`                 | `node --test --test-timeout=60000 --test-force-exit --import ./test/setup/no-outbound-network.js 'test/*.test.js'`             |
+| `npm run test:capped`      | `npm test` in its own process group; `scripts/test-capped.mjs` kills the group after `TEST_CAP_SECONDS` (default `300`)        |
+| `npm run test:integration` | `node --test --test-force-exit --import ./test/setup/no-outbound-network.js --test-concurrency=1 'test/integration/*.test.js'` |
+| `npm run doctor`           | The health checks against the configured database ([Health checks](#health-checks))                                            |
 
 ### Tests
 
@@ -2592,6 +2593,8 @@ The runner is the [Node test runner](https://nodejs.org/api/test.html); there ar
 
 - `test/*.test.js` holds the unit tests, named after the module they cover (for example `test/sync.test.js`, `test/live-*.test.js`).
 - `test/setup/no-outbound-network.js` loads before every test file. It throws `ENETBLOCKED` for any connection to a non-loopback host and fails the run when one was blocked.
+- `--test-timeout=60000` fails any unit test or hook that runs longer than `60 s`. `--test-force-exit` ends a test file once its tests finish, even when a server, timer, or database pool is still open.
+- `npm run test:capped` is the command for agents and unattended runs. It exits with code `124` when the run passes the cap, and kills every `node --test` child. A `perl -e 'alarm 300; exec @ARGV'` cap kills only `npm` and leaves the children running.
 - `test/fixtures/` holds recorded TVHeadend, Plex, and TVmaze responses.
 - `test/integration/` tests bootstrap, guide, and channel setup against a real `lscr.io/linuxserver/tvheadend:latest` container that `tvheadend-container.js` starts with `docker run`. These tests need [Docker](https://docs.docker.com/).
 
