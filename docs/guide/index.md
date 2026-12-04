@@ -25,7 +25,7 @@ With it, you can:
 <!-- markdownlint-disable-next-line MD033 -->
 <BrowserFrame />
 
-Freetvarr runs in [Docker](https://docs.docker.com/) on a computer that stays on, such as a NAS or a mini PC, with a TVHeadend-compatible tuner. TVHeadend drives your tuner and records. Freetvarr sets it up and controls it for you. [Hardware requirements](/guide/hardware-requirements) covers the tuner and the computer, and [Getting started](/guide/getting-started) covers the install.
+Freetvarr runs in [Docker](https://docs.docker.com/) on a computer that stays on, such as a NAS or a mini PC, with a TVHeadend-compatible tuner. TVHeadend drives your tuner and does the recording; Freetvarr sets it up and controls it for you. [Hardware requirements](/guide/hardware-requirements) covers the tuner and the computer, and [Getting started](/guide/getting-started) covers the install.
 
 ## Plex DVR
 
@@ -37,9 +37,9 @@ TVHeadend names each recording after the programme title only, for example `The 
 
 ## Where it works
 
-Everywhere TVHeadend works. Freetvarr talks only to TVHeadend's HTTP API and the recordings folder, so the broadcast standard is TVHeadend's problem: DVB-T/T2 (Australia, New Zealand, UK, Europe), DVB-C and DVB-S, ATSC (United States and Canada), ISDB-T. The tuner model, the TV guide source, and the mux scan list (the broadcast frequencies TVHeadend scans for channels) differ by country, and all of them are TVHeadend settings.
+It works wherever TVHeadend does. Freetvarr talks only to TVHeadend's HTTP API and the recordings folder, so the broadcast standard is TVHeadend's problem: DVB-T/T2 (Australia, New Zealand, UK, Europe), DVB-C and DVB-S, ATSC (United States and Canada), ISDB-T. The tuner model, the TV guide source, and the mux scan list (the broadcast frequencies TVHeadend scans for channels) differ by country, and all of them are TVHeadend settings.
 
-Any tuner that TVHeadend can drive works: a network tuner, a USB DVB stick, a PCIe card, SAT>IP (a satellite tuner that sends its signal over your network), or IPTV. [Hardware requirements](/guide/hardware-requirements) covers the choice.
+Any tuner that TVHeadend can drive should work: a network tuner, a USB DVB stick, a PCIe card, SAT>IP (a satellite tuner that sends its signal over your network), or IPTV. [Hardware requirements](/guide/hardware-requirements) covers the choice.
 
 > [!NOTE]<br>
 > These pages use Australian values in their examples (the `Australia/Sydney` time zone, the `au-Sydney` mux list, a Sydney [XMLTV](https://wiki.xmltv.org/) feed, a `comskip.ini` tuned for Australian channels) because that is where the author lives. XMLTV is a TV guide file format. [Comskip](https://www.kaashoek.com/comskip/) is the ad-detection tool, and `comskip.ini` is its settings file. Each one is an example. Substitute your own region's values as you go; [Hardware requirements](/guide/hardware-requirements) and [TVHeadend by hand](/guide/tvheadend-by-hand) say what to pick instead.
@@ -49,7 +49,7 @@ Any tuner that TVHeadend can drive works: a network tuner, a USB DVB stick, a PC
 - **Not a downloader.** Freetvarr works with the recordings TVHeadend has made, and its [TV guide](/guide/tv-guide) schedules what TVHeadend records next. It doesn't search the internet for content. If [Sonarr](https://sonarr.tv/) or [Radarr](https://radarr.video/) download to the same Plex library, Freetvarr can list those files in Recordings and delete them through Sonarr and Radarr ([Sonarr and Radarr](/guide/sonarr-radarr)).
 - **Not a tuner.** TVHeadend drives the tuner, scans the muxes, and writes the files. Freetvarr talks to TVHeadend's HTTP API and never controls the hardware. See [TVHeadend by hand](/guide/tvheadend-by-hand).
 - **Not multi-user.** There are no user accounts, only an optional household password ([Sign-in](/guide/sign-in)), and it is built for a home network you trust. The usual web hardening is in place (CSRF protection, rate limiting, a strict content-security policy), but don't expose it to the internet without a sign-in in front ([Away from home](/guide/away-from-home)). See the [security model](/deep-dive#security-model).
-- **Not a converter.** Files arrive from TVHeadend as `.ts` (the raw broadcast format) and stay `.ts`; Freetvarr never re-encodes them. The optional ad removal drops the ad sections without re-encoding, so there's no quality loss. If you want `.mkv`, run the files through [Tdarr](https://home.tdarr.io/) or similar afterwards. To make MP4 copies of your [Fetch TV](https://www.fetchtv.com.au/) recordings yourself, see [Converting recordings to MP4](/guide/leaving-fetch#converting-recordings-to-mp4).
+- **Not a converter.** Files arrive from TVHeadend as `.ts` (the raw broadcast format) and stay `.ts`, unless the optional [Save as MKV with chapters](/guide/ad-removal#save-as-mkv-with-chapters) setting copies them into `.mkv` files. Freetvarr never re-encodes them. The optional ad removal drops the ad sections without re-encoding, so there's no quality loss. To re-encode, run the files through [Tdarr](https://home.tdarr.io/) or similar afterwards. To make MP4 copies of your [Fetch TV](https://www.fetchtv.com.au/) recordings yourself, see [Converting recordings to MP4](/guide/leaving-fetch#converting-recordings-to-mp4).
 - **Not a notifier.** No Discord / ntfy / push integration. **Add to watchlist** in [Search](/guide/tv-guide#watchlist) adds a show to a list in the app; it sends no message.
 
 > [!IMPORTANT]<br>
@@ -74,7 +74,7 @@ The author first wrote [Fetcharr](https://github.com/furey/fetcharr), which copi
 - **[Plex](/guide/plex)**, **[Jellyfin and Kodi](/guide/jellyfin-and-kodi)**, **[TV apps](/guide/tv-apps)**, and **[Remove from TVHeadend](/guide/remove-from-tvheadend)**: the optional extras.
 - **[TVHeadend by hand](/guide/tvheadend-by-hand)**: what setup changes in TVHeadend, and each step by hand (for a satellite tuner or a TVHeadend you already run).
 - **[Leaving Fetch TV](/guide/leaving-fetch)**: save your recordings, buy a tuner, and cancel your Fetch service. Former Fetcharr users also read **[From Fetcharr](/guide/from-fetcharr)**.
-- **[Away from home](/guide/away-from-home)** and **[Sign-in](/guide/sign-in)**: reach Freetvarr over Tailscale, and ask for a household password.
+- **[Away from home](/guide/away-from-home)** and **[Sign-in](/guide/sign-in)**: reach Freetvarr from outside the house with a VPN such as Tailscale, and ask for a household password.
 - **[Configuration](/guide/configuration)**, **[Troubleshooting](/guide/troubleshooting)**, and **[Health](/guide/doctor)**: the [Docker Compose](https://docs.docker.com/compose/) settings, the fixes for common snags, and the built-in checks.
 
 It works on a phone, too.

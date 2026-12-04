@@ -9,7 +9,7 @@ description: >-
 
 <Illustration name="live-tv" />
 
-A network tuner streams live channels to any device on your home network, and [TVHeadend](https://tvheadend.org) streams from any tuner it controls. None of it costs anything. Freetvarr has its own player for a quick look in a browser. The apps below suit an evening on the couch and need no Freetvarr at all.
+A network tuner streams live channels to devices on your home network, and [TVHeadend](https://tvheadend.org) streams from any tuner it controls, at no cost. Freetvarr's own player is good for a quick look in a browser. For an evening on the couch, the apps below work better, and they don't need Freetvarr at all.
 
 To watch with the TV guide in [Jellyfin](https://jellyfin.org) or [Kodi](https://kodi.tv/) on your TV, copy the addresses from Freetvarr's Settings → WATCHING → Watch on TV ([TV apps](/guide/tv-apps) has the steps).
 
@@ -21,7 +21,7 @@ To watch with the TV guide in [Jellyfin](https://jellyfin.org) or [Kodi](https:/
 | App                                                                           | Platforms                                | Points at              | Note                                                                                                                                                      |
 | ----------------------------------------------------------------------------- | ---------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Freetvarr                                                                     | Any modern browser, phones included      | TVHeadend              | No install. Pause and rewind `30` minutes. Captions. [Multiview](/guide/player#multiview). [AirPlay](/guide/player#airplay) to an Apple TV from an iPhone |
-| The tuner's own app, e.g. [HDHomeRun](https://www.silicondust.com/hdhomerun/) | Apple TV, iOS, Android, Fire TV, Windows | The tuner              | No server in the path. Simplest thing that works                                                                                                          |
+| The tuner's own app, e.g. [HDHomeRun](https://www.silicondust.com/hdhomerun/) | Apple TV, iOS, Android, Fire TV, Windows | The tuner              | No server in the path; the simplest setup                                                                                                                 |
 | [Plex](https://www.plex.tv) live TV                                           | Every Plex client                        | The tuner              | Free. Plex Pass is only needed to record, which Freetvarr already does                                                                                    |
 | Jellyfin live TV                                                              | Apple TV, iOS, Android, web              | TVHeadend or the tuner | Free, and carries the TV guide. [TV apps](/guide/tv-apps) sets it up                                                                                      |
 | Kodi + TVHeadend PVR add-on                                                   | Apple TV, Android, Shield                | TVHeadend              | Full guide, and it renders captions. [TV apps](/guide/tv-apps) sets it up                                                                                 |
@@ -126,7 +126,7 @@ The player's keys are the same for live TV and recordings. See [Keyboard shortcu
 
 If a channel takes longer than about `15` seconds to start, the player says it is still waiting for a signal. If the network drops for a few seconds, the player connects to the stream again. If a stream stops, the player says why (for example, a recording took the tuner), and **Try again** tunes the channel again. After **From the start** stops, **Try again** plays the recording again from where you were.
 
-Freetvarr gets the channel from TVHeadend and converts it with [FFmpeg](https://ffmpeg.org/) (a free video conversion program) into a stream that any browser can play:
+Freetvarr gets the channel from TVHeadend and converts it with [FFmpeg](https://ffmpeg.org/) (a free video conversion program) into a stream that any modern browser can play:
 
 - **H.264 video** (the format most browsers play) is deinterlaced and re-encoded to progressive H.264. See [Video handling](#video-handling).
 - **MPEG-2, HEVC, or VC-1 video** is re-encoded to H.264, because browsers cannot play MPEG-2. Standard-definition channels are re-encoded in software and stay at `576` lines. With [hardware transcoding](/guide/hardware-requirements#hardware-transcoding), HD video in those formats is decoded and re-encoded on the GPU at up to `720` lines, and 4K video drops to `1080` lines. Without it, HD and 4K video is re-encoded in software at `540` lines to keep the CPU load down. If the GPU cannot decode a recording or a Plex file, Freetvarr starts its playback again in software.
@@ -173,18 +173,18 @@ If an HD channel fails in Chrome, see [Playback failed on HD channels](/guide/tr
 
 ## The tuner's own app
 
-The author uses the HDHomeRun app, which finds the tuner by itself. The app talks to the tuner directly and skips TVHeadend, so it competes with recordings for tuners. A USB or PCIe tuner has no app of its own, so watch it through TVHeadend with Jellyfin or Kodi instead ([TV apps](/guide/tv-apps)).
+The author uses the HDHomeRun app, which finds the tuner by itself. The app talks to the tuner directly and skips TVHeadend, so it competes with recordings for tuners. A USB or PCIe tuner has no app of its own, so watch it through TVHeadend instead, in an app such as Jellyfin or Kodi ([TV apps](/guide/tv-apps)).
 
 ## Plex
 
-Plex discovers an HDHomeRun the same way its own DVR feature does, and plays live channels on any client without a Plex Pass ([Plex: Live TV & DVR](https://support.plex.tv/articles/225877347-live-tv-dvr/)). You need a Plex Pass only to *record* through Plex, and Freetvarr already does that for free. With a USB or PCIe tuner, watch through Jellyfin or Kodi connected to TVHeadend instead.
+Plex discovers an HDHomeRun the same way its own DVR feature does, and plays live channels on any client without a Plex Pass ([Plex: Live TV & DVR](https://support.plex.tv/articles/225877347-live-tv-dvr/)). You need a Plex Pass only to *record* through Plex, and Freetvarr already does that for free. With a USB or PCIe tuner, use an app that connects to TVHeadend instead, such as Jellyfin or Kodi.
 
 ## Captions in other apps
 
 Captions arrive either as Teletext or as DVB subtitles, and your broadcaster decides which. Australian broadcasters send Teletext, and not every app shows it:
 
 - **The native HDHomeRun app is unproven.** SiliconDust documents DVB subtitle support but says nothing about Teletext, and the author has not tested it on an Australian channel.
-- **Kodi, [VLC](https://www.videolan.org/vlc/), and the [Channels](https://getchannels.com) app do render them.** If captions are a requirement, watch through one of those.
+- **Kodi, [VLC](https://www.videolan.org/vlc/), and the [Channels](https://getchannels.com) app do render them.** If you need captions in another app, use one of those.
 
 > [!NOTE]<br>
 > The same applies to recordings. A `.ts` from TVHeadend carries the Teletext stream, so a player that decodes Teletext shows captions and one that doesn't shows nothing.

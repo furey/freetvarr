@@ -136,7 +136,7 @@ When a newer release is out, **VERSIONS** in Settings → ABOUT → About Freetv
 
 ## Update automatically with Watchtower
 
-Watchtower is a container that checks for new Docker images on a schedule. When it finds one, it downloads the image and restarts the container with the same settings ([Watchtower](https://watchtower.nickfedor.com/)).
+One option is Watchtower, a container that checks for new Docker images on a schedule. When it finds one, it downloads the image and restarts the container with the same settings ([Watchtower](https://watchtower.nickfedor.com/)).
 
 Watchtower controls Docker through the Docker socket, `/var/run/docker.sock`, the file that takes commands for Docker. A container with the Docker socket has full control of the host: it can start, stop, and change every container, and through them read and change any file on the computer. Add Watchtower only if you accept that.
 

@@ -91,9 +91,9 @@ TVHeadend's web interface answers `403 Forbidden` to the admin login: the passwo
 In TVHeadend's web interface, **Configuration → DVB Inputs → TV adapters** is empty, or the **TVHeadend tuners** check on [Health](/guide/doctor#tvh-tuners) says `TVHeadend sees no tuner.`
 
 - The TVHeadend container has to run with `network_mode: host` for a tuner it finds by network broadcast, such as an HDHomeRun or a SAT>IP server. SAT>IP is a satellite tuner that sends its signal over your home network. Those broadcasts do not cross Docker's private bridge network. A USB or PCIe tuner needs its `/dev/dvb` devices passed into the container instead.
-- On a Mac, [Docker Desktop](https://docs.docker.com/desktop/) and [OrbStack](https://orbstack.dev/) cannot find a network tuner on their own. In Settings → SYSTEM → Setup, press **Channels**, enter the tuner's IP address and this computer's IP address, then press **Use this address**. The **TVHeadend tuners** check on [Health](/guide/doctor#tvh-tuners) links there. Or run Freetvarr with Docker on Linux (a NAS or mini PC).
+- On a Mac, Docker apps such as [Docker Desktop](https://docs.docker.com/desktop/) and [OrbStack](https://orbstack.dev/) cannot find a network tuner on their own. In Settings → SYSTEM → Setup, press **Channels**, enter the tuner's IP address and this computer's IP address, then press **Use this address**. The **TVHeadend tuners** check on [Health](/guide/doctor#tvh-tuners) links there. Or run Freetvarr with Docker on Linux (for example a NAS or mini PC).
 - The tuner has to be on the same part of the network as the host (those broadcasts don't cross between subnets). For a tuner on another subnet, press **Enter the tuner's address** in the **Channels** step of setup. A tuner plugged straight into a spare NAS port gets a link-local `169.254.x.x` address. TVHeadend still finds it, but nothing else on the LAN can reach it ([Hardware requirements](/guide/hardware-requirements#direct-to-a-spare-nas-port)).
-- Check the tuner answers at all. On an HDHomeRun, open `http://<hdhr-ip>/tuners.html` in a browser. If the page does not load, the tuner has a power or network cable problem, not a TVHeadend one. See [Hardware requirements](/guide/hardware-requirements#checking-the-signal). On a USB or PCIe tuner, check `/dev/dvb` exists on the host and inside the container.
+- Check the tuner answers at all. On an HDHomeRun, open `http://<hdhr-ip>/tuners.html` in a browser. If the page does not load, check the tuner's power and network cable before you look at TVHeadend. See [Hardware requirements](/guide/hardware-requirements#checking-the-signal). On a USB or PCIe tuner, check `/dev/dvb` exists on the host and inside the container.
 - TVHeadend lists the tuner but Health says `TVHeadend sees no tuner.`: the Freetvarr user lacks **Admin**, which TVHeadend requires for the tuner status.
 
 ## No channels
@@ -445,13 +445,13 @@ Freetvarr signs its CSRF cookie (the cookie that protects browser requests from 
   docker compose restart freetvarr
   ```
 
-  Freetvarr generates a new secret, and browsers get a fresh CSRF token automatically. Nothing else breaks.
+  Freetvarr generates a new secret, and browsers get a fresh CSRF token automatically; nothing else changes.
 
 ## Source install errors
 
 Running Freetvarr from source (`npm start`) rather than in Docker fails at `better-sqlite3`.
 
-- Freetvarr needs [Node](https://nodejs.org/) `24` (`package.json` sets `engines`), and the pinned `better-sqlite3` ships prebuilt binaries for it. On a Node version with no prebuilt binary, `npm run setup` compiles `better-sqlite3` from source, which needs Python 3, `make`, and a C++ compiler. Use Node 24 instead. [Volta](https://volta.sh) picks the pinned version up from `package.json`. See the [deep dive](/deep-dive#local-development).
+- Freetvarr needs [Node](https://nodejs.org/) `24` (`package.json` sets `engines`), and the pinned `better-sqlite3` ships prebuilt binaries for it. On a Node version with no prebuilt binary, `npm run setup` compiles `better-sqlite3` from source, which needs Python 3, `make`, and a C++ compiler. Use Node 24 instead. A Node version manager such as [Volta](https://volta.sh) picks the pinned version up from `package.json`. See the [deep dive](/deep-dive#local-development).
 
 ## Reporting a bug
 

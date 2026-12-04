@@ -12,7 +12,7 @@ imageAlt: 'A step-by-step guide: Leaving Fetch TV? Keep recording free-to-air TV
 
 <Illustration name="leaving-fetch" />
 
-[Fetch TV](https://www.fetchtv.com.au/) is an Australian set-top box service. If you have a Fetch Mini Gen 3 or Mighty Gen 3, Fetch asked you to opt in to a one-off levy by `30 November 2026` to keep it working until at least `June 2028`. Fetch suspends a box whose owner did not act. Fetch also removes some apps from these boxes, whether you pay or not. The steps below replace the box with hardware you own. Free-to-air TV is free to receive, so after the one-off purchase there is nothing more to pay.
+[Fetch TV](https://www.fetchtv.com.au/) is an Australian set-top box service. If you have a Fetch Mini Gen 3 or Mighty Gen 3, Fetch asked you to opt in to a one-off levy by `30 November 2026` to keep it working until at least `June 2028`. Fetch suspends a box whose owner did not act. Fetch also removes some apps from these boxes, whether you pay or not. The steps below replace the box with hardware you own. Free-to-air TV is free to receive, so once you've bought the hardware there's no monthly fee.
 
 <!-- markdownlint-disable-next-line MD033 -->
 <YouTubeVideo id="oBGxlVlb2Lk" title="Leaving Fetch TV? Record free-to-air TV with Freetvarr" duration="3:03" />
@@ -35,7 +35,7 @@ imageAlt: 'A step-by-step guide: Leaving Fetch TV? Keep recording free-to-air TV
 
 3. **Recording software** on a computer that stays on, such as the NAS. It reads the TV guide and records the programmes you choose. Free options include [TVHeadend](https://tvheadend.org/) and [Jellyfin](https://jellyfin.org/). Paid options include [Plex](https://www.plex.tv/)'s own recording feature (it needs a [Plex Pass](https://www.plex.tv/plex-pass/) subscription), [Channels DVR](https://getchannels.com/dvr-server/), and SiliconDust's own recording service. Plex and Jellyfin are also media players: apps that show your recordings and other videos on your TV.
 
-To watch live TV only, you need just the tuner and its free app. The drive and the software are for recording.
+To watch live TV only, the tuner and a free player app are enough; the drive and the software are for recording.
 
 [Freetvarr](/guide/) is one more optional piece. Freetvarr's author built it for a home setup and shares it in case it makes things easier. Freetvarr's install includes TVHeadend, and Freetvarr's [setup](/guide/getting-started#_2-run-setup) sets up TVHeadend for you: logins, channels, and the TV guide. Freetvarr can install Plex too. If you already run TVHeadend or Plex, Freetvarr uses yours. You can use any of the other software instead.
 
@@ -44,7 +44,7 @@ To watch live TV only, you need just the tuner and its free app. The drive and t
 
 ## What the Fetch box did
 
-Path 1 and Path 2 in the table are the two ways to replace the box: Path 1 is for watching live TV only, and Path 2 also records. [Two paths](#two-paths) compares them.
+Path 1 and Path 2 in the table are the routes this guide covers: Path 1 is for watching live TV only, and Path 2 also records. [Two paths](#two-paths) compares them.
 
 | Job                 | Fetch box                          | Replacement                                                                     |
 | ------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
@@ -107,11 +107,11 @@ Some households leaving Fetch report two other routes: a smart TV that records f
 
 ### Path 1: Watch only
 
-Buy a network tuner, plug in the aerial lead and a network cable from your router, and install an app that plays live TV from the tuner on your TV, tablet, or phone (e.g. the HDHomeRun app, [Kodi](https://kodi.tv/), or [VLC](https://www.videolan.org/vlc/)). The HDHomeRun app is the simplest: it finds the tuner on its own and shows every free-to-air channel with a short TV guide. SiliconDust, the company that makes HDHomeRun tuners, [lists the app](https://www.silicondust.com/hdhomerun/) for iPhone and iPad, Android, Apple TV, Google TV and Android TV, Fire TV, Roku, Xbox, Windows, macOS, and Linux. The app is free, and it can pause and rewind live TV with no subscription.
+Buy a network tuner, plug in the aerial lead and a network cable from your router, and install an app that plays live TV from the tuner on your TV, tablet, or phone (e.g. the HDHomeRun app, [Kodi](https://kodi.tv/), or [VLC](https://www.videolan.org/vlc/)). The HDHomeRun app is an easy place to start: it finds the tuner on its own and shows every free-to-air channel with a short TV guide. SiliconDust, the company that makes HDHomeRun tuners, [lists the app](https://www.silicondust.com/hdhomerun/) for iPhone and iPad, Android, Apple TV, Google TV and Android TV, Fire TV, Roku, Xbox, Windows, macOS, and Linux. The app is free, and it can pause and rewind live TV with no subscription.
 
 Add Path 2 later and the TV apps also get its 7-day guide: Freetvarr shows the addresses to copy into Jellyfin or Kodi ([TV apps](/guide/tv-apps)). Members report that with a guide from another source, Jellyfin showed no programmes until they matched each guide channel to a tuner channel by hand in Jellyfin's TV guide settings.
 
-SiliconDust also sells a recording service, its [DVR service](https://info.hdhomerun.com/info/dvr), that works in Australia. Series recording and the longer TV guide cost `US$35` a year, and the service needs a storage device to record to. Path 2 records for free instead.
+SiliconDust also sells a recording service, its [DVR service](https://info.hdhomerun.com/info/dvr), that works in Australia. Series recording and the longer TV guide cost `US$35` a year, and the service needs a storage device to record to. Path 2 records with no subscription.
 
 ### Path 2: Watch and record
 
@@ -120,7 +120,7 @@ This is the author's setup. Freetvarr runs on an always-on computer at home. Its
 - A 7-day [TV guide](/guide/tv-guide), where you record one programme or a whole series.
 - [Recordings](/guide/recordings) filed into your media library (the folders of video files that Plex, Jellyfin, or Kodi reads), so you watch them on your TV in Plex, Jellyfin, or Kodi, with pause, rewind, and skip.
 - Optional [ad removal](/guide/ad-removal) from recordings.
-- [Live TV](/guide/live-tv) in the browser on any phone, tablet, or computer in the house, with no app to install. On the TV itself, watch live TV with the 7-day guide in Jellyfin or Kodi: Freetvarr shows the addresses to copy into the app ([TV apps](/guide/tv-apps)).
+- [Live TV](/guide/live-tv) in the browser on any phone, tablet, or computer in the house, with no app to install. On the TV itself, an app such as Jellyfin or Kodi plays live TV with the 7-day guide: Freetvarr shows the addresses to copy into the app ([TV apps](/guide/tv-apps)).
 
 The clip below shows Freetvarr in use.
 
@@ -150,9 +150,9 @@ On a phone, open Freetvarr in the browser, open Live TV, and tap a channel. The 
 
 Live TV on a phone: the channel list, then the player.
 
-The always-on computer is a NAS (a small storage box with hard drives) or a mini PC. Setup uses [Docker](https://docs.docker.com/) (free software that runs apps such as TVHeadend) and a few commands typed in a terminal (a window where you type commands). The guides linked in [Setting up](#setting-up) show each step.
+The always-on computer can be a NAS (a small storage box with hard drives) or a mini PC. Setup uses [Docker](https://docs.docker.com/) (free software that runs apps such as TVHeadend) and a few commands typed in a terminal (a window where you type commands). The guides linked in [Setting up](#setting-up) show each step.
 
-To use other recording software from [What you'll need](#what-you-ll-need), buy the same tuner, drive, and computer, and follow that software's own setup guide. With a Plex Pass, the simplest choice is Plex's own recorder; see [Plex DVR instead](/guide/plex-dvr).
+To use other recording software from [What you'll need](#what-you-ll-need), buy the same tuner, drive, and computer, and follow that software's own setup guide. With a Plex Pass, Plex's own recorder is often the simplest choice; see [Plex DVR instead](/guide/plex-dvr).
 
 Channels DVR is paid recording software with its own apps for Apple TV, Fire TV, Google TV, and phones. It costs `US$8` a month or `US$80` a year after a free month, and its apps stop working if you stop paying; your recordings stay on your drive. It has no Australian guide of its own, so you load a free one (e.g. the TV guide Freetvarr uses). It has no app for Roku or most smart TVs.
 
@@ -193,7 +193,7 @@ Everything in Path 1, plus an always-on computer and somewhere to store recordin
 An hour of HD free-to-air takes about `3–6GB` on disk, and SD about half that. Plex is free for watching your own media library at home; see [Plex's plans](https://www.plex.tv/en-au/plans/) for what its paid tier adds.
 
 > [!NOTE]<br>
-> The author's own hardware: an HDHomeRun Flex Quatro bought direct from SiliconDust (`A$281.56` with GST, September 2026), a Synology DS220+ NAS that was already at home, and a TP-Link `TL-SG105` switch. The DS220+ is no longer sold; the DS225+ above is the current model with a similar Intel chip. The author also added a `16GB` memory module to the DS220+ (see [Memory upgrade](/guide/hardware-requirements#the-computer-memory-upgrade)); it is optional. Any always-on computer that runs Docker works; [The computer](/guide/hardware-requirements#the-computer) gives minimum and recommended specs.
+> The author's own hardware: an HDHomeRun Flex Quatro bought direct from SiliconDust (`A$281.56` with GST, September 2026), a Synology DS220+ NAS that was already at home, and a TP-Link `TL-SG105` switch. The DS220+ is no longer sold; the DS225+ above is the current model with a similar Intel chip. The author also added a `16GB` memory module to the DS220+ (see [Memory upgrade](/guide/hardware-requirements#the-computer-memory-upgrade)); it is optional. Most always-on computers that run Docker will do; [The computer](/guide/hardware-requirements#the-computer) gives minimum and recommended specs.
 
 ## Saving your Fetch recordings
 
@@ -367,7 +367,7 @@ The ways below go from least to most work:
 
 On a computer, open the recordings in VLC, a free video player for Windows, Mac, and Linux.
 
-On a TV, add the recordings to your media library (see [Adding recordings to your media library](#adding-recordings-to-your-media-library)) and watch them in Plex, Jellyfin, or Kodi. On an Apple TV, iPhone, or iPad, the [Infuse](https://firecore.com/infuse) or VLC app plays the files from a shared folder on your computer or NAS. Many TVs and media players also play `.ts` files from a USB drive. Format the drive first, as exFAT (a drive format that holds files over 4 GB) if your TV reads it; the Fetch My Recordings guide explains [how to watch on your TV from a USB drive](https://github.com/furey/fetch-my-recordings#watch-on-your-tv-from-a-usb-drive), including the Mac and Windows steps.
+On a TV, add the recordings to your media library (see [Adding recordings to your media library](#adding-recordings-to-your-media-library)) and watch them in Plex, Jellyfin, or Kodi. On an Apple TV, iPhone, or iPad, an app such as [Infuse](https://firecore.com/infuse) or VLC plays the files from a shared folder on your computer or NAS. Many TVs and media players also play `.ts` files from a USB drive. Format the drive first, as exFAT (a drive format that holds files over 4 GB) if your TV reads it; the Fetch My Recordings guide explains [how to watch on your TV from a USB drive](https://github.com/furey/fetch-my-recordings#watch-on-your-tv-from-a-usb-drive), including the Mac and Windows steps.
 
 ### Convert via HandBrake
 
@@ -385,7 +385,7 @@ These steps follow HandBrake's own [documentation](https://handbrake.fr/docs/en/
 4. Check the file name in **Save As** and the folder in **To**. Press **Browse** to choose another folder.
 5. Press **Start**. A full convert takes several minutes to an hour or more for each hour of recording, depending on the computer.
 
-To convert many recordings, choose a folder in **Open Source** instead of one file, and add every recording to HandBrake's queue (a list of files to convert one after another). HandBrake's [queue guide](https://handbrake.fr/docs/en/latest/advanced/queue.html) shows how on each computer. HandBrake's queue guide says it ignores the folders inside the folder you choose, so open each `Season` folder in turn.
+To convert many recordings, choose a folder in **Open Source** instead of one file, and add every recording to HandBrake's queue (a list of files to convert one after another). HandBrake's [queue guide](https://handbrake.fr/docs/en/latest/advanced/queue.html) shows how on each computer. It also says HandBrake ignores the folders inside the folder you choose, so open each `Season` folder in turn.
 
 ### Convert via command line
 
@@ -563,7 +563,7 @@ If you opted in to the `$29.99` levy, the Fetch box keeps working until at least
 
 ### Streaming apps
 
-Netflix, Stan, Disney+, ABC iview, SBS On Demand, and the rest run on most smart TVs. On an older TV, a streaming stick plugged into a spare HDMI port adds them: a Google TV Streamer, a Fire TV Stick, or an Apple TV. These apps do not depend on Fetch, so you keep them when you leave.
+Netflix, Stan, Disney+, ABC iview, SBS On Demand, and the rest run on most smart TVs. On an older TV, a streaming stick plugged into a spare HDMI port adds them, such as a Google TV Streamer, a Fire TV Stick, or an Apple TV. These apps do not depend on Fetch, so you keep them when you leave.
 
 ### Channel packs
 
@@ -571,7 +571,7 @@ Fetch's paid channel packs and its streamed international channels belong to Fet
 
 ### A NAS
 
-You need one only for Path 2. Path 1 needs no computer at all. For Path 2, any always-on computer that runs Docker works: a NAS, a mini PC, or an old PC with Linux. A NAS is the simplest choice because it also stores the recordings.
+You need one only for Path 2. Path 1 needs no computer at all. For Path 2, an always-on computer that runs Docker does the job, such as a NAS, a mini PC, or an old PC with Linux. A NAS is a handy choice because it also stores the recordings.
 
 ### Watching away from home
 
@@ -583,7 +583,7 @@ Australian channels send captions in an older format called Teletext. Freetvarr'
 
 ### Your aerial
 
-If the Fetch box gets a clear picture now, the tuner will too: it uses the same aerial lead. After setup, the tuner's status page shows signal strength for each channel ([Checking the signal](/guide/hardware-requirements#checking-the-signal) explains how to open and read it).
+If the Fetch box gets a clear picture now, the tuner should too, since it uses the same aerial lead. After setup, the tuner's status page shows signal strength for each channel ([Checking the signal](/guide/hardware-requirements#checking-the-signal) explains how to open and read it).
 
 ### Staying with Fetch
 
@@ -599,9 +599,9 @@ A new Fetch box can also come out cheaper than either path. Fetch's prices from 
 
 Every new box needs Fetch Access at `A$4.99` a month (`A$59.88` a year). With the Mighty Gen 4 Pro, Fetch also sells Fetch Access for Life: a one-off `A$250` instead of the monthly fee, for as long as the Fetch account stays active. Fetch Access includes Movie Box, 30+ streamed channels, and games; apps such as Netflix cost extra. Gen 3 owners who buy the Mini also get `A$29.94` of credit, which is six months of Fetch Access. The offer ended on `31 October 2026`; check Fetch's store for what it offers now.
 
-Path 1 costs about `A$280–400` once, about the same as a Mini over three years. Path 2 costs about `A$600–1,400` once, so a Mighty can cost less than a new NAS and drive. After three years, a Fetch box still costs `A$59.88` a year, and the tuner route costs nothing more.
+Path 1 costs about `A$280–400` once, about the same as a Mini over three years. Path 2 costs about `A$600–1,400` once, so a Mighty can cost less than a new NAS and drive. After three years, a Fetch box still costs `A$59.88` a year, and the tuner route has no ongoing fee.
 
-What the tuner route buys is control: you own the hardware and the recordings, and no company can add a levy, remove an app, or switch the box off. The way Fetch brought in the levy has annoyed enough people that some will pay a bit more for that.
+The tuner route gets you control: you own the hardware and the recordings, and no company can charge a levy, remove an app, or switch the box off. The way Fetch brought in the levy has annoyed enough people that some will gladly pay a bit more for that.
 
 ### Former Fetcharr users
 

@@ -12,7 +12,7 @@ description: >-
 
 The TV guide is a 7-day programme guide. Press a programme to record it, cancel it, record a whole [series](/guide/series), or add a show to your [watchlist](#watchlist) for when it airs. Freetvarr imports each recording into your library after [TVHeadend](https://tvheadend.org) records it.
 
-The TV guide shows only the listings you loaded into TVHeadend. With the [XMLTV](https://wiki.xmltv.org/) guide feed set up ([step 6](/guide/tvheadend-by-hand#_6-load-the-xmltv-guide)), you get seven days with episode numbers. XMLTV is a standard TV guide data file that a guide service supplies. Without it you get what the broadcast carries: about a day, with little detail.
+The TV guide shows only the listings you loaded into TVHeadend. An [XMLTV](https://wiki.xmltv.org/) guide feed (a standard TV guide data file from a guide service) usually gives you seven days with episode numbers; [step 6](/guide/tvheadend-by-hand#_6-load-the-xmltv-guide) sets one up. Without one, you get what the broadcast carries: about a day, with little detail.
 
 <!-- markdownlint-disable MD033 -->
 <BrowserFrame label="http://freetvarr.lan/#/guide">
@@ -109,7 +109,7 @@ Freetvarr matches by title. Case, accents, and punctuation do not matter, so `Go
 
 **Record when it appears** sets an any-channel series recording the first time the show is in the TV guide, with the padding you set. Freetvarr checks the TV guide every 15 minutes. To take a show off your watchlist, open **Scheduled**, then **WATCHLIST**, and press **Remove from watchlist**.
 
-Freetvarr sends no push message or email. The list in Scheduled is the notice.
+Freetvarr sends no push message or email; the list in Scheduled is your notice.
 
 ## Favourites
 

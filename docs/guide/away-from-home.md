@@ -1,7 +1,7 @@
 ---
 title: Away from home
 description: >-
-  Reach Freetvarr from your phone or laptop away from home over Tailscale,
+  Reach Freetvarr from your phone or laptop away from home, for example over Tailscale,
   and give it an HTTPS address of its own.
 ---
 
@@ -19,7 +19,7 @@ Tailscale is a VPN (a private, encrypted link between your devices). You install
 | [Cloudflare Tunnel](#cloudflare-tunnel-with-a-sign-in) | `https://tv.example.com`            | You must reach Freetvarr from a device without Tailscale    |
 | [Port forwarding](#port-forwarding)                    | None                                | Never                                                       |
 
-Only your own devices on your tailnet can open the three Tailscale addresses. Anyone who passes Cloudflare's sign-in can open a Cloudflare Tunnel address. Anyone on the internet can open a forwarded port, with no login.
+Only your own devices on your tailnet can open the Tailscale addresses. Anyone who passes Cloudflare's sign-in can open a Cloudflare Tunnel address. Anyone on the internet can open a forwarded port, with no login.
 
 The examples on this page use `nas` for the computer that runs Freetvarr, `tail1234.ts.net` for the tailnet name, and `3733` for Freetvarr's port (the default of `FREETVARR_PORT` in the `.env`; [Configuration](/guide/configuration)). Use your own names and port.
 
@@ -234,7 +234,7 @@ To stop serving, run `sudo tailscale serve --https=443 off`. Other Tailscale Ser
 
 Anyone on the internet can also open it. So put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/) in front of it: a sign-in that Cloudflare runs before any request reaches Freetvarr. Do not use a tunnel without Access, even with Freetvarr's own [Sign-in](/guide/sign-in) turned on; that password alone does not protect a public address. Add the name to Settings → SYSTEM → Setup → **Allowed hostnames**.
 
-Tailscale is the better choice for most people:
+For most people, a private network such as Tailscale is the better choice:
 
 - Every video you watch away from home leaves through your home internet upload, then passes through Cloudflare.
 - Cloudflare's [service terms](https://www.cloudflare.com/service-specific-terms-application-services/) let it limit or disable a site that serves video through its network without one of its paid video products.

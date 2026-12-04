@@ -1,7 +1,7 @@
 ---
 title: Configuration
 description: >-
-  The deploy-level .env knobs, the two storage paths that have to agree, and
+  The deploy-level .env settings, the two storage paths that have to agree, and
   where the runtime settings live instead.
 ---
 
@@ -76,7 +76,7 @@ Freetvarr keeps two settings for one folder. These are the settings most likely 
 - **Recordings root** (`recordings_root`; `/recordings` in the code, `/data/recordings` in the example Docker Compose file) is where Freetvarr sees TVHeadend's files, inside the Freetvarr Docker container.
 - **TVHeadend recordings path** (`tvh_recordings_path`, default `/recordings`) is the path TVHeadend reports in the filenames it hands out, inside the TVHeadend Docker container.
 
-In the example Docker Compose file, TVHeadend mounts `${DATA_PATH}/recordings` at `/recordings`, and Freetvarr mounts `${DATA_PATH}` at `/data`. TVHeadend reports `/recordings/...` and Freetvarr sees the same file at `/data/recordings/...`, so the two settings differ and you never touch them. Freetvarr rewrites every TVHeadend filename from the second path to the first. Freetvarr skips a file outside that prefix and adds a note saying so.
+In the example Docker Compose file, TVHeadend mounts `${DATA_PATH}/recordings` at `/recordings`, and Freetvarr mounts `${DATA_PATH}` at `/data`. TVHeadend reports `/recordings/...` and Freetvarr sees the same file at `/data/recordings/...`, so the two settings differ and you don't need to touch them. Freetvarr rewrites every TVHeadend filename from the second path to the first. Freetvarr skips a file outside that prefix and adds a note saying so.
 
 The third path, **media root** (`media_root`; `/media/tv` in the code, `/data/media/tv` in the example Docker Compose file), is where Freetvarr files finished episodes for your media library.
 
@@ -92,7 +92,7 @@ When a title moves between the Shows and One-offs shelves of [Recordings](/guide
 
 ## One shared mount
 
-Keep the recordings and your library inside one folder, mounted into the Freetvarr Docker container once. Freetvarr then imports each recording instantly and uses no extra disk space. If they sit in two separate mounts, Freetvarr copies every recording instead, which is slower and takes twice the space.
+Keep the recordings and your library inside one folder, mounted into the Freetvarr Docker container once. Imports are then hardlinks (a second name for the same file): instant, with no duplicate copy of TVHeadend's `.ts` file. With two separate mounts, Freetvarr copies every recording instead, which is slower and takes twice the space.
 
 The example Docker Compose file does this. It mounts `${DATA_PATH}` once, at `/data`, and the recordings, the TV library, and the one-off folder are all folders inside it:
 
@@ -110,7 +110,7 @@ Keep only `recordings/` and `media/` in `${DATA_PATH}`. Freetvarr can write to e
 
 If your folders live in separate places, mount one parent folder that holds both, or move them under one. The [Health](/guide/doctor#paths-hardlink) Hardlinks check tells you whether imports are instant or copied.
 
-For the technically minded: Freetvarr imports with a hardlink (a second name for the same file), and Linux refuses a hardlink across two mounts with the `EXDEV` error.
+The copy happens because Linux refuses a hardlink across two mounts, with the `EXDEV` error.
 
 To move the TV library or the one-off folder, move the folder on the host yourself, then change `media_root` or `oneoff_root` in Settings. Freetvarr updates the file paths stored in its database at startup and when you save Settings, so you do not edit the database. The media root, the one-off folder, and the movies folder must be separate folders: Settings refuses a save that puts one inside another, or makes two the same.
 
