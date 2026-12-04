@@ -92,7 +92,7 @@ The edit form says which of the last two applies.
 
 ## Record on any channel
 
-Turn on **Any channel** in the programme sheet before you press **Record series**. The series recording then matches on title alone, and records the show on whichever channel airs it, for example when it moves from 7 to 7mate. Episodes it already has are not recorded again. It is off by default.
+Turn on **Any channel** in the programme sheet before you press **Record series**. The series recording then matches on title alone, and records the show on whichever channel airs it, for example when it moves from 7 to 7mate. Episodes it already recorded are skipped, as long as the guide has episode numbers. It's off by default.
 
 Use it for a show that moves between channels, such as a series that airs on 7 one season and on 7mate the next. Series rules shows `Any channel` where it normally shows the channel names.
 
@@ -197,7 +197,7 @@ Press a series with a series folder to open these fields under the row:
 - **Season folders**: the [season template](#season-template).
 - **Recording titles that contain**: the title that Freetvarr matches. It ignores case.
 - **Ad removal**: **Off**, **Detect**, or **Cut**. See [Ad removal](/guide/ad-removal). The field is off until you turn on ad removal in Settings → RECORDING → Ad removal.
-- **Remove from TVHeadend after import**: remove the TVHeadend copy once Plex confirms the file. See [Remove from TVHeadend](/guide/remove-from-tvheadend).
+- **Remove from TVHeadend after import**: remove the TVHeadend copy after the import (and after the Plex refresh succeeds, if you use Plex). See [Remove from TVHeadend](/guide/remove-from-tvheadend).
 
 Press **Save** to keep the changes. To close the form without saving, press the row again, or press `Esc`. A change to **Saves to** applies to future episodes only (episodes already imported stay where they are). To move the episodes as well, use [Rename folder](#rename-folder) when the form offers it.
 
@@ -279,11 +279,11 @@ When Freetvarr gets a film wrong, choose **Not a movie** or **This is a movie** 
 
 ## Import, not download
 
-TVHeadend already wrote the file to a folder Freetvarr can see, so there is nothing to download. The import is a hardlink when Freetvarr sees both folders through one mount, and a copy when it does not ([One shared mount](/guide/configuration#one-shared-mount)). A hardlink is instant and uses no extra disk space. A copy shows its progress in the [recording log](/guide/recordings#recording-log).
+TVHeadend has already written the file to a folder Freetvarr can see, so there's nothing to download. When Freetvarr sees both folders through one mount, the import is a hardlink: instant, with no extra disk space. Otherwise it's a copy ([One shared mount](/guide/configuration#one-shared-mount)), and the [recording log](/guide/recordings#recording-log) shows its progress.
 
 ## Per-series switches
 
 These options are set per series folder in the [edit form](#edit-a-series-folder):
 
-- **Remove from TVHeadend after import**: remove the TVHeadend copy once Plex confirms the file. See [Remove from TVHeadend](/guide/remove-from-tvheadend).
+- **Remove from TVHeadend after import**: remove the TVHeadend copy after the import (and after the Plex refresh succeeds, if you use Plex). See [Remove from TVHeadend](/guide/remove-from-tvheadend).
 - **Ad removal**: **Off**, **Detect**, or **Cut**. See [Ad removal](/guide/ad-removal).

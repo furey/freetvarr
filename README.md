@@ -56,7 +56,7 @@
 
 ## Overview
 
-**Freetvarr** records free-to-air TV and files each episode into your media library. Watch the recordings on your TV in your media player (e.g. [Plex](https://www.plex.tv/), [Jellyfin](https://jellyfin.org/), [Kodi](https://kodi.tv/), etc.), with pause, rewind, and skip.
+**Freetvarr** records free-to-air TV and files each episode into your media library. Watch the recordings on your TV in a media player such as [Plex](https://www.plex.tv/), [Jellyfin](https://jellyfin.org/), or [Kodi](https://kodi.tv/), with pause, rewind, and skip.
 
 Freetvarr records through TVHeadend, the free recording software that runs inside Freetvarr's install. TVHeadend drives your tuner and records. Freetvarr sets it up and controls it for you.
 
@@ -64,7 +64,7 @@ TVHeadend names each recording after the programme title only, such as `The Bloc
 
 Freetvarr is also a TV app for your home network. Schedule recordings from a 7-day TV guide on a TV, tablet, or phone. Watch live TV or your recordings in the browser, and pause and rewind live TV for `30` minutes by default (set `LIVE_TV_BUFFER_MINUTES` for more).
 
-Freetvarr runs in [Docker](https://docs.docker.com/) on a computer that stays on, such as a NAS (a small storage box with hard drives) or a mini PC. The install runs TVHeadend for you in its own Docker container. Any TVHeadend-compatible tuner works. The types are a network tuner, a USB DVB stick (a USB digital TV receiver), a PCIe card, SAT>IP (a satellite tuner that sends its signal over your network), and IPTV (TV streamed over the internet).
+Freetvarr runs in [Docker](https://docs.docker.com/) on a computer that stays on, such as a NAS (a small storage box with hard drives) or a mini PC. The install runs TVHeadend for you in its own Docker container. Any TVHeadend-compatible tuner works: a network tuner, a USB DVB stick (a USB digital TV receiver), a PCIe card, SAT>IP (a satellite tuner that sends its signal over your network), or IPTV (TV streamed over the internet).
 
 ## Demo
 
@@ -140,7 +140,7 @@ Before you start, get the hardware and install Docker:
 
 - A **TVHeadend-compatible tuner**. The [Hardware requirements](https://furey.github.io/freetvarr/guide/hardware-requirements) page covers the choice. A USB tuner needs DVB drivers on the host, and most NAS operating systems do not have them.
 - A **computer that stays on**, such as a NAS (a small storage box with hard drives) or a mini PC. [The computer](https://furey.github.io/freetvarr/guide/hardware-requirements#the-computer) gives minimum and recommended specs.
-- **[Docker with Compose v2](https://docs.docker.com/compose/)** on that computer. For a network tuner such as an HDHomeRun, run Docker on Linux (a NAS or mini PC). As [Docker Desktop](https://docs.docker.com/desktop/) and [OrbStack](https://orbstack.dev) on a Mac cannot find a network tuner on their own, enter the tuner's IP address in the Channels step of setup instead. Freetvarr is untested on Windows, and the install script does not run there.
+- **[Docker with Compose v2](https://docs.docker.com/compose/)** on that computer. For a network tuner such as an HDHomeRun, Docker on Linux (a NAS or mini PC) is the easiest fit. On a Mac, [Docker Desktop](https://docs.docker.com/desktop/) and [OrbStack](https://orbstack.dev) can't find a network tuner on their own, so enter the tuner's IP address in the Channels step of setup instead. Freetvarr is untested on Windows, and the install script does not run there.
 - **Plex Media Server** is optional. [Sonarr](https://sonarr.tv) and [Radarr](https://radarr.video) are optional too.
 
 The author uses an HDHomeRun Flex Quatro and a Synology NAS. The [shopping list](https://furey.github.io/freetvarr/guide/leaving-fetch#shopping-list) gives these models, the alternatives, Australian prices, and where to buy them.
@@ -212,16 +212,16 @@ To back up first, go back to an older version, or see what changes in each relea
 - **Shows, one-offs, and films**: a programme counts as a series when it has a series recording, you recorded it on two or more days, or the TV guide numbers its episodes or seasons. A one-off goes to its own folder for a separate library. A film goes to the movies folder as `Title (Year)` when you set one. **Move to Shows** and **Move to One-offs** correct a wrong guess and move the files.
 - **Hardlink imports**: when Freetvarr sees the recordings folder and the media library through one mount, the import is a hardlink. A hardlink is instant and uses no extra disk space. Across mounts, the import is a copy.
 - **Short-file detection**: an import more than `1MB` short of what TVHeadend reported stays `partial`, and the next sync (Freetvarr's regular check for new recordings) imports it again.
-- **Remove after import**: once Plex confirms its copy, Freetvarr can delete the recording's file from TVHeadend.
+- **Remove after import**: once an episode is in your library (and the Plex refresh succeeds, if you use Plex), Freetvarr can delete the recording's file from TVHeadend.
 
 ### Watching
 
-- **Five destinations**: Home, Live TV, TV guide, Recordings, and Settings, on a tab bar on a phone and a rail on a wider screen.
+- **Main pages**: Home, Live TV, TV guide, Recordings, and Settings, on a tab bar on a phone and a rail on a wider screen.
 - **Home**: highlights such as the episode to carry on with, a new episode, and what records now; then rows for **For you**, new recordings, what is on now, and what records tonight.
 - **For you**: suggestions from the next week of the TV guide, worked out on your own computer from what you record and watch ([For you](https://furey.github.io/freetvarr/guide/for-you)).
 - **Live TV in the browser**: watch any channel on a TV, tablet, or phone. Freetvarr checks for a free tuner first and warns when a recording will need it within the hour. It converts channels a browser cannot play, in hardware through [VAAPI](https://github.com/intel/libva) (the Linux interface to the graphics chip's video encoder) when the host has it.
 - **Player**: pause and rewind live TV for `30` minutes by default (set `LIVE_TV_BUFFER_MINUTES` for more), **Start over** a programme, and **Go live** to return to now. Recordings resume where you stopped, and **Skip ad** jumps past a detected ad break. **Captions** shows the Teletext subtitles of the broadcast. A Miniplayer keeps playing while you browse, and Multiview shows up to four live channels at once. From Safari on an iPhone, **AirPlay** sends live TV or a recording to an Apple TV ([AirPlay](https://furey.github.io/freetvarr/guide/player#airplay)).
-- **Watch on your TV**: Settings → WATCHING → **Watch on TV** makes a TVHeadend login for TV apps and shows each address to copy, so a TV app (e.g. Jellyfin, Kodi, etc.) plays live TV on the TV itself ([TV apps](https://furey.github.io/freetvarr/guide/tv-apps)).
+- **Watch on your TV**: Settings → WATCHING → **Watch on TV** makes a TVHeadend login for TV apps and shows each address to copy, so a TV app such as Jellyfin or Kodi plays live TV on the TV itself ([TV apps](https://furey.github.io/freetvarr/guide/tv-apps)).
 - **Search**: each page header has **Search**, which finds a show by its title, a nickname, its initials, or a close spelling.
 
 ### Plex, Sonarr, and Radarr
@@ -241,11 +241,11 @@ To back up first, go back to an older version, or see what changes in each relea
 - **Phone-friendly UI**: every page works on a phone. Add Freetvarr to the Home Screen to open it full screen from its own icon.
 - **Sign-in**: an optional household password in Settings → SYSTEM → **Sign-in**, off by default. Tailscale Serve, Authelia, or Authentik can sign people in instead, and an API key serves apps ([Sign-in](https://furey.github.io/freetvarr/guide/sign-in)).
 - **Reset**: **Reset Freetvarr** under Settings → DANGER ZONE deletes Freetvarr's settings, series, list of recordings, and sync history, then returns to setup. Your video files and TVHeadend stay as they are.
-- **Docker containers**: Freetvarr ([SQLite](https://www.sqlite.org)-backed) and TVHeadend each run in their own Docker container. A short-lived `init` container creates the folders first, then exits. Plex is an optional third container. Once configured, Freetvarr has no external runtime dependencies.
+- **Docker containers**: Freetvarr ([SQLite](https://www.sqlite.org)-backed) and TVHeadend each run in their own Docker container. A short-lived `init` container creates the folders first, then exits. Plex is an optional third container. Once configured, Freetvarr needs only TVHeadend and the recordings folder; Plex and the online lookups (artwork, ratings) are optional.
 
 ## Regions
 
-Freetvarr works everywhere TVHeadend works. It talks only to TVHeadend's HTTP API and the recordings folder, so TVHeadend handles the broadcast standard: DVB-T/T2 (Australia, New Zealand, UK, Europe), DVB-C and DVB-S, ATSC (US and Canada), and ISDB-T.
+Freetvarr should work anywhere TVHeadend does. It talks only to TVHeadend's HTTP API and the recordings folder, so TVHeadend handles the broadcast standard: DVB-T/T2 (Australia, New Zealand, UK, Europe), DVB-C and DVB-S, ATSC (US and Canada), and ISDB-T.
 
 These differ by country, and all of them are TVHeadend settings:
 
@@ -258,7 +258,7 @@ These differ by country, and all of them are TVHeadend settings:
 
 ## Plex DVR
 
-If you already have a Plex Pass, Plex's own Live TV & DVR may be all you need, and that is a fine choice. It records from a network tuner straight into your Plex library, with series recording, padding, ad skipping, and live TV in every Plex app. In Australia it needs an XMLTV guide feed, such as [i.mjh.nz](https://i.mjh.nz/au/), because Plex has no built-in Australian guide.
+If you already have a Plex Pass, Plex's own Live TV & DVR may be all you need, and that is a fine choice. It records from a network tuner straight into your Plex library, with series recording, padding, ad skipping, and live TV in every Plex app. In Australia it uses Plex's own guide (a "Freeview" lineup for your region) or an XMLTV guide feed such as [i.mjh.nz](https://i.mjh.nz/au/).
 
 If you don't have a Plex Pass, compare its price (`A$110` a year, or `A$1,190` lifetime, in October 2026) with a free setup. Freetvarr and the TVHeadend it installs cost nothing, play live TV in any browser, and keep the Teletext captions Australian channels send. [Plex DVR instead](https://furey.github.io/freetvarr/guide/plex-dvr) has the full comparison and a setup guide.
 
@@ -271,7 +271,7 @@ Freetvarr adds the parts TVHeadend leaves to you:
 - a TV guide, Home page, and player that work on a phone;
 - a page for each show, with watched marks that match Plex;
 - series folders matched to the folders your library already has;
-- the Plex refresh and delete-after-confirm loop;
+- the Plex refresh, and removal from TVHeadend once the episode is safely in your library;
 - the comskip detect and cut pipeline, with a verified swap and `.orig` rollback;
 - live progress and a job history you can read.
 
@@ -280,7 +280,7 @@ Freetvarr adds the parts TVHeadend leaves to you:
 - **An indexer**: Freetvarr does not search the internet for content. It works with the recordings TVHeadend makes, and with the Plex library you already have. Sonarr and Radarr connect only so that a delete goes through them.
 - **A tuner**: TVHeadend drives the hardware, scans the muxes, and writes the files. Freetvarr talks to TVHeadend's HTTP API and never touches the tuner.
 - **User accounts**: Freetvarr has one optional household password, with no users or roles ([Sign-in](https://furey.github.io/freetvarr/guide/sign-in)). Do not expose it to the internet without a sign-in in front (see [Security](#security)).
-- **A converter**: files arrive from TVHeadend as `.ts` (the raw broadcast format) and stay `.ts`. Only the live TV player re-encodes, and only what it streams to the browser. Add [Tdarr](https://home.tdarr.io/) or similar afterwards if you need `.mkv`.
+- **A converter**: files arrive from TVHeadend as `.ts` (the raw broadcast format) and stay `.ts`, unless **Save as MKV with chapters** is on (it copies the picture and sound into an `.mkv` file with no re-encoding). Only the live TV player re-encodes, and only what it streams to the browser. Add [Tdarr](https://home.tdarr.io/) or similar afterwards if you need to re-encode.
 - **A notifier**: there is no Discord, ntfy, or push integration. **Add to watchlist** adds a show to a list in the app; it sends no message.
 
 > [!IMPORTANT]<br>

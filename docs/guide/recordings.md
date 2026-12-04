@@ -12,7 +12,7 @@ description: >-
 
 The Recordings page holds everything Freetvarr has recorded and everything [TVHeadend](https://tvheadend.org) will record. Tabs at the top pick **Library** or **Scheduled**. The **Scheduled** label also shows how many recordings are coming up.
 
-When TVHeadend finishes a recording, a [sync](/guide/syncs) imports it: Freetvarr hardlinks or copies the file into your media library folders (the TV folder for series, the one-off folder for one-offs, and the optional movies folder for films; see [Configuration](/guide/configuration#the-two-recordings-paths)). A hardlink is a second name for the same file, so it uses no extra disk space. Freetvarr hardlinks when TVHeadend's recordings folder and the library folders are on one disk, and copies the file otherwise.
+When TVHeadend finishes a recording, a [sync](/guide/syncs) imports it: Freetvarr hardlinks or copies the file into your media library folders (the TV folder for series, the one-off folder for one-offs, and the optional movies folder for films; see [Configuration](/guide/configuration#the-two-recordings-paths)). When Freetvarr sees TVHeadend's recordings folder and the library folders through one mount, the import is a hardlink (a second name for the same file): instant, with no extra disk space used. Otherwise Freetvarr copies the file.
 
 Freetvarr saves each programme image while the recording is still scheduled, because TV guide image links often stop working once the programme has aired. A recording with no saved image shows a title card.
 
@@ -319,7 +319,7 @@ An empty list says `Nothing scheduled. Record from the TV guide.` and offers **O
 
 ## Playback
 
-Press an episode row, or **Play** or **Resume** on the show page, to watch it in Freetvarr's [player](/guide/player). The player works in any browser, on a phone or a computer, and fills the screen. It remembers where you stopped and starts there next time.
+Press an episode row, or **Play** or **Resume** on the show page, to watch it in Freetvarr's [player](/guide/player). The player runs in the browser on a phone or a computer, and fills the screen. It remembers where you stopped and starts there next time.
 
 The recording player adds these to the [player controls](/guide/player#controls):
 
@@ -330,7 +330,7 @@ The recording player adds these to the [player controls](/guide/player#controls)
 
 The player uses the imported file, or the TVHeadend copy when the recording is not imported. A recording still in progress plays from its show page with **Watch from the start**; you can also use **Start over** → **From the start** in the [live player](/guide/player#start-over).
 
-The player converts the file as it plays, the same way it converts [live TV](/guide/live-tv#stream-handling), so recordings count against [Live streams at once](/guide/player#live-streams-at-once). On the TV itself, a media player that reads your library (Plex, [Jellyfin](https://jellyfin.org), [Kodi](https://kodi.tv/), or [Infuse](https://firecore.com/infuse)) is still the better way to watch.
+The player converts the file as it plays, the same way it converts [live TV](/guide/live-tv#stream-handling), so recordings count against [Live streams at once](/guide/player#live-streams-at-once). On the TV itself, a media player that reads your library, such as Plex, [Jellyfin](https://jellyfin.org), [Kodi](https://kodi.tv/), or [Infuse](https://firecore.com/infuse), is usually the better way to watch.
 
 ### Recording info
 

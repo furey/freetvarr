@@ -145,4 +145,4 @@ Run the install command in the Ubuntu terminal, with Docker Desktop's WSL integr
 
 ## The supported route
 
-A small NAS or a mini PC that runs Linux avoids every limit on this page: the tuner is found by itself, Quick Sync (the video encoder in Intel processors) converts live TV, and the computer stays on with little power. See [The computer](/guide/hardware-requirements#the-computer) for specs and examples, and [Getting started](/guide/getting-started) for the install.
+A small NAS or a mini PC that runs Linux avoids the limits on this page: the tuner is found by itself, Quick Sync (the video encoder in Intel processors) converts live TV, and the computer stays on with little power. See [The computer](/guide/hardware-requirements#the-computer) for specs and examples, and [Getting started](/guide/getting-started) for the install.

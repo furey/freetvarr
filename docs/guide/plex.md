@@ -115,11 +115,11 @@ Auto-detect fails with `PlexOnlineToken attribute not found` when that Plex serv
 
 After any sync that imported a file, Freetvarr refreshes the configured section so new episodes appear without waiting for Plex's own scan interval. Press **Refresh Plex now** in Settings → RECORDING → Plex to refresh at any time.
 
-A recording is only removed from TVHeadend after Plex confirms the file ([Remove from TVHeadend](/guide/remove-from-tvheadend)). The **Wait for Plex before removing recordings from TVHeadend** switch, at the bottom of the **PLEX LIBRARIES** group in Settings → RECORDING → Plex, controls this. Leave it on.
+With Plex set up, a recording is only removed from TVHeadend after the Plex library refresh succeeds ([Remove from TVHeadend](/guide/remove-from-tvheadend)). Without Plex, the remove follows the import. The **Wait for Plex before removing recordings from TVHeadend** switch, at the bottom of the **PLEX LIBRARIES** group in Settings → RECORDING → Plex, controls this. Leave it on.
 
 ## Watched state
 
-Freetvarr and Plex keep the same watched state and resume point for each recording. An episode you watch in Plex, or in [Infuse](https://firecore.com/infuse) (a video player app for Apple devices) through Plex, shows as watched in Freetvarr and loses its **New** badge. An episode you watch or mark in Freetvarr shows as watched in Plex.
+Freetvarr and Plex keep the same watched state and resume point for each recording. An episode you watch in Plex, or in an app such as [Infuse](https://firecore.com/infuse) (a video player app for Apple devices) through Plex, shows as watched in Freetvarr and loses its **New** badge. An episode you watch or mark in Freetvarr shows as watched in Plex.
 
 The **WATCHED STATE** group in Settings → RECORDING → Plex has these controls:
 

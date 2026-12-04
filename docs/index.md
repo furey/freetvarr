@@ -36,16 +36,16 @@ features:
   - title: Free to run
     illustration: free-to-run
     details: >-
-      A tuner you own and a free XMLTV guide (a TV guide file format). No subscription, no levy, no
-      vendor who can retire your recorder.
+      Just a tuner you own and a free XMLTV guide (a TV guide file format).
+      No subscription, no levy, and no company that can switch your recorder off.
     link: /guide/hardware-requirements
     linkText: What to buy
   - title: TV guide
     illustration: tv-guide
     details: >-
       A 7-day programme guide in the browser: schedule and cancel recordings,
-      record a series, see which tuner records what, or watch for a show that
-      is not in the guide yet.
+      record a series, see which tuner records what, or add a show to your
+      watchlist before it's even in the guide.
     link: /guide/tv-guide
     linkText: Browse and record
   - title: Series folders
@@ -59,9 +59,9 @@ features:
   - title: Hardlink imports
     illustration: hardlink-imports
     details: >-
-      Recordings are already on disk. When the recordings and the library share
-      one Docker mount, the import is a hardlink: instant, and no second copy
-      of a 3GB transport stream (the <code>.ts</code> file TVHeadend records).
+      When recordings and your library share one Docker mount, imports are
+      hardlinks: instant, with no duplicate copy of TVHeadend's <code>.ts</code>
+      file.
     link: /deep-dive#import-state-machine
     linkText: The state machine
   - title: Plex integration
@@ -74,12 +74,12 @@ features:
   - title: Optional ad removal
     illustration: ad-removal
     details: >-
-      Comskip commercial detection with a detect-only audit mode. Cuts
-      happen at keyframes without re-encoding, so there is no quality loss, and
-      Freetvarr keeps an .orig backup of every cut.
+      Comskip finds the ad breaks. Detect just marks them; Cut removes them at
+      keyframes (no re-encode, no quality loss) and keeps an <code>.orig</code>
+      backup.
     link: /deep-dive#ad-removal
     linkText: How it works
-  - title: Removes that work
+  - title: Removal from TVHeadend
     illustration: removes-that-work
     details: >-
       With <strong>Remove from TVHeadend after import</strong> on for a series, Freetvarr deletes
@@ -91,10 +91,9 @@ features:
   - title: Home network
     illustration: authless-lan
     details: >-
-      Backed by SQLite in its own Docker container, with no external runtime
-      dependencies. Built for a trusted home network, with rate limiting,
-      browser-side protections, and an optional household password. Reach it
-      away from home over Tailscale.
+      Runs in Docker next to TVHeadend, with its own SQLite database. Built for a trusted home network, with rate limiting, cross-site request
+      blocking, and an optional household password. Add something like Tailscale
+      to reach it from anywhere.
     link: /guide/sign-in
     linkText: Sign-in and away from home
 ---

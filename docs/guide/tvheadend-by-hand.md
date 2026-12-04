@@ -7,14 +7,14 @@ description: >-
 
 # TVHeadend by hand
 
-[TVHeadend](https://tvheadend.org/) is the free recording software that runs inside Freetvarr's install (its [documentation](https://docs.tvheadend.org/) covers every setting). It drives your tuner and records. Freetvarr sets it up and controls it for you over TVHeadend's HTTP API.
+[TVHeadend](https://tvheadend.org/) is the free recording software that runs inside Freetvarr's install (its [documentation](https://docs.tvheadend.org/) explains the settings). It drives your tuner and records. Freetvarr sets it up and controls it for you over TVHeadend's HTTP API.
 
 Use the steps below for a satellite tuner, for a TVHeadend you already run elsewhere, or to check what setup did. The [install script](/guide/getting-started#_1-install) and Freetvarr's [setup](/guide/getting-started#_2-run-setup) do most of them for you.
 
 > [!TIP]<br>
 > The install script does step 1. For an aerial or cable tuner, setup does steps 2 to 6 and step 8, and checks step 7.
 
-Each step is a TVHeadend setting, in the order TVHeadend needs it. Each step depends on the one before it. Any TVHeadend-compatible tuner works here. The steps change only where they name a device or a country.
+The steps follow the order TVHeadend needs, and each one builds on the one before. They suit any TVHeadend-compatible tuner; only the parts that name a device or a country change.
 
 > [!NOTE]<br>
 > The [HDHomeRun](https://www.silicondust.com/hdhomerun/) tuner, the `au-Sydney` mux list (the broadcast frequencies TVHeadend scans), and the Sydney [XMLTV](https://wiki.xmltv.org/) feed (a TV guide file TVHeadend downloads) on this page are the author's own setup in Australia. They are the worked example, not a requirement. Substitute your own tuner, transmitter, and TV guide source. [Outside Australia](#outside-australia) lists the guide sources and mux lists for other countries.
@@ -135,7 +135,7 @@ Now create the network the tuners will use:
 
 ## 4. Scan the muxes
 
-TVHeadend ships the community [`dtv-scan-tables`](https://github.com/tvheadend/dtv-scan-tables/tree/master/dvb-t), so you don't have to enter frequencies. The list covers every country, and each file is named by country code and by city or transmitter. Pick your own country's entry. The Australian ones below are the author's example. [Outside Australia](#outside-australia) says how the list is named for other countries.
+TVHeadend ships the community [`dtv-scan-tables`](https://github.com/tvheadend/dtv-scan-tables/tree/master/dvb-t), so you don't have to enter frequencies. The list covers many countries, and each file is named by country code and by city or transmitter. Pick your own country's entry. The Australian ones below are the author's example. [Outside Australia](#outside-australia) says how the list is named for other countries.
 
 The Australian files are named `au-<Location>`, such as `au-Sydney` or `au-Newcastle`, and cover the capital cities and the regional transmitters. Pick the transmitter your antenna points at, not the nearest capital city. Avoid `au-ALL`: it scans every Australian frequency, takes a long time, and finds muxes you cannot receive.
 
@@ -152,13 +152,13 @@ A service is a stream inside a mux. A channel is what you watch. In TVHeadend's 
 
 Leave **Include encrypted** off (free-to-air carries nothing encrypted worth having).
 
-The channels appear in **Configuration → Channel/EPG → Channels**. Fix the numbering there if you want your own order rather than whatever the broadcaster's service numbering gave it (in Australia, for example, `ABC` on `2`). Delete the radio and data services you will never record.
+The channels appear in **Configuration → Channel/EPG → Channels**. Fix the numbering there if you want your own order rather than whatever the broadcaster's service numbering gave it (in Australia, for example, `ABC` on `2`). Delete the radio and data services you don't plan to record.
 
 ## 6. Load the XMLTV guide
 
 The **Guide** step of Freetvarr setup does this step in Australia and New Zealand, and for any XMLTV address you enter. It links each channel by channel number, then by name, and lists the channels it could not link. A +1 channel gets the listings of its main channel, one hour later ([+1 channels](#_1-channels)). Setup also sets the two save options in [Saving the guide](#saving-the-guide) when they are still at their defaults. Follow this step by hand to choose each setting yourself.
 
-Broadcast guide data (EIT, the guide data the channels send with their signal) in Australia runs about a day ahead and carries thin metadata. An XMLTV feed gives seven days with episode numbers, which is what makes [series recording](/guide/series) and episode naming work. The Australian feed below is the example. [Outside Australia](#outside-australia) lists the source to use in other countries.
+Broadcast guide data (EIT, the guide data the channels send with their signal) in Australia runs about a day ahead and carries thin metadata. The XMLTV feed below gives seven days with episode numbers, and [series recording](/guide/series) and episode naming rely on those. The Australian feed below is the example. [Outside Australia](#outside-australia) lists the source to use in other countries.
 
 ### Matt Huisman's free feed
 
@@ -179,11 +179,11 @@ The linuxserver image ships a small grabber called **XMLTV URL grabber** (`/usr/
 
 ### IceTV, if you would rather pay
 
-[IceTV](https://www.icetv.com.au/xmltv-subscription/) sells an Australian XMLTV subscription at `$3.99` per month (their month is `30 days`) and publish their own TVHeadend setup guide. It is the fallback if the free feed ever stops. Freetvarr works with either feed.
+[IceTV](https://www.icetv.com.au/xmltv-subscription/) sells an Australian XMLTV subscription at `$3.99` per month (their month is `30 days`) and publish their own TVHeadend setup guide. It's one fallback if the free feed ever stops. Freetvarr works with either feed.
 
 ### Outside Australia
 
-The mjh feed covers Australia and New Zealand only. Elsewhere, pick the TV guide source TVHeadend already supports for your country. Freetvarr works with any of them:
+The mjh feed covers Australia and New Zealand only. Elsewhere, pick a TV guide source that TVHeadend already supports for your country, such as one below. Freetvarr works with any of them:
 
 | Region                | Guide source                                                               | Where in TVHeadend                                                                  |
 | --------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -192,7 +192,7 @@ The mjh feed covers Australia and New Zealand only. Elsewhere, pick the TV guide
 | United States, Canada | [Schedules Direct](https://www.schedulesdirect.org/), about `US$35` a year | **Internal: XMLTV: Schedules Direct JSON API**, which the linuxserver image bundles |
 | New Zealand           | `https://i.mjh.nz/nz/epg.xml`, free                                        | **XMLTV URL grabber**, as above                                                     |
 
-TVHeadend also bundles the `tv_grab_*` grabbers, so a national XMLTV service your broadcaster or a third party publishes works too. The scan list in [step 4](#_4-scan-the-muxes) changes as well: TVHeadend ships predefined mux lists for every country under **Pre-defined muxes**, named by country code and city or transmitter.
+TVHeadend also bundles the `tv_grab_*` grabbers, so a national XMLTV service your broadcaster or a third party publishes works too. The scan list in [step 4](#_4-scan-the-muxes) changes as well: TVHeadend ships predefined mux lists for many countries under **Pre-defined muxes**, named by country code and city or transmitter.
 
 ### Linking the guide to your channels
 

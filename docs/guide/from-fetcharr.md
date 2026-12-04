@@ -13,7 +13,7 @@ Freetvarr is Fetcharr with the recorder swapped out. The series folders, the fil
 
 ## The database
 
-Your Fetcharr database does not carry over. Freetvarr starts with an empty database. Install Freetvarr and run its [setup](/guide/getting-started#_2-run-setup) as in [Leaving Fetch TV](/guide/leaving-fetch#setting-up). Setup sets up TVHeadend too. Then come back here.
+Your Fetcharr database does not carry over. Freetvarr starts with an empty database. Install Freetvarr and run its [setup](/guide/getting-started#_2-run-setup) as in [Leaving Fetch TV](/guide/leaving-fetch#setting-up). Setup takes care of TVHeadend too; then come back here.
 
 ## Series folders
 

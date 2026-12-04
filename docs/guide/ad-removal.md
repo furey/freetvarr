@@ -18,7 +18,7 @@ Free-to-air recordings come with their ad breaks. Freetvarr can find those break
 - **Off** (the default) skips ad removal for the series.
 
 > [!WARNING]<br>
-> Detection accuracy varies channel by channel, because every broadcaster cuts its breaks differently. Set a series to **Detect** mode first, and check the breaks Freetvarr reports in the [recording log](/guide/recordings#recording-log) before you switch the series to **Cut**.
+> Detection accuracy varies channel by channel, because broadcasters cut their breaks differently. Set a series to **Detect** mode first, and check the breaks Freetvarr reports in the [recording log](/guide/recordings#recording-log) before you switch the series to **Cut**.
 
 ## Turn it on
 
@@ -60,7 +60,7 @@ For a recording saved as MKV, the backup is still the `.ts.orig` file. **Put the
 
 ## The comskip.ini
 
-Freetvarr ships a `comskip.ini` tuned for Australian free-to-air, the author's own channels. It is an example, not a requirement. To use your own, put a `comskip.ini` in Freetvarr's settings folder (`config/freetvarr` next to your `docker-compose.yml`, which is `/config` inside the Freetvarr Docker container). Settings → RECORDING → Ad removal shows which file is in use.
+Freetvarr ships a `comskip.ini` tuned for Australian free-to-air, the author's own channels. To use your own, put a `comskip.ini` in Freetvarr's settings folder (`config/freetvarr` next to your `docker-compose.yml`, which is `/config` inside the Freetvarr Docker container). Settings → RECORDING → Ad removal shows which file is in use.
 
 ## Cost and gating
 
