@@ -9,7 +9,7 @@ description: >-
 
 [Plex](https://www.plex.tv/) has its own recorder, Live TV & DVR. With a network tuner such as an [HDHomeRun](https://www.silicondust.com/hdhomerun/), it records free-to-air TV (channels broadcast free by antenna) straight into your Plex library. If you already have a [Plex Pass](https://www.plex.tv/plex-pass/) (Plex's paid plan), that may be all you need, and you can skip Freetvarr. Freetvarr records through [TVHeadend](https://tvheadend.org/), the free recording software that runs inside Freetvarr's install.
 
-The author built Freetvarr before noticing that the author's own Plex Pass already covered Plex DVR.
+The author built Freetvarr before noticing that their own Plex Pass already covered Plex DVR.
 
 > [!TIP]<br>
 > If you already have a Plex Pass, try Plex DVR first. If you don't, compare the Plex Pass price with a free setup.
@@ -50,7 +50,7 @@ Plex DVR suits you if most of these are true:
 
 ## What Freetvarr adds
 
-- **No subscription.** Everything is free, now and later, whatever Plex charges.
+- **No subscription.** Freetvarr and TVHeadend are free, whatever Plex charges.
 - **A recorder that is separate from Plex.** A Plex Media Server update cannot stop a TVHeadend recording. Plex forum users report missed and cut-short recordings after some server updates ([example](https://forums.plex.tv/t/dvr-fails-after-update/916861)).
 - **Live TV in any browser**, on a phone or a computer, with no app to install.
 - **A careful ad cut.** Detect-only mode to check accuracy first, and an `.orig` backup of every cut file. Plex's "detect and delete" mode cannot be undone.

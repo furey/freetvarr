@@ -54,7 +54,7 @@ Checks that TVHeadend accepts the username and password. A `401` means TVHeadend
 
 ## User rights {#tvh-rights}
 
-Reads the tuner status, which needs **Admin**, and the upcoming recordings, which need **Video recorder**. A `403` on either names the right to tick on the TVHeadend access entry. The [rights table](/guide/tvheadend-by-hand#_8-make-a-user-for-freetvarr) lists every right Freetvarr uses. The checks cannot test the **Streaming** rights without starting a stream, so it does not check them.
+Reads the tuner status, which needs **Admin**, and the upcoming recordings, which need **Video recorder**. A `403` on either names the right to tick on the TVHeadend access entry. The [rights table](/guide/tvheadend-by-hand#_8-make-a-user-for-freetvarr) lists every right Freetvarr uses. Health cannot test the **Streaming** rights without starting a stream, so it leaves them out.
 
 ## Open access {#tvh-open}
 

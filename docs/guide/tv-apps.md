@@ -9,10 +9,10 @@ description: >-
 
 <Illustration name="tv-apps" />
 
-In Freetvarr, Settings → WATCHING → **Watch on TV** is so you can use [Jellyfin](https://jellyfin.org/) or [Kodi](https://kodi.tv/) instead of your tuner's own app (e.g. the app for an [HDHomeRun](https://www.silicondust.com/hdhomerun/) tuner). It makes a watch-only login in [TVHeadend](https://tvheadend.org/) (the TV login) and shows the details to copy into the app, so you never open TVHeadend's own settings. You still record in Freetvarr's [TV guide](/guide/tv-guide).
+In Freetvarr, Settings → WATCHING → **Watch on TV** lets you use [Jellyfin](https://jellyfin.org/) or [Kodi](https://kodi.tv/) instead of your tuner's own app (e.g. the app for an [HDHomeRun](https://www.silicondust.com/hdhomerun/) tuner). It makes a watch-only login in [TVHeadend](https://tvheadend.org/) (the TV login) and shows the details to copy into the app, so you don't have to open TVHeadend's own settings. You still record in Freetvarr's [TV guide](/guide/tv-guide).
 
 > [!NOTE]<br>
-> Once set up, the app plays straight from TVHeadend, so your live TV keeps working, even if Freetvarr was stopped for whatever reason. The app also gets TVHeadend's TV guide listings from TVHeadend. Your recordings appear separately, in [Plex](https://www.plex.tv/), [Infuse](https://firecore.com/infuse), or a Jellyfin or Kodi library ([Jellyfin and Kodi](/guide/jellyfin-and-kodi)).
+> Once set up, the app plays straight from TVHeadend, so live TV keeps working even when Freetvarr is stopped. The TV guide listings come from TVHeadend too. Your recordings show up separately, in a library app such as [Plex](https://www.plex.tv/), [Infuse](https://firecore.com/infuse), Jellyfin, or Kodi ([Jellyfin and Kodi](/guide/jellyfin-and-kodi)).
 
 > [!TIP]<br>
 > A Freetvarr app for Apple TV and Android TV is planned. Stay tuned!

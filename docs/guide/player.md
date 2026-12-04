@@ -7,7 +7,7 @@ description: >-
 
 # Player
 
-Freetvarr has one player for live TV and for recordings. It works in any modern browser, on a phone, a tablet, or a computer, and it fills the screen. Open it from [Live TV](/guide/live-tv), from a [programme sheet](/guide/tv-guide#recording-a-programme) with **Watch live**, or from an episode in [Recordings](/guide/recordings#playback).
+Freetvarr has one player for live TV and for recordings. It runs in the browser on a phone, a tablet, or a computer, and fills the screen. Open it from [Live TV](/guide/live-tv), from a [programme sheet](/guide/tv-guide#recording-a-programme) with **Watch live**, or from an episode in [Recordings](/guide/recordings#playback).
 
 <!-- markdownlint-disable MD033 -->
 <BrowserFrame label="http://freetvarr.lan/#/live">
@@ -101,7 +101,7 @@ The AirPlay button plays live TV or a recording on an Apple TV, or on a TV with 
 The TV loads the video itself, from the address in Safari's address bar, so the TV must be able to reach that address:
 
 - The home address, such as `http://192.168.1.10:3733`, works when the TV is on your home network.
-- A Tailscale address, such as `https://freetvarr.tail1234.ts.net`, works only when the Apple TV runs Tailscale too. See [AirPlay away from home](/guide/away-from-home#airplay).
+- An away-from-home address, such as the Tailscale address `https://freetvarr.tail1234.ts.net`, works only when the Apple TV can reach it too. With Tailscale, the Apple TV must run Tailscale as well. See [AirPlay away from home](/guide/away-from-home#airplay).
 
 When the TV cannot reach the address, it shows an error in place of the picture. When you use a name that is not a home address, the player shows a reminder under `Playing on your TV`.
 

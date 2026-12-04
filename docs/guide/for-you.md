@@ -10,7 +10,7 @@ description: >-
 
 **For you** suggests programmes from the next 7 days of the TV guide, based on what you record and watch. Freetvarr works out the suggestions on the computer that runs it. Your viewing history never leaves that computer.
 
-Suggestions show in three places:
+Suggestions show in these places:
 
 - The **For you** row on [Home](/guide/home#rows).
 - A **For you** slide in the [highlights](/guide/home#highlights) on Home.
@@ -168,7 +168,7 @@ To add a key:
 
 Under the key, Freetvarr shows how many shows have a Jev result, and why the last run stopped when it stopped early. Press **Remove key** to stop the labeller. Jev's labels stop counting at once; Freetvarr keeps them, so they count again if you add a key later.
 
-TypeSafe bills the cost to your TypeSafe account, by the amount of text sent. TypeSafe is prepaid: you buy credit under **Billing** in the TypeSafe console, and you can turn on automatic recharge there so the credit never runs out. In November 2026, with the `jev-1.13.0` model at US$0.042 per million tokens of text sent, a test on `419` Australian guide titles cost about US$0.014 for each `100` titles. Check the [TypeSafe models page](https://docs.typesafe.ai/models) for the current price.
+TypeSafe bills the cost to your TypeSafe account, by the amount of text sent. TypeSafe is prepaid: you buy credit under **Billing** in the TypeSafe console, and you can turn on automatic recharge there to top up the credit when it runs low. In November 2026, with the `jev-1.13.0` model at US$0.042 per million tokens of text sent, a test on `419` Australian guide titles cost about US$0.014 for each `100` titles. Check the [TypeSafe models page](https://docs.typesafe.ai/models) for the current price.
 
 When TypeSafe does not answer, Freetvarr tries again a few times, then waits `6` hours before it asks about that show again. After three failures in a row, it stops until the next run. When TypeSafe asks it to slow down, it asks about fewer shows at once and waits a few seconds (up to a minute), then speeds up again after a quiet minute. When TypeSafe asks it to slow down again and again within a few minutes, it waits an hour. When the TypeSafe account is out of credit, Freetvarr stops asking and tries one show again once a day; saving the key again tries at once, and categories from the other sources carry on meanwhile. When TypeSafe does not accept the key, Freetvarr stops asking, and [Health](/guide/doctor#guide-labeller) and the settings page say so. Pages, the guide, and For you never wait for the labeller.
 
@@ -265,8 +265,8 @@ Open Settings → WATCHING → **For you**, or press the settings button at the 
 
 The suggestion level decides how much of the processor For you uses:
 
-- **Basic** compares genres, channels, times, and the words in programme descriptions. It suits any computer.
-- **Standard** adds a small language model (a program that reads text for its meaning) that runs on your computer and compares what descriptions mean, not only their words. Matches are better. Freetvarr picks it when the nightly work takes under about five minutes.
+- **Basic** compares genres, channels, times, and the words in programme descriptions. It suits even a low-powered computer.
+- **Standard** adds a small language model (a program that reads text for its meaning) that runs on your computer and compares what descriptions mean as well as their words, so matches are better. Freetvarr picks it when the nightly work takes under about five minutes.
 - **Plus** uses a larger language model. It is slower, so Freetvarr picks it only when the nightly work with it takes under about two minutes.
 
 **Auto**, the default, picks the level from a short test of your computer. The setting shows the result, such as `Standard, detected on this box`, and the reason, such as how many seconds a day the work would take. A computer with less than `400MB` of free memory stays at Basic. Press **Check again** to run the test again, for example after a hardware change. To choose a level yourself, press **Basic**, **Standard**, or **Plus**.

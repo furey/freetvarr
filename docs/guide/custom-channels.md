@@ -26,7 +26,7 @@ ErsatzTV does not record or add free-to-air channels. If you only want to watch 
 
 ## Before you start
 
-Before you start, you need:
+You need:
 
 - Freetvarr and TVHeadend running from the example Docker Compose file ([Getting started](/guide/getting-started)).
 - A Linux computer or NAS for ErsatzTV. The ErsatzTV [Docker install page](https://ersatztv.org/docs/installation/docker) supports Docker on Linux only, not on Windows or macOS.
@@ -256,7 +256,7 @@ Each item has a licence field, `licenseurl`. A value with `publicdomain` in it (
 | [Prelinger commercials](https://archive.org/details/prelinger_commercials)   | TV and cinema ads from the Prelinger Archives                               |
 | [Classic TV commercials](https://archive.org/details/classic_tv_commercials) | TV ads uploaded by users; most items have no licence field                  |
 
-The `ia` command-line tool ([internetarchive](https://archive.org/developers/internetarchive/)) searches and downloads items. It needs Python. Install it with [pipx](https://pipx.pypa.io/):
+The `ia` command-line tool ([internetarchive](https://archive.org/developers/internetarchive/)) searches and downloads items. It needs Python. One way to install it is with [pipx](https://pipx.pypa.io/):
 
 ```sh
 pipx install internetarchive

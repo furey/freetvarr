@@ -11,7 +11,7 @@ description: >-
 <!-- markdownlint-disable-next-line MD033 -->
 <YouTubeVideo id="frmAuvjz9eo" title="Freetvarr Home, For you, Activity, Health, and Settings" duration="2:23" />
 
-Home is the first page Freetvarr opens. It answers one question: what can I watch now? Its title greets you for the time of day, such as `Good evening`. Before 5am it reads `Late night`.
+Home is the first page Freetvarr opens, and it shows what you can watch now. Its title greets you for the time of day, such as `Good evening`. Before 5am it reads `Late night`.
 
 <!-- markdownlint-disable MD033 -->
 <BrowserFrame label="http://freetvarr.lan/#/home">

@@ -17,7 +17,7 @@ description: >-
 
 If the delete fails, Freetvarr asks Sonarr or Radarr to monitor the episode or film again (if it stopped monitoring first), and the dialog says that nothing was deleted.
 
-Without a connection, Freetvarr leaves files that Sonarr or Radarr downloaded alone, so they cannot download again behind your back. Files that no app manages, such as [Fetch exports](/guide/leaving-fetch#saving-your-fetch-recordings) or copies you made yourself, are deleted from the disk after a dialog that shows the full path.
+Without a connection, Freetvarr leaves files that Sonarr or Radarr downloaded alone, so Sonarr and Radarr don't quietly download them again. Files that no app manages, such as [Fetch exports](/guide/leaving-fetch#saving-your-fetch-recordings) or copies you made yourself, are deleted from the disk after a dialog that shows the full path.
 
 ## Connect Sonarr and Radarr
 

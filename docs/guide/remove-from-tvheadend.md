@@ -1,8 +1,8 @@
 ---
 title: Remove from TVHeadend
 description: >-
-  Optional remove-after-import, once Plex confirms the file, through
-  TVHeadend's DVR API.
+  Optional remove-after-import through TVHeadend's DVR API, once the file is
+  in your library (and the Plex refresh succeeds, if you use Plex).
 ---
 
 # Remove from TVHeadend

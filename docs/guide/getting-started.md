@@ -15,7 +15,7 @@ Before you start, get the hardware and install Docker:
 
 - A **[TVHeadend](https://tvheadend.org/)-compatible tuner**. [Hardware requirements](/guide/hardware-requirements) covers the choice.
 - A **computer that stays on**, such as a NAS (a small storage box with hard drives) or a mini PC. [The computer](/guide/hardware-requirements#the-computer) gives minimum and recommended specs.
-- **[Docker](https://docs.docker.com/) with [Compose v2](https://docs.docker.com/compose/install/)** (the `docker compose` command) on that computer. For a network tuner such as an [HDHomeRun](https://www.silicondust.com/hdhomerun/), run Docker on Linux (a NAS or mini PC). As [Docker Desktop](https://docs.docker.com/desktop/) and [OrbStack](https://orbstack.dev/) on a Mac cannot find a network tuner on their own, enter the tuner's address in the **Channels** step of [setup](#_2-run-setup) instead ([Missing tuner](/guide/troubleshooting#missing-tuner)). Freetvarr is untested on Windows; [Windows](/guide/windows) describes a theoretical route through [WSL](https://learn.microsoft.com/en-us/windows/wsl/) (Windows Subsystem for Linux).
+- **[Docker](https://docs.docker.com/) with [Compose v2](https://docs.docker.com/compose/install/)** (the `docker compose` command) on that computer. For a network tuner such as an [HDHomeRun](https://www.silicondust.com/hdhomerun/), Docker on Linux (a NAS or mini PC) is the easiest fit. On a Mac, [Docker Desktop](https://docs.docker.com/desktop/) and [OrbStack](https://orbstack.dev/) can't find a network tuner on their own, so enter the tuner's address in the **Channels** step of [setup](#_2-run-setup) instead ([Missing tuner](/guide/troubleshooting#missing-tuner)). Freetvarr is untested on Windows; [Windows](/guide/windows) describes a theoretical route through [WSL](https://learn.microsoft.com/en-us/windows/wsl/) (Windows Subsystem for Linux).
 
 Freetvarr's Docker Compose file, which the install downloads, runs Freetvarr and TVHeadend (the free recording software that drives your tuner and records). Freetvarr sets TVHeadend up and controls it for you. A short-lived `init` container makes the `config` and `data` folders and then exits; that is normal. If TVHeadend already runs elsewhere, see [An existing TVHeadend](#an-existing-tvheadend). [Plex](https://www.plex.tv/) is optional. With no media server yet, the Docker Compose file can run Plex too: get a Plex claim code before you install ([No Plex yet?](/guide/plex#no-plex-yet)). If Plex already runs, setup connects to it.
 
@@ -29,7 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/furey/freetvarr/main/install.sh | s
 
 <BrowserFrame src="/install-demo.mp4" poster="/install-demo-poster.jpg" ratio="1280 / 960" label="Terminal" single aria-label="The one-line install in a terminal, from the curl command to the address of setup" />
 
-The script creates the `freetvarr` folder, downloads its Docker Compose file, writes its `.env` (the settings file that Docker Compose reads), and asks for confirmation regarding project file ownership. Press `Enter` to accept the defaults (most people do). The first start downloads the Docker images, which takes a few minutes. The script then starts the Docker containers and outputs the URL of setup. Open that URL in a browser and proceed to [step 2](#_2-run-setup).
+The script creates the `freetvarr` folder, downloads its Docker Compose file, writes its `.env` (the settings file that Docker Compose reads), and asks you to confirm who owns the project files. Press `Enter` to accept the defaults (most people do). The first start downloads the Docker images, which takes a few minutes. The script then starts the Docker containers and outputs the URL of setup. Open that URL in a browser and proceed to [step 2](#_2-run-setup).
 
 ::: details Install script options
 
@@ -53,7 +53,7 @@ Run the script again at any time. It keeps an existing `.env` and Docker Compose
 
 :::
 
-The script is the quickest way, but you have two other ways to install: [by hand](#install-by-hand) or with a [NAS container app](#install-nas-container-app). Both start the same services.
+The script is the quickest way. You can also install [by hand](#install-by-hand) or with a [NAS container app](#install-nas-container-app); both start the same services.
 
 ### Install: by hand
 
@@ -217,5 +217,5 @@ To back up first, go back to an older version, or see what changes in each relea
 - [Updating Freetvarr](/guide/updating): update, back up, and go back to an older version.
 - [Configuration](/guide/configuration): the full `.env` reference.
 - [Sign-in](/guide/sign-in): ask for a household password.
-- [Away from home](/guide/away-from-home): reach Freetvarr from your phone over Tailscale.
+- [Away from home](/guide/away-from-home): reach Freetvarr from your phone, for example over Tailscale.
 - [Troubleshooting](/guide/troubleshooting): if the TVHeadend connection, an import, or Plex does not work.
