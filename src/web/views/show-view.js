@@ -485,7 +485,9 @@ export const ShowView = {
     }
 
     const episodePress = useLongPress((episode) => {
-      if (!selecting.value) actions.openEpisodeMenu(episode)
+      if (selecting.value) return
+      if (episode.scheduled) return openUpcoming(episode.scheduled)
+      actions.openEpisodeMenu(episode)
     })
 
     const onSelectKeydown = (event) => {
