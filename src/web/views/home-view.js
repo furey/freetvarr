@@ -144,7 +144,7 @@ export const HomeView = {
   components: { ActionConfirm, DeleteConfirm, ForYouOverlays, ForYouRows, HomeHeroCarousel, LibraryInfoSheet, LibraryMenuSheet, MenuCard, RecordingOptionsSheet },
   template: `
     <div v-page-reveal :class="['ui-page', 'home-page', { 'is-placeholder-hidden': placeholderHidden }]">
-      <page-header :title="greeting" subtitle="Here's what's happening." subtitle-short="" brand health-alert><template #below><guide-notice /></template></page-header>
+      <page-header :title="greeting" subtitle="Here's what's happening." subtitle-short="" brand health-alert><template #below><guide-notice /><series-title-notice /></template></page-header>
       <template v-if="!settled">
         <section class="hero-carousel home-skeleton-hero" aria-hidden="true">
           <div class="hero-carousel-viewport">

@@ -1,3 +1,5 @@
+import { AUTOMATIC_TITLE_NOTE } from '/series-titles.js'
+
 export const SeriesDrawer = {
   props: {
     series: { type: Object, required: true },
@@ -36,6 +38,7 @@ export const SeriesDrawer = {
             <span class="settings-toggle-text">
               <span class="settings-row-title">{{ v.title }}</span>
               <span class="settings-row-meta">{{ upcomingLabel(v.upcoming) }}</span>
+              <span v-if="v.automatic" class="settings-row-meta">{{ automaticNote }}</span>
             </span>
           </toggle-switch>
         </div>
@@ -60,6 +63,6 @@ export const SeriesDrawer = {
       if (!count) return 'Not in the guide for the next 7 days'
       return count === 1 ? '1 airing in the next 7 days' : `${count} airings in the next 7 days`
     }
-    return { variantsLabelId, upcomingLabel }
+    return { variantsLabelId, upcomingLabel, automaticNote: AUTOMATIC_TITLE_NOTE }
   },
 }

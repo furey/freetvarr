@@ -9,6 +9,7 @@ process.env.TZ = 'Australia/Sydney'
 
 const passThrough = (req, res, next) => next()
 const writes = []
+const choices = []
 let rules = []
 let appServer
 let baseUrl
@@ -31,6 +32,7 @@ before(async () => {
     app,
     csrf: passThrough,
     onError: (res, err) => res.status(502).json({ error: err.message }),
+    recordChoice: async (choice) => { choices.push(choice) },
     setVariant: (args) => setSeriesTitleVariant({
       ...args,
       loadRules: async () => rules,
@@ -83,4 +85,17 @@ test('POST series-title-variant: refuses a malformed body', async () => {
     { series_link_ids: ['x'], variant: 'x'.repeat(201), enabled: true },
     { series_link_ids: ['x'], variant: 'Big Brother Australia', enabled: 'yes' },
   ]) assert.equal((await post(body)).status, 400, JSON.stringify(body).slice(0, 60))
+})
+
+test('POST series-title-variant: an owner switch off is remembered for the series, and a switch on is too', async () => {
+  rules = [ruleNamed('Big Brother', ['Big Brother Australia'])]
+  choices.length = 0
+  const off = await post({ series_link_ids: ['ch|big brother'], variant: 'Big Brother Australia', enabled: false })
+  assert.equal(off.status, 200)
+  const on = await post({ series_link_ids: ['ch|big brother'], variant: 'Big Brother Australia', enabled: true })
+  assert.equal(on.status, 200)
+  assert.deepEqual(choices, [
+    { seriesTitle: 'Big Brother', title: 'Big Brother Australia', enabled: false },
+    { seriesTitle: 'Big Brother', title: 'Big Brother Australia', enabled: true },
+  ])
 })

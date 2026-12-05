@@ -795,11 +795,10 @@ export class TitleVariantError extends Error {
 
 const distinctTitlesOf = (titles) => [...new Map(titles.map((title) => [title.toLowerCase(), title])).values()]
 
-export const listGuideAirings = async () => {
-  const guide = await getCachedGuide()
-  return guide.channels.flatMap((channel) => (guide.programsByChannel[String(channel.epgId)] || [])
-    .map((p) => ({ channelId: channel.id, title: p.title, start: p.start, end: p.end })))
-}
+export const listGuideAirings = async () => guideAiringsOf(await getCachedGuide())
+
+export const guideAiringsOf = (guide) => guide.channels.flatMap((channel) => (guide.programsByChannel[String(channel.epgId)] || [])
+  .map((p) => ({ channelId: channel.id, title: p.title, start: p.start, end: p.end })))
 
 export const updateSeriesRule = async ({ seriesLinkIds, patch }) => {
   const result = await updateSeriesTags({ seriesLinkIds, patch })

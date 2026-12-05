@@ -430,3 +430,15 @@ test('setSeriesTitleVariant: a Freeview variant candidate that agrees with the s
   assert.deepEqual(calls.find(([kind]) => kind === 'save')[2], ['Big Brother Unseen'])
   await assert.rejects(setSeriesTitleVariant({ seriesLinkIds: ['x'], variant: 'Big Brother Unseen', enabled: true, ...variantDeps().deps }), TitleVariantError)
 })
+
+test('joinSeries: counts in-scope guide airings under the series\' own titles, and marks an automatic title', () => {
+  const [series] = joinSeries({ seriesTags: [bigBrother()], airings: GUIDE, nowMs: NOW }).series
+  assert.equal(series.guideUpcoming, 1)
+  const renamed = GUIDE.filter((a) => a.title !== 'Big Brother')
+  const [quiet] = joinSeries({ seriesTags: [bigBrother()], airings: renamed, nowMs: NOW }).series
+  assert.equal(quiet.guideUpcoming, 0)
+  const decisions = new Map([['big-brother|big brother australia', { decision: 'auto' }]])
+  const [auto] = joinSeries({ seriesTags: [bigBrother({ titleVariants: ['Big Brother Australia'] })], airings: renamed, decisions, nowMs: NOW }).series
+  assert.deepEqual(auto.titleVariants, [{ title: 'Big Brother Australia', upcoming: 2, enabled: true, automatic: true }])
+  assert.equal(auto.guideUpcoming, 2)
+})
