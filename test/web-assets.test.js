@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import express from 'express'
 
 import { stampAssetUrls } from '../src/build-id.js'
-import { staticImportGraph, staticImportsOf, webAssets, withHealthMeta, withTimeZoneMeta } from '../src/web-assets.js'
+import { staticImportGraph, staticImportsOf, webAssets, withHealthMeta, withSeriesNoticesMeta, withTimeZoneMeta } from '../src/web-assets.js'
 
 const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WEB_ROOT = path.join(REPO_ROOT, 'src', 'web')
@@ -191,4 +191,12 @@ test('shared time: reads the page time zone before the stored snapshot', async (
   const source = await fs.readFile(path.join(WEB_ROOT, 'shared', 'time.js'), 'utf8')
   assert.match(source, /meta\[name="freetvarr-time-zone"\]/)
   assert.match(source, /ref\(readPageTimeZone\(\) \?\? readSnapshot\(/)
+})
+
+test('withSeriesNoticesMeta: adds the Home series notices and warnings, and nothing when both are empty', () => {
+  const html = '<head><meta charset="utf-8" /></head>'
+  assert.equal(withSeriesNoticesMeta({ html, notices: { notices: [], warnings: [] } }), html)
+  assert.equal(withSeriesNoticesMeta({ html, notices: null }), html)
+  const withWarning = withSeriesNoticesMeta({ html, notices: { notices: [], warnings: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }] } })
+  assert.match(withWarning, /<meta name="freetvarr-series-notices" content="\{&quot;notices&quot;:\[\],&quot;warnings&quot;:/)
 })

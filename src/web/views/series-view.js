@@ -16,6 +16,7 @@ import { storedChoice } from '/shared/storage.js'
 import { loadSyncStatus, ensureSyncPolling } from '/shared/sync-status.js'
 import { fmtClockTz, fmtRelativeDay, tsOfMs } from '/shared/time.js'
 import { sentenceCase } from '/sentence-case.js'
+import { nextAiringFallbackOf } from '/series-titles.js'
 import { mediaRootPrefix, FOLDER_HINT } from '/views/folder-editor.js'
 
 const SERIES_SORT_KEY = 'freetvarr.seriesSort'
@@ -431,7 +432,7 @@ export const SeriesView = {
 
     const nextAiringLabel = (s) => {
       const next = s.nextAiring
-      if (!next) return 'nothing in the guide for the next 7 days'
+      if (!next) return nextAiringFallbackOf(s)
       const at = tsOfMs(next.startDate)
       const bits = [
         `${fmtRelativeDay(at)} ${fmtClockTz(at)}`,

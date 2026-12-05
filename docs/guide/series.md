@@ -112,7 +112,7 @@ Country names in full still match, because a subtitle often names a destination,
 
 TVHeadend reads the title of a series recording as a regular expression that can match anywhere in a longer title. So Freetvarr sends the title as an expression that starts `^The Chase( ?[:(-]`. The rest of the expression lists what can follow the title, without the tags it leaves out. When you change the time zone to one in another country, Freetvarr changes the titles of the series recordings it made to match, once. When Freetvarr does not know the country of your time zone, it leaves the titles of existing series recordings as they are. A series recording you made or changed in TVHeadend yourself keeps your title. Versions `2.7.0` and `2.10.0` change the titles of the series recordings Freetvarr made before them, once ([version note](/guide/updating#_2-10-0)).
 
-The same show under a longer name does not match: a series recording of `House of Games` does not record `Richard Osman's House Of Games`. Record that title as its own series. For a title that adds a region or a year, such as `Big Brother Australia` for `Big Brother`, use [Other titles in the guide](#other-titles-in-the-guide). The **Keep the latest** option in [Recording options](/guide/recordings#recording-options) (**Keep** in the programme sheet) maps to the maximum-count field of TVHeadend, so TVHeadend removes the oldest episodes itself.
+The same show under a longer name does not match: a series recording of `House of Games` does not record `Richard Osman's House Of Games`. Record that title as its own series. For a title that adds a region or a year, such as `Big Brother Australia` for `Big Brother`, use [Other titles in the guide](#other-titles-in-the-guide). When the guide changes the title of a series that is recording, Freetvarr can turn the new title on itself (see [Automatic switch on](#automatic-switch-on)). The **Keep the latest** option in [Recording options](/guide/recordings#recording-options) (**Keep** in the programme sheet) maps to the maximum-count field of TVHeadend, so TVHeadend removes the oldest episodes itself.
 
 - **One channel**: an SD channel and its HD simulcast are separate channels, so a series recording on the HD channel does not cover SD airings. Series rules shows both as one series.
 - **Episode numbers**: duplicate detection needs them. [XMLTV](https://wiki.xmltv.org/) feeds (TV guide data files) carry them inconsistently, so your TV guide source decides what you get. Where they are missing, TVHeadend records every airing.
@@ -133,11 +133,28 @@ Some channels list one series under two titles, such as `Big Brother` and `Big B
 
 In other countries the words are `UK` or `Britain` in the UK, `US`, `USA`, or `America` in the US, `Canada` in Canada, and `Ireland` in Ireland. Elsewhere they are the English name of the country and its two-letter code, such as `Germany` or `DE`. A country code, such as `US` or `DE`, counts only in capitals, so `Fool Us` is not another title for `Fool`. A country name counts in any case. When Freetvarr does not know the country of your time zone, only `Encore` and a year count.
 
-Each title is off at first, because the same words can name a different edition. On the same channel, `The Chase` and `The Chase Australia` are different shows, and so are `Tipping Point` and `Tipping Point Australia`.
+Each title is off at first, because the same words can name a different edition. On the same channel, `The Chase` and `The Chase Australia` are different shows, and so are `Tipping Point` and `Tipping Point Australia`. Freetvarr turns a title on itself only in the case that [Automatic switch on](#automatic-switch-on) describes.
 
 Turn a title on to record it as part of the series. Freetvarr adds the title to the series recording in TVHeadend, as `^(Big Brother|Big Brother Australia)( ?[:(-]` and the rest of the expression. Its recordings import into the series folder, and the series keeps its name. Turn the title off to remove it from the series recording. Freetvarr keeps your choice in its database, so **Record series** on that show adds the title again after you cancel the series.
 
 The section is hidden when the guide has no other title for the series. A series recording you changed in TVHeadend yourself keeps its title, and the section says so instead of listing switches.
+
+### Automatic switch on
+
+A TV guide sometimes changes the title of a series in the middle of a season, such as `Big Brother` to `Big Brother Australia`. The series recording then matches nothing, and new episodes do not record. After each guide update, Freetvarr turns the new title on for a series when all of these are true:
+
+- The guide has no airings under the titles of the series (its name and the titles that are on) on its channels, from now to the end of the guide.
+- Exactly one other title has airings on those channels, and that title is the series title plus a country word or a year, as listed above. A title with `Encore` is never turned on automatically.
+- The series recorded an episode in the last `14` days.
+- The other title has an airing on the channel of one of those recordings, less than `60` minutes from the time of day of that recording. A season of `Big Brother` recorded at 19:30 on weekdays matches `Big Brother Australia` at 19:30 on Monday. `The Chase Australia` at 16:00 does not match `The Chase` recorded at 17:00.
+- You did not turn that title off for the series before.
+- The series is not paused, and you did not change its series recording in TVHeadend.
+
+The title then works the same as a title you turn on yourself: TVHeadend records it, and its recordings import into the series folder. Home shows a notice for `14` days, such as `“Big Brother” now also records “Big Brother Australia”, the guide's new title for it.` The open series shows **Turned on automatically: the guide uses this title now** under that title. The Freetvarr log has a `[rules]` line for each title it turns on.
+
+To undo it, turn the title off in the open series. Freetvarr keeps that choice, and it does not turn the title on again for that series.
+
+Freetvarr warns instead when a series is not paused, its series recording was not changed in TVHeadend, the guide has no airings for it, and the guide has airings under another title, but one of the other conditions is false. Home shows the warning for `14` days, such as `“Survivor” has nothing in the guide, but “Survivor Australia” does.`, and Health shows the same warning under **Other titles**. To record that title, turn it on in the open series. To stop the warning, close it on Home: Freetvarr keeps the titles in that warning off for that series, the same as when you turn a title off. Closing a warning changes only the titles it names. A warning that Home no longer shows, such as one older than `14` days, stays on Health until you turn the title on or off in the open series. A title you turned off gives no warning. A paused series, or a series recording you changed in TVHeadend, gives no warning. The series row also shows the other title and its number of airings, such as `nothing under this title; “Big Brother Australia” has 6 airings`, in place of **nothing in the guide for the next 7 days**.
 
 ## Series rows
 
