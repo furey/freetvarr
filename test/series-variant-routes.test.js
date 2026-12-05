@@ -9,6 +9,9 @@ process.env.TZ = 'Australia/Sydney'
 
 const passThrough = (req, res, next) => next()
 const writes = []
+const choices = []
+let rechecks = 0
+const hidden = []
 let rules = []
 let appServer
 let baseUrl
@@ -31,6 +34,12 @@ before(async () => {
     app,
     csrf: passThrough,
     onError: (res, err) => res.status(502).json({ error: err.message }),
+    recordChoice: async (choice) => { choices.push(choice) },
+    recheckTitles: () => { rechecks += 1 },
+    loadNotices: async () => [{ seriesTitle: 'Big Brother', title: 'Big Brother Australia' }],
+    loadWarnings: async () => [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }],
+    hideNotices: async () => { hidden.push('notices') },
+    hideWarnings: async ({ shown }) => { hidden.push(['warnings', shown]) },
     setVariant: (args) => setSeriesTitleVariant({
       ...args,
       loadRules: async () => rules,
@@ -83,4 +92,54 @@ test('POST series-title-variant: refuses a malformed body', async () => {
     { series_link_ids: ['x'], variant: 'x'.repeat(201), enabled: true },
     { series_link_ids: ['x'], variant: 'Big Brother Australia', enabled: 'yes' },
   ]) assert.equal((await post(body)).status, 400, JSON.stringify(body).slice(0, 60))
+})
+
+test('POST series-title-variant: an owner switch off is remembered for the series, and a switch on is too', async () => {
+  rules = [ruleNamed('Big Brother', ['Big Brother Australia'])]
+  choices.length = 0
+  rechecks = 0
+  const off = await post({ series_link_ids: ['ch|big brother'], variant: 'Big Brother Australia', enabled: false })
+  assert.equal(off.status, 200)
+  const on = await post({ series_link_ids: ['ch|big brother'], variant: 'Big Brother Australia', enabled: true })
+  assert.equal(on.status, 200)
+  assert.deepEqual(choices, [
+    { seriesTitle: 'Big Brother', title: 'Big Brother Australia', enabled: false },
+    { seriesTitle: 'Big Brother', title: 'Big Brother Australia', enabled: true },
+  ])
+  assert.equal(rechecks, 2)
+})
+
+const postJson = async (url, body) => (await fetch(`${baseUrl}${url}`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})).json()
+
+test('GET series/title-notices: returns the Home notices and the Home warnings', async () => {
+  const body = await (await fetch(`${baseUrl}/api/series/title-notices`)).json()
+  assert.deepEqual(body, {
+    notices: [{ seriesTitle: 'Big Brother', title: 'Big Brother Australia' }],
+    warnings: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }],
+  })
+})
+
+test('POST series/title-notices/hide: hides the kind asked for, or both, passing on the warnings Home showed', async () => {
+  hidden.length = 0
+  const shown = [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }]
+  await postJson('/api/series/title-notices/hide', { kind: 'warnings', warnings: shown })
+  assert.deepEqual(hidden, [['warnings', shown]])
+  hidden.length = 0
+  await postJson('/api/series/title-notices/hide', { kind: 'notices' })
+  assert.deepEqual(hidden, ['notices'])
+  hidden.length = 0
+  await postJson('/api/series/title-notices/hide', {})
+  assert.deepEqual(hidden, ['notices', ['warnings', []]])
+})
+
+test('POST series/title-notices/hide: closing the warnings checks the other titles again', async () => {
+  rechecks = 0
+  await postJson('/api/series/title-notices/hide', { kind: 'notices' })
+  assert.equal(rechecks, 0)
+  await postJson('/api/series/title-notices/hide', { kind: 'warnings' })
+  assert.equal(rechecks, 1)
 })

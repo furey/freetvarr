@@ -7,6 +7,9 @@ import { seriesKey } from './tvheadend.js'
 import { chosenVariantsOf, guideTitleIndexOf, loadTitleVariants, loadVariantCandidates, variantTitlesOf } from './title-variants.js'
 import { ONE_OFF_KIND, loadKindOverrides } from './programme-kind.js'
 import { showKeyOf } from './web/show-key.js'
+import { isSameShowTitle } from './autorec-match.js'
+import { excludedEditionTagsOf, installCountry } from './title-countries.js'
+import { TURNED_ON_AUTOMATICALLY, decisionOf, loadTitleVariantDecisions } from './title-variant-decisions.js'
 
 export const getSeries = async ({
   loadShows = () => db('shows').orderBy('created_at', 'desc'),
@@ -17,14 +20,16 @@ export const getSeries = async ({
   loadVariants = loadTitleVariants,
   loadAirings = listGuideAirings,
   loadCandidates = loadVariantCandidates,
+  loadDecisions = loadTitleVariantDecisions,
   nowMs = Date.now(),
 } = {}) => {
-  const [shows, saving, kindOverrides, variants, candidates] = await Promise.all([
+  const [shows, saving, kindOverrides, variants, candidates, decisions] = await Promise.all([
     loadShows(),
     loadSaving(),
     loadOverrides().catch(() => new Map()),
     loadVariants().catch(() => new Map()),
     loadCandidates().catch(() => new Set()),
+    loadDecisions().catch(() => new Map()),
   ])
   try {
     const [state, channels, airings] = await Promise.all([
@@ -41,6 +46,7 @@ export const getSeries = async ({
       kindOverrides,
       variants,
       candidates,
+      decisions,
       airings,
       nowMs,
     })
@@ -59,13 +65,14 @@ export const joinSeries = ({
   kindOverrides = new Map(),
   variants = new Map(),
   candidates = new Set(),
+  decisions = new Map(),
   airings = [],
   nowMs = Date.now(),
 } = {}) => {
   const channelNames = new Map(channels.map((c) => [String(c.id), c.name]))
   const titleIndex = guideTitleIndexOf({ airings, nowMs })
   const series = groupByTitle(seriesTags)
-    .map(({ key, autorecs }) => describeSeries({ key, autorecs, shows, upcomingRecordings, channelNames, saving, kindOverrides, variants, candidates, titleIndex, nowMs }))
+    .map(({ key, autorecs }) => describeSeries({ key, autorecs, shows, upcomingRecordings, channelNames, saving, kindOverrides, variants, candidates, decisions, titleIndex, nowMs }))
     .sort((a, b) => a.title.localeCompare(b.title))
   const filedIds = new Set(series.filter((s) => s.folder).map((s) => s.folder.id))
   return { series, titleMatches: withSavesTo({ shows: shows.filter((s) => !filedIds.has(s.id)), saving }) }
@@ -103,8 +110,16 @@ const savingSettings = async () => ({
 const withSavesTo = ({ shows, saving }) =>
   shows.map((show) => ({ ...show, savesTo: savesTo({ folder: show, saving }) }))
 
-const describeSeries = ({ key, autorecs, shows, upcomingRecordings, channelNames, saving, kindOverrides, variants, candidates, titleIndex, nowMs }) => {
+const describeSeries = ({ key, autorecs, shows, upcomingRecordings, channelNames, saving, kindOverrides, variants, candidates, decisions, titleIndex, nowMs }) => {
   const title = autorecs[0].name
+  const inScope = inChannelScopeOf(autorecs)
+  const titleVariants = variantTitlesOf({
+    title,
+    titleIndex,
+    chosen: [...chosenVariantsOf({ variants, title }), ...titlesOnEveryRuleOf(autorecs)],
+    inScope,
+    candidates,
+  }).map((variant) => withAutomaticMark({ variant, seriesTitle: title, decisions }))
   const links = new Set(autorecs.flatMap(seriesLinksOf))
   const next = upcomingRecordings
     .filter((r) => links.has(String(r.seriesLinkId)) && r.endDate > nowMs)
@@ -126,13 +141,8 @@ const describeSeries = ({ key, autorecs, shows, upcomingRecordings, channelNames
       episodesToKeep: a.episodesToKeep || 0,
     })),
     nextAiring: next ? nextAiringOf({ next, channelNames }) : null,
-    titleVariants: variantTitlesOf({
-      title,
-      titleIndex,
-      chosen: [...chosenVariantsOf({ variants, title }), ...autorecs.flatMap((a) => a.titleVariants || [])],
-      inScope: inChannelScopeOf(autorecs),
-      candidates,
-    }),
+    titleVariants,
+    guideUpcoming: ownGuideAiringsOf({ titles: [title, ...titleVariants.filter((v) => v.enabled).map((v) => v.title)], titleIndex, inScope }),
     titleVariantsEditable: autorecs.every((a) => a.titleEditable !== false),
     folder,
     savesTo: savesTo({
@@ -144,6 +154,23 @@ const describeSeries = ({ key, autorecs, shows, upcomingRecordings, channelNames
       kindOverride: kindOverrides.get(showKeyOf(title)) ?? null,
     }),
   }
+}
+
+const titlesOnEveryRuleOf = (autorecs) => (autorecs[0].titleVariants || [])
+  .filter((variant) => autorecs.every((autorec) => (autorec.titleVariants || [])
+    .some((title) => title.toLowerCase() === variant.toLowerCase())))
+
+const withAutomaticMark = ({ variant, seriesTitle, decisions }) =>
+  (variant.enabled && decisionOf({ decisions, seriesTitle, title: variant.title }) === TURNED_ON_AUTOMATICALLY
+    ? { ...variant, automatic: true }
+    : variant)
+
+const ownGuideAiringsOf = ({ titles, titleIndex, inScope }) => {
+  const excludedTags = excludedEditionTagsOf(installCountry())
+  const isOwn = (listed) => titles.some((show) => isSameShowTitle({ title: listed, show, excludedTags }))
+  return [...titleIndex.values()]
+    .filter((listed) => isOwn(listed.title))
+    .reduce((count, listed) => count + listed.airings.filter(inScope).length, 0)
 }
 
 const seriesLinksOf = (autorec) => [

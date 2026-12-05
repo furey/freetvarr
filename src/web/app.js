@@ -10,6 +10,7 @@ import { noAutofill, ToggleSwitch, TimeZoneField } from '/components/forms.js'
 import { GuideCombobox } from '/components/guide-combobox.js'
 import { ChannelsButton, ClockLabel, HealthAlert, PageHeader, RecordingChip, SearchButton } from '/components/header-widgets.js'
 import { GuideNotice } from '/components/guide-notice.js'
+import { SeriesTitleNotice } from '/components/series-title-notice.js'
 import {
   TvIcon,
   SeriesRecordIcon,
@@ -257,6 +258,7 @@ app.component('search-button', SearchButton)
 app.component('channels-button', ChannelsButton)
 app.component('health-alert', HealthAlert)
 app.component('guide-notice', GuideNotice)
+app.component('series-title-notice', SeriesTitleNotice)
 app.component('recording-chip', RecordingChip)
 app.component('clock-label', ClockLabel)
 app.component('search-overlay', SearchOverlay)

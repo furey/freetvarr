@@ -195,6 +195,9 @@ const cachedRemovedEntries = async (conn, nowMs) => {
   return value
 }
 
+export const listRecordedAirings = async ({ conn, nowMs = Date.now() } = {}) =>
+  (await listPastAirings(conn || (await resolveConnection()), nowMs)).filter((entry) => !entry.failed)
+
 export const forgetPastAirings = () => {
   pastAiringsGeneration++
   pastAiringsCache = null

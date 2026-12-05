@@ -21,6 +21,8 @@ import { matchShowFolder, listShowFolders } from './folder-matcher.js'
 import { ensureShowFolder } from './show-folders.js'
 import { anchorSeriesRulesQuietly } from './autorec-anchor.js'
 import { mountSeriesVariantRoutes } from './series-variant-routes.js'
+import { listHomeWarnings, watchSeriesTitleVariants } from './auto-title-variants.js'
+import { listTitleNotices } from './title-variant-decisions.js'
 import { USER_ORIGIN } from './show-origin.js'
 import { FOLDER_UNWRITABLE, PLACEHOLDER_KEPT, keepOneOffFolder } from './one-off-placeholder.js'
 import { keepShowFolder, keptFolderPatchOf, planFolderFix, renameShowFolder } from './show-folder-rename.js'
@@ -2699,6 +2701,7 @@ app.use(await webAssets({
   pageHealth: pageHealthOf,
   pageTimeZone: currentTimeZone,
   pageGuideNotice: () => guideSourceService.cachedNotice(),
+  pageSeriesNotices: async () => ({ notices: await listTitleNotices(), warnings: await listHomeWarnings() }),
 }))
 
 // Terminal error handler: return the message only, never a stack trace, and never
@@ -2755,6 +2758,7 @@ const server = app.listen(PORT, async () => {
   keepGuideWarm()
   getHealthSummary().catch((err) => console.warn(`[health] warm-up: ${err.message}`))
   watchPendingSkips()
+  watchSeriesTitleVariants()
   watchGuidePictures()
   await fs.mkdir(GUIDE_DIR, { recursive: true }).catch((err) => console.warn(`[guide-merge] cannot make ${GUIDE_DIR}: ${err.message}`))
   guideMerge.start()

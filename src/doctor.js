@@ -26,6 +26,8 @@ import { measureJob } from './event-loop-lag.js'
 import { activity, trackJob } from './activity.js'
 import { guideFeedUrl, isGuideFeedUrl, localAddressToward, serverPort } from './guide-feed.js'
 import { readAnchorFailures } from './autorec-anchor.js'
+import { readHealthWarnings } from './auto-title-variants.js'
+import { listTitleNotices } from './title-variant-decisions.js'
 import { syncRowOf } from './sync-history.js'
 import { labellerStatusOf } from './labeller.js'
 import { latestSnapshotOf } from './database-snapshots.js'
@@ -299,6 +301,16 @@ const LATER_CHECKS = [
         fix: 'Freetvarr tries again after the next sync. If this stays, check the Freetvarr log for the TVHeadend error.',
       }
     },
+  },
+  {
+    id: 'guide.other-titles',
+    group: 'guide',
+    title: 'Other titles',
+    doc: 'guide/series#other-titles-in-the-guide',
+    run: async (ctx) => seriesTitlesCheck({
+      warnings: await ctx.deps.titleWarnings(),
+      notices: await ctx.deps.titleNotices().catch(() => []),
+    }),
   },
   {
     id: 'tvh.reception',
@@ -780,6 +792,31 @@ const LATER_CHECKS = [
     run: async (ctx) => snapshotCheck(await ctx.deps.latestSnapshot()),
   },
 ]
+
+export const seriesTitlesCheck = ({ warnings = [], notices = [] }) => {
+  if (warnings.length) {
+    return {
+      status: 'warn',
+      detail: warnings.map(titleWarningSentenceOf).join(' '),
+      fix: warnings.length === 1 && warnings[0].titles.length === 1
+        ? 'Turn that title on in the series to record it.'
+        : 'Turn the right title on in the series to record it.',
+      summary: warnings.length === 1 ? 'A series has nothing in the guide under its own title.' : 'Some series have nothing in the guide under their own titles.',
+      action: OPEN_SERIES,
+    }
+  }
+  if (notices.length) {
+    return {
+      status: 'pass',
+      detail: notices.map(({ seriesTitle, title }) => `“${seriesTitle}” now also records “${title}”, the guide's new title for it.`).join(' '),
+      action: OPEN_SERIES,
+    }
+  }
+  return { status: HIDDEN }
+}
+
+const titleWarningSentenceOf = ({ seriesTitle, titles }) =>
+  `“${seriesTitle}” has nothing in the guide, but ${joinAnd(titles.map((title) => `“${title}”`))} ${titles.length === 1 ? 'does' : 'do'}.`
 
 export const snapshotCheck = (snapshot) => {
   if (!snapshot) return { status: HIDDEN }
@@ -1433,6 +1470,8 @@ const defaultDeps = () => ({
   remuxEnabled: isRemuxEnabled,
   latestSync: readLatestSync,
   anchorFailures: readAnchorFailures,
+  titleWarnings: () => readHealthWarnings(),
+  titleNotices: () => listTitleNotices(),
   schedulerExpression: getSchedulerExpression,
   liveEncoder: async () => null,
   liveStreams: async () => null,
@@ -1603,6 +1642,7 @@ const SETTINGS_STORAGE = { label: 'Open settings', href: '#/settings/storage' }
 const SETTINGS_PLEX = { label: 'Open settings', href: '#/settings/plex' }
 const SETTINGS_SCHEDULE = { label: 'Open settings', href: '#/settings/schedule' }
 const SETTINGS_PLAYER = { label: 'Open settings', href: '#/settings/player' }
+const OPEN_SERIES = { label: 'Open series', href: '#/settings/system/series' }
 const OPEN_SYNCS = { label: 'Open syncs', href: '#/settings/system/activity/syncs' }
 const CREATE_ONE_OFF_PLACEHOLDER = { label: 'Create placeholder file', post: '/api/doctor/one-off-placeholder', done: 'Created the placeholder file.' }
 const OPEN_SETUP_CHANNELS = { label: 'Open setup', href: '#/settings/system/setup/channels' }

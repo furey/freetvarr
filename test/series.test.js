@@ -254,6 +254,7 @@ test('getSeries: an unreachable TVHeadend still returns every row as a title mat
     loadOverrides: async () => new Map(),
     loadVariants: async () => new Map(),
     loadCandidates: async () => new Set(),
+    loadDecisions: async () => new Map(),
     loadAirings: async () => [],
     loadState: async () => { throw new Error('TVHeadend is not reachable') },
     loadChannels: async () => [],
@@ -270,6 +271,7 @@ test('getSeries: passes the stale flag through from the recording state', async 
     loadOverrides: async () => new Map(),
     loadVariants: async () => new Map(),
     loadCandidates: async () => new Set(),
+    loadDecisions: async () => new Map(),
     loadAirings: async () => [],
     loadState: async () => ({ seriesTags: [], upcomingRecordings: [], stale: true }),
     loadChannels: async () => { throw new Error('no guide') },
@@ -429,4 +431,25 @@ test('setSeriesTitleVariant: a Freeview variant candidate that agrees with the s
   await setSeriesTitleVariant({ seriesLinkIds: ['x'], variant: 'Big Brother Unseen', enabled: true, ...deps })
   assert.deepEqual(calls.find(([kind]) => kind === 'save')[2], ['Big Brother Unseen'])
   await assert.rejects(setSeriesTitleVariant({ seriesLinkIds: ['x'], variant: 'Big Brother Unseen', enabled: true, ...variantDeps().deps }), TitleVariantError)
+})
+
+test('joinSeries: counts in-scope guide airings under the series\' own titles, and marks an automatic title', () => {
+  const [series] = joinSeries({ seriesTags: [bigBrother()], airings: GUIDE, nowMs: NOW }).series
+  assert.equal(series.guideUpcoming, 1)
+  const renamed = GUIDE.filter((a) => a.title !== 'Big Brother')
+  const [quiet] = joinSeries({ seriesTags: [bigBrother()], airings: renamed, nowMs: NOW }).series
+  assert.equal(quiet.guideUpcoming, 0)
+  const decisions = new Map([['big-brother|big brother australia', { decision: 'auto' }]])
+  const [auto] = joinSeries({ seriesTags: [bigBrother({ titleVariants: ['Big Brother Australia'] })], airings: renamed, decisions, nowMs: NOW }).series
+  assert.deepEqual(auto.titleVariants, [{ title: 'Big Brother Australia', upcoming: 2, enabled: true, automatic: true }])
+  assert.equal(auto.guideUpcoming, 2)
+})
+
+test('joinSeries: a title on only one rule of an SD and HD pair shows off, so the switch on is tried again', () => {
+  const hd = bigBrother({ titleVariants: ['Big Brother Australia'] })
+  const sd = bigBrother({ id: 'bb-sd', seriesLinkId: `${ABC_TV}|big brother`, channelId: ABC_TV, titleVariants: [] })
+  const [partial] = joinSeries({ seriesTags: [hd, sd], airings: GUIDE, nowMs: NOW }).series
+  assert.equal(partial.titleVariants.find((v) => v.title === 'Big Brother Australia').enabled, false)
+  const [both] = joinSeries({ seriesTags: [hd, { ...sd, titleVariants: ['Big Brother Australia'] }], airings: GUIDE, nowMs: NOW }).series
+  assert.equal(both.titleVariants.find((v) => v.title === 'Big Brother Australia').enabled, true)
 })
