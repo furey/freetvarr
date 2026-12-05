@@ -1,5 +1,5 @@
 import { TitleVariantError, setSeriesTitleVariant } from './epg.js'
-import { hideTitleNotices, listTitleNotices, recordOwnerTitleChoice } from './title-variant-decisions.js'
+import { hideTitleNotices, listTitleNotices, recordOwnerTitleChoice, withTitleLock } from './title-variant-decisions.js'
 import { checkSeriesTitleVariantsQuietly, hideTitleWarnings, listHomeWarnings } from './auto-title-variants.js'
 
 export const mountSeriesVariantRoutes = ({
@@ -14,6 +14,7 @@ export const mountSeriesVariantRoutes = ({
   loadWarnings = listHomeWarnings,
   hideWarnings = hideTitleWarnings,
   recheckTitles = checkSeriesTitleVariantsQuietly,
+  lock = withTitleLock,
 }) => {
   app.get('/api/series/title-notices', limiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -28,7 +29,10 @@ export const mountSeriesVariantRoutes = ({
     try {
       const kind = req.body?.kind
       if (kind !== 'warnings') await hideNotices()
-      if (kind !== 'notices') await hideWarnings()
+      if (kind !== 'notices') {
+        await hideWarnings()
+        recheckTitles()
+      }
       res.json({ ok: true })
     } catch (err) {
       onError(res, err, 'series-title-notices-hide')
@@ -39,9 +43,12 @@ export const mountSeriesVariantRoutes = ({
     const problem = titleVariantProblemOf({ seriesLinkIds: series_link_ids, variant, enabled })
     if (problem) return res.status(400).json({ error: problem })
     try {
-      const result = await setVariant({ seriesLinkIds: series_link_ids, variant: variant.trim(), enabled })
-      await recordChoice({ seriesTitle: result.title, title: variant.trim(), enabled })
-        .catch((err) => console.warn(`[rules] could not save the title choice for "${result.title}": ${err.message}`))
+      const result = await lock(async () => {
+        const changed = await setVariant({ seriesLinkIds: series_link_ids, variant: variant.trim(), enabled })
+        await recordChoice({ seriesTitle: changed.title, title: variant.trim(), enabled })
+          .catch((err) => console.warn(`[rules] could not save the title choice for "${changed.title}": ${err.message}`))
+        return changed
+      })
       recheckTitles()
       res.json(result)
     } catch (err) {

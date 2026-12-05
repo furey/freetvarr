@@ -116,7 +116,7 @@ const describeSeries = ({ key, autorecs, shows, upcomingRecordings, channelNames
   const titleVariants = variantTitlesOf({
     title,
     titleIndex,
-    chosen: [...chosenVariantsOf({ variants, title }), ...autorecs.flatMap((a) => a.titleVariants || [])],
+    chosen: [...chosenVariantsOf({ variants, title }), ...titlesOnEveryRuleOf(autorecs)],
     inScope,
     candidates,
   }).map((variant) => withAutomaticMark({ variant, seriesTitle: title, decisions }))
@@ -155,6 +155,10 @@ const describeSeries = ({ key, autorecs, shows, upcomingRecordings, channelNames
     }),
   }
 }
+
+const titlesOnEveryRuleOf = (autorecs) => (autorecs[0].titleVariants || [])
+  .filter((variant) => autorecs.every((autorec) => (autorec.titleVariants || [])
+    .some((title) => title.toLowerCase() === variant.toLowerCase())))
 
 const withAutomaticMark = ({ variant, seriesTitle, decisions }) =>
   (variant.enabled && decisionOf({ decisions, seriesTitle, title: variant.title }) === TURNED_ON_AUTOMATICALLY

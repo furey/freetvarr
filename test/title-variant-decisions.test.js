@@ -70,3 +70,11 @@ test('decisions: a notice older than 14 days is not shown', async () => {
   const later = Date.now() + 15 * 24 * 60 * 60 * 1000
   assert.deepEqual(await listTitleNotices({ nowMs: later }), [])
 })
+
+test('decisions: an automatic mark never replaces an owner switch off', async () => {
+  await db('series_title_variant_decisions').delete()
+  await recordOwnerTitleChoice({ seriesTitle: 'Big Brother', title: 'Big Brother Australia', enabled: false })
+  assert.equal(await recordAutomaticTitle({ seriesTitle: 'Big Brother', title: 'Big Brother Australia' }), false)
+  const decisions = await loadTitleVariantDecisions()
+  assert.equal(decisionOf({ decisions, seriesTitle: 'Big Brother', title: 'Big Brother Australia' }), OFF_BY_OWNER)
+})

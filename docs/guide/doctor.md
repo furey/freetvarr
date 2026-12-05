@@ -74,7 +74,7 @@ Reads Freetvarr's own record of the one-off change to the [whole-title form](/gu
 
 ## Other titles {#tvh-series-titles}
 
-Shows only when a series has nothing in the TV guide under its own titles while the guide has airings under one of its [other titles](/guide/series#other-titles-in-the-guide). It warns and names the series and the other title, such as `"Survivor" has nothing in the guide, but "Survivor Australia" does.` Freetvarr did not turn that title on itself, because one of the conditions in [Automatic switch on](/guide/series#automatic-switch-on) is false. To record the title, turn it on in the open series. A title you turned off gives no warning. While the Home notice for a title that Freetvarr turned on itself shows, the check passes and names that title.
+Shows only when a series that is recording, with a series recording that Freetvarr can change, has nothing in the TV guide under its own titles while the guide has airings under one of its [other titles](/guide/series#other-titles-in-the-guide). It warns and names the series and the other title, such as `"Survivor" has nothing in the guide, but "Survivor Australia" does.` Freetvarr did not turn that title on itself, because one of the conditions in [Automatic switch on](/guide/series#automatic-switch-on) is false. To record the title, turn it on in the open series. A title you turned off gives no warning, and closing the warning on Home turns its titles off for that series. While the Home notice for a title that Freetvarr turned on itself shows, the check passes and names that title.
 
 ## Reception {#tvh-reception}
 

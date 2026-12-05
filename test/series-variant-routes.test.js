@@ -134,3 +134,11 @@ test('POST series/title-notices/hide: hides the kind asked for, or both', async 
   await postJson('/api/series/title-notices/hide', {})
   assert.deepEqual(hidden, ['notices', 'warnings'])
 })
+
+test('POST series/title-notices/hide: closing the warnings checks the other titles again', async () => {
+  rechecks = 0
+  await postJson('/api/series/title-notices/hide', { kind: 'notices' })
+  assert.equal(rechecks, 0)
+  await postJson('/api/series/title-notices/hide', { kind: 'warnings' })
+  assert.equal(rechecks, 1)
+})

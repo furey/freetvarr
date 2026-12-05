@@ -23,8 +23,18 @@ export const recordOwnerTitleChoice = async ({ seriesTitle, title, enabled, data
   await saveDecision({ seriesTitle, title, decision: OFF_BY_OWNER, database })
 }
 
-export const recordAutomaticTitle = ({ seriesTitle, title, database = db }) =>
-  saveDecision({ seriesTitle, title, decision: TURNED_ON_AUTOMATICALLY, database })
+export const recordAutomaticTitle = ({ seriesTitle, title, database = db }) => database.transaction(async (trx) => {
+  const known = await trx('series_title_variant_decisions').where(keyColumnsOf({ seriesTitle, title })).first('decision')
+  if (known?.decision === OFF_BY_OWNER) return false
+  await saveDecision({ seriesTitle, title, decision: TURNED_ON_AUTOMATICALLY, database: trx })
+  return true
+})
+
+export const withTitleLock = (task) => {
+  const run = titleLock.then(task, task)
+  titleLock = run.catch(() => {})
+  return run
+}
 
 export const listTitleNotices = async ({ database = db, nowMs = Date.now() } = {}) => {
   const rows = await database('series_title_variant_decisions')
@@ -62,5 +72,7 @@ const parseDbTime = (value) => {
   const text = String(value || '')
   return Date.parse(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text) ? `${text.replace(' ', 'T')}Z` : text)
 }
+
+let titleLock = Promise.resolve()
 
 const DAY_MS = 24 * 60 * 60 * 1000

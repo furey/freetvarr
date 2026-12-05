@@ -10,14 +10,14 @@ import {
 } from '../src/web/series-titles.js'
 
 test('nextAiringFallbackOf: names the other title that has airings when the series has none', () => {
-  const series = { titleVariants: [{ title: 'Big Brother Australia', upcoming: 6, enabled: false }] }
+  const series = { guideUpcoming: 0, titleVariants: [{ title: 'Big Brother Australia', upcoming: 6, enabled: false }] }
   assert.equal(nextAiringFallbackOf(series), 'nothing under this title; "Big Brother Australia" has 6 airings')
-  const one = { titleVariants: [{ title: 'Big Brother Australia', upcoming: 1, enabled: false }] }
+  const one = { guideUpcoming: 0, titleVariants: [{ title: 'Big Brother Australia', upcoming: 1, enabled: false }] }
   assert.equal(nextAiringFallbackOf(one), 'nothing under this title; "Big Brother Australia" has 1 airing')
 })
 
 test('nextAiringFallbackOf: counts several other titles with airings', () => {
-  const series = { titleVariants: [
+  const series = { guideUpcoming: 0, titleVariants: [
     { title: 'Big Brother Australia', upcoming: 2, enabled: false },
     { title: 'Big Brother 2027', upcoming: 1, enabled: false },
   ] }
@@ -25,9 +25,9 @@ test('nextAiringFallbackOf: counts several other titles with airings', () => {
 })
 
 test('nextAiringFallbackOf: no other title with airings, or one already on, keeps the plain text', () => {
-  assert.equal(nextAiringFallbackOf({ titleVariants: [] }), NOTHING_IN_GUIDE)
-  assert.equal(nextAiringFallbackOf({ titleVariants: [{ title: 'Big Brother Australia', upcoming: 3, enabled: true }] }), NOTHING_IN_GUIDE)
-  assert.equal(nextAiringFallbackOf({ titleVariants: [{ title: 'Big Brother Australia', upcoming: 0, enabled: false }] }), NOTHING_IN_GUIDE)
+  assert.equal(nextAiringFallbackOf({ guideUpcoming: 0, titleVariants: [] }), NOTHING_IN_GUIDE)
+  assert.equal(nextAiringFallbackOf({ guideUpcoming: 0, titleVariants: [{ title: 'Big Brother Australia', upcoming: 3, enabled: true }] }), NOTHING_IN_GUIDE)
+  assert.equal(nextAiringFallbackOf({ guideUpcoming: 0, titleVariants: [{ title: 'Big Brother Australia', upcoming: 0, enabled: false }] }), NOTHING_IN_GUIDE)
 })
 
 test('seriesTitleNoticeTextOf: one notice names both titles; several notices give a count', () => {
@@ -65,4 +65,9 @@ test('seriesTitleBannersOf: a warning banner comes before a notice banner, and e
     warnings: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }],
   })
   assert.deepEqual(banners.map((banner) => banner.kind), ['warnings', 'notices'])
+})
+
+test('nextAiringFallbackOf: a series with airings under its own titles keeps the plain text', () => {
+  const series = { guideUpcoming: 2, titleVariants: [{ title: 'Big Brother Australia', upcoming: 6, enabled: false }] }
+  assert.equal(nextAiringFallbackOf(series), NOTHING_IN_GUIDE)
 })

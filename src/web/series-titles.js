@@ -1,6 +1,7 @@
 export const NOTHING_IN_GUIDE = 'nothing in the guide for the next 7 days'
 
 export const nextAiringFallbackOf = (series) => {
+  if (series?.guideUpcoming !== 0) return NOTHING_IN_GUIDE
   const listed = (series?.titleVariants || []).filter((variant) => !variant.enabled && variant.upcoming > 0)
   if (!listed.length) return NOTHING_IN_GUIDE
   const [first] = listed

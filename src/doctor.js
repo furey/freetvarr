@@ -26,7 +26,7 @@ import { measureJob } from './event-loop-lag.js'
 import { activity, trackJob } from './activity.js'
 import { guideFeedUrl, isGuideFeedUrl, localAddressToward, serverPort } from './guide-feed.js'
 import { readAnchorFailures } from './autorec-anchor.js'
-import { readTitleWarnings } from './auto-title-variants.js'
+import { readHealthWarnings } from './auto-title-variants.js'
 import { listTitleNotices } from './title-variant-decisions.js'
 import { syncRowOf } from './sync-history.js'
 import { labellerStatusOf } from './labeller.js'
@@ -1470,7 +1470,7 @@ const defaultDeps = () => ({
   remuxEnabled: isRemuxEnabled,
   latestSync: readLatestSync,
   anchorFailures: readAnchorFailures,
-  titleWarnings: readTitleWarnings,
+  titleWarnings: () => readHealthWarnings(),
   titleNotices: () => listTitleNotices(),
   schedulerExpression: getSchedulerExpression,
   liveEncoder: async () => null,

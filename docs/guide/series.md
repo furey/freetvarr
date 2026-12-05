@@ -144,8 +144,9 @@ The section is hidden when the guide has no other title for the series. A series
 A TV guide sometimes changes the title of a series in the middle of a season, such as `Big Brother` to `Big Brother Australia`. The series recording then matches nothing, and new episodes do not record. After each guide update, Freetvarr turns the new title on for a series when all of these are true:
 
 - The guide has no airings under the titles of the series (its name and the titles that are on) on its channels, from now to the end of the guide.
-- Exactly one other title has airings on those channels, and that title is the series title plus a country word, `Encore`, or a year, as listed above.
+- Exactly one other title has airings on those channels, and that title is the series title plus a country word or a year, as listed above. A title with `Encore` is never turned on automatically.
 - The series recorded an episode in the last `14` days.
+- The other title has an airing on the channel of one of those recordings, less than `60` minutes from the time of day of that recording. A season of `Big Brother` recorded at 19:30 on weekdays matches `Big Brother Australia` at 19:30 on Monday. `The Chase Australia` at 16:00 does not match `The Chase` recorded at 17:00.
 - You did not turn that title off for the series before.
 - The series is not paused, and you did not change its series recording in TVHeadend.
 
@@ -153,7 +154,7 @@ The title then works the same as a title you turn on yourself: TVHeadend records
 
 To undo it, turn the title off in the open series. Freetvarr keeps that choice, and it does not turn the title on again for that series.
 
-When the guide has no airings for a series but has airings under another title, and one of the other conditions is false, Freetvarr does not change the series. Home shows a warning for `14` days instead, such as `"Survivor" has nothing in the guide, but "Survivor Australia" does.`, and Health shows the same warning under **Other titles**. To record that title, turn it on in the open series. A title you turned off gives no warning. The series row also shows the other title and its number of airings, such as `nothing under this title; "Big Brother Australia" has 6 airings`, in place of **nothing in the guide for the next 7 days**.
+Freetvarr warns instead when a series is not paused, its series recording was not changed in TVHeadend, the guide has no airings for it, and the guide has airings under another title, but one of the other conditions is false. Home shows the warning for `14` days, such as `"Survivor" has nothing in the guide, but "Survivor Australia" does.`, and Health shows the same warning under **Other titles**. To record that title, turn it on in the open series. To stop the warning, close it on Home: Freetvarr keeps those titles off for that series, the same as when you turn a title off. A title you turned off gives no warning. A paused series, or a series recording you changed in TVHeadend, gives no warning. The series row also shows the other title and its number of airings, such as `nothing under this title; "Big Brother Australia" has 6 airings`, in place of **nothing in the guide for the next 7 days**.
 
 ## Series rows
 
