@@ -1528,7 +1528,9 @@ body.sheet-open {
 }
 
 body.epg-drag-lock,
-body.epg-drag-lock * {
+body.epg-drag-lock *,
+body.long-press-lock,
+body.long-press-lock * {
   user-select: none !important;
   -webkit-user-select: none !important;
   -webkit-touch-callout: none !important;

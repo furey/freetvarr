@@ -25,11 +25,13 @@ export const useLongPress = (onPress) => {
 
   const stopSwallowing = () => {
     swallowing = false
+    document.body.classList.remove(LOCK_CLASS)
     SWALLOWED_EVENTS.forEach((type) => window.removeEventListener(type, swallowEvent, true))
   }
 
   const startSwallowing = () => {
     swallowing = true
+    document.body.classList.add(LOCK_CLASS)
     clearSelection()
     SWALLOWED_EVENTS.forEach((type) => window.addEventListener(type, swallowEvent, { capture: true, passive: false }))
   }
@@ -78,6 +80,8 @@ export const useLongPress = (onPress) => {
 }
 
 const CLICK_AFTER_RELEASE_MS = 400
+
+const LOCK_CLASS = 'long-press-lock'
 
 const CANCEL_EVENTS = ['touchstart', 'gesturestart', 'scroll']
 
