@@ -30,7 +30,7 @@ export const mountSeriesVariantRoutes = ({
       const kind = req.body?.kind
       if (kind !== 'warnings') await hideNotices()
       if (kind !== 'notices') {
-        await hideWarnings()
+        await hideWarnings({ shown: Array.isArray(req.body?.warnings) ? req.body.warnings : [] })
         recheckTitles()
       }
       res.json({ ok: true })

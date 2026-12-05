@@ -5,7 +5,7 @@ export const nextAiringFallbackOf = (series) => {
   const listed = (series?.titleVariants || []).filter((variant) => !variant.enabled && variant.upcoming > 0)
   if (!listed.length) return NOTHING_IN_GUIDE
   const [first] = listed
-  if (listed.length === 1) return `nothing under this title; "${first.title}" has ${airingsOf(first.upcoming)}`
+  if (listed.length === 1) return `nothing under this title; “${first.title}” has ${airingsOf(first.upcoming)}`
   return `nothing under this title; ${listed.length} other titles have airings`
 }
 
@@ -13,7 +13,7 @@ export const seriesTitleNoticeTextOf = (notices = []) => {
   if (!notices.length) return ''
   if (notices.length === 1) {
     const [{ seriesTitle, title }] = notices
-    return `"${seriesTitle}" now also records "${title}", the guide's new title for it. Turn it off in the series.`
+    return `“${seriesTitle}” now also records “${title}”, the guide's new title for it. Turn it off in the series.`
   }
   return `${notices.length} series now also record a new title from the guide. Turn one off in the series.`
 }
@@ -25,7 +25,7 @@ export const seriesTitleWarningTextOf = (warnings = []) => {
   }
   const [{ seriesTitle, titles }] = warnings
   const fix = titles.length === 1 ? 'Turn that title on in the series to record it.' : 'Turn the right title on in the series to record it.'
-  return `"${seriesTitle}" has nothing in the guide, but ${quotedListOf(titles)} ${titles.length === 1 ? 'does' : 'do'}. ${fix}`
+  return `“${seriesTitle}” has nothing in the guide, but ${quotedListOf(titles)} ${titles.length === 1 ? 'does' : 'do'}. ${fix}`
 }
 
 export const seriesTitleBannersOf = ({ notices = [], warnings = [] } = {}) => [
@@ -36,7 +36,7 @@ export const seriesTitleBannersOf = ({ notices = [], warnings = [] } = {}) => [
 export const AUTOMATIC_TITLE_NOTE = 'Turned on automatically: the guide uses this title now'
 
 const quotedListOf = (titles) => {
-  const quoted = titles.map((title) => `"${title}"`)
+  const quoted = titles.map((title) => `“${title}”`)
   if (quoted.length < 2) return quoted.join('')
   return `${quoted.slice(0, -1).join(', ')}${quoted.length > 2 ? ',' : ''} and ${quoted.at(-1)}`
 }

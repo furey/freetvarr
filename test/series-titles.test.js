@@ -11,9 +11,9 @@ import {
 
 test('nextAiringFallbackOf: names the other title that has airings when the series has none', () => {
   const series = { guideUpcoming: 0, titleVariants: [{ title: 'Big Brother Australia', upcoming: 6, enabled: false }] }
-  assert.equal(nextAiringFallbackOf(series), 'nothing under this title; "Big Brother Australia" has 6 airings')
+  assert.equal(nextAiringFallbackOf(series), 'nothing under this title; “Big Brother Australia” has 6 airings')
   const one = { guideUpcoming: 0, titleVariants: [{ title: 'Big Brother Australia', upcoming: 1, enabled: false }] }
-  assert.equal(nextAiringFallbackOf(one), 'nothing under this title; "Big Brother Australia" has 1 airing')
+  assert.equal(nextAiringFallbackOf(one), 'nothing under this title; “Big Brother Australia” has 1 airing')
 })
 
 test('nextAiringFallbackOf: counts several other titles with airings', () => {
@@ -34,7 +34,7 @@ test('seriesTitleNoticeTextOf: one notice names both titles; several notices giv
   assert.equal(seriesTitleNoticeTextOf([]), '')
   assert.equal(
     seriesTitleNoticeTextOf([{ seriesTitle: 'Big Brother', title: 'Big Brother Australia' }]),
-    '"Big Brother" now also records "Big Brother Australia", the guide\'s new title for it. Turn it off in the series.',
+    '“Big Brother” now also records “Big Brother Australia”, the guide\'s new title for it. Turn it off in the series.',
   )
   assert.equal(
     seriesTitleNoticeTextOf([{ seriesTitle: 'A', title: 'A Australia' }, { seriesTitle: 'B', title: 'B 2027' }]),
@@ -46,11 +46,11 @@ test('seriesTitleWarningTextOf: one warning names the series, the other title, a
   assert.equal(seriesTitleWarningTextOf([]), '')
   assert.equal(
     seriesTitleWarningTextOf([{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }]),
-    '"Survivor" has nothing in the guide, but "Survivor Australia" does. Turn that title on in the series to record it.',
+    '“Survivor” has nothing in the guide, but “Survivor Australia” does. Turn that title on in the series to record it.',
   )
   assert.equal(
     seriesTitleWarningTextOf([{ seriesTitle: 'Big Brother', titles: ['Big Brother Australia', 'Big Brother 2027'] }]),
-    '"Big Brother" has nothing in the guide, but "Big Brother Australia" and "Big Brother 2027" do. Turn the right title on in the series to record it.',
+    '“Big Brother” has nothing in the guide, but “Big Brother Australia” and “Big Brother 2027” do. Turn the right title on in the series to record it.',
   )
   assert.equal(
     seriesTitleWarningTextOf([{ seriesTitle: 'A', titles: ['A Australia'] }, { seriesTitle: 'B', titles: ['B 2027'] }]),

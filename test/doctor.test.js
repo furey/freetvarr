@@ -1088,7 +1088,7 @@ test('disk.free: under the hard minimum still fails', async () => {
 test('seriesTitlesCheck: a series with nothing under its own title warns and links to the series', () => {
   const check = seriesTitlesCheck({ warnings: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }] })
   assert.equal(check.status, 'warn')
-  assert.equal(check.detail, '"Survivor" has nothing in the guide, but "Survivor Australia" does.')
+  assert.equal(check.detail, '“Survivor” has nothing in the guide, but “Survivor Australia” does.')
   assert.equal(check.fix, 'Turn that title on in the series to record it.')
   assert.equal(check.action.href, '#/settings/system/series')
 })
@@ -1096,6 +1096,15 @@ test('seriesTitlesCheck: a series with nothing under its own title warns and lin
 test('seriesTitlesCheck: an automatic switch on passes with its notice, and nothing to say hides the check', () => {
   const check = seriesTitlesCheck({ notices: [{ seriesTitle: 'Big Brother', title: 'Big Brother Australia' }] })
   assert.equal(check.status, 'pass')
-  assert.equal(check.detail, '"Big Brother" now also records "Big Brother Australia", the guide\'s new title for it.')
+  assert.equal(check.detail, '“Big Brother” now also records “Big Brother Australia”, the guide\'s new title for it.')
   assert.equal(seriesTitlesCheck({}).status, 'hidden')
+})
+
+test('runDoctor: the other titles warning sits with the guide checks', async () => {
+  const now = Date.now()
+  const titleWarnings = async () => [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }]
+  const check = byId(await runAgainst({ routes: healthyRoutes({ now }), now, titleWarnings }))['guide.other-titles']
+  assert.equal(check.group, 'guide')
+  assert.equal(check.title, 'Other titles')
+  assert.equal(check.status, 'warn')
 })

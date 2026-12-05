@@ -25,6 +25,8 @@ export const loadSeriesTitleNotices = async () => {
 }
 
 export const hideSeriesTitleNotices = async (kind) => {
+  const shown = seriesTitleNotices.value[kind]
   seriesTitleNotices.value = { ...seriesTitleNotices.value, [kind]: [] }
-  await api('POST', '/api/series/title-notices/hide', { kind }).catch(() => {})
+  const body = kind === 'warnings' ? { kind, warnings: shown } : { kind }
+  await api('POST', '/api/series/title-notices/hide', body).catch(() => {})
 }

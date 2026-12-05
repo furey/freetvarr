@@ -39,7 +39,7 @@ before(async () => {
     loadNotices: async () => [{ seriesTitle: 'Big Brother', title: 'Big Brother Australia' }],
     loadWarnings: async () => [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }],
     hideNotices: async () => { hidden.push('notices') },
-    hideWarnings: async () => { hidden.push('warnings') },
+    hideWarnings: async ({ shown }) => { hidden.push(['warnings', shown]) },
     setVariant: (args) => setSeriesTitleVariant({
       ...args,
       loadRules: async () => rules,
@@ -123,16 +123,17 @@ test('GET series/title-notices: returns the Home notices and the Home warnings',
   })
 })
 
-test('POST series/title-notices/hide: hides the kind asked for, or both', async () => {
+test('POST series/title-notices/hide: hides the kind asked for, or both, passing on the warnings Home showed', async () => {
   hidden.length = 0
-  await postJson('/api/series/title-notices/hide', { kind: 'warnings' })
-  assert.deepEqual(hidden, ['warnings'])
+  const shown = [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }]
+  await postJson('/api/series/title-notices/hide', { kind: 'warnings', warnings: shown })
+  assert.deepEqual(hidden, [['warnings', shown]])
   hidden.length = 0
   await postJson('/api/series/title-notices/hide', { kind: 'notices' })
   assert.deepEqual(hidden, ['notices'])
   hidden.length = 0
   await postJson('/api/series/title-notices/hide', {})
-  assert.deepEqual(hidden, ['notices', 'warnings'])
+  assert.deepEqual(hidden, ['notices', ['warnings', []]])
 })
 
 test('POST series/title-notices/hide: closing the warnings checks the other titles again', async () => {

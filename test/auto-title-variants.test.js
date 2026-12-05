@@ -175,6 +175,7 @@ const runCheck = ({ series, recentRecordings = BIG_BROTHER_RECORDINGS, airings =
     loadRecordings: async () => recentRecordings,
     loadDecisions: async () => decisions[Math.min(calls.decisionReads++, decisions.length - 1)],
     turnOnTitle: turnOnTitle ?? (async (args) => calls.turnedOn.push(args)),
+    loadRules: async () => [],
     recordAutomatic: async (args) => calls.automatic.push(args),
     loadWarnings: async () => previousWarnings,
     saveWarnings: async (warnings) => { calls.warnings = warnings },
@@ -243,12 +244,12 @@ test('check: a warning seen before keeps its first-seen time and its hidden stat
   assert.deepEqual(calls.warnings, [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'], firstSeenAt: earlier, lastSeenAt: NOW, hidden: true, active: true }])
 })
 
-test('warningsToKeepOf: a dropped warning is kept inactive for 14 days, so it stays hidden when it comes back', () => {
+test('warningsToKeepOf: a dropped warning is kept inactive for 14 days, and shows again when it comes back', () => {
   const hidden = { seriesTitle: 'Survivor', titles: ['Survivor Australia'], firstSeenAt: NOW - 2 * DAY_MS, lastSeenAt: NOW - DAY_MS, hidden: true, active: true }
   const kept = warningsToKeepOf({ warnings: [], previous: [hidden], nowMs: NOW })
   assert.deepEqual(kept, [{ ...hidden, active: false }])
-  const back = warningsToKeepOf({ warnings: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }], previous: kept, nowMs: NOW })
-  assert.equal(back[0].hidden, true)
+  const [back] = warningsToKeepOf({ warnings: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }], previous: kept, nowMs: NOW })
+  assert.deepEqual(back, { seriesTitle: 'Survivor', titles: ['Survivor Australia'], firstSeenAt: NOW, lastSeenAt: NOW, hidden: false, active: true })
   assert.deepEqual(warningsToKeepOf({ warnings: [], previous: [{ ...hidden, lastSeenAt: NOW - 15 * DAY_MS }], nowMs: NOW }), [])
 })
 
@@ -269,17 +270,53 @@ test('homeWarningsOf and healthWarningsOf: only active warnings the owner did no
   assert.deepEqual(healthWarningsOf([warning({ hidden: true }), warning({ active: false })]), [])
 })
 
-test('hideTitleWarnings: turns each warned title off for its series and marks every warning hidden', async () => {
+const storedWarning = (seriesTitle, titles, overrides = {}) => ({ seriesTitle, titles, firstSeenAt: NOW, hidden: false, active: true, ...overrides })
+
+const hideWith = async ({ stored, shown }) => {
   const saved = []
   const choices = []
   await hideTitleWarnings({
-    read: async () => [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'], firstSeenAt: NOW, hidden: false, active: true }],
+    shown,
+    read: async () => stored,
     save: async (key, value) => saved.push([key, JSON.parse(value)]),
     recordChoice: async (choice) => choices.push(choice),
     lock: (task) => task(),
   })
+  return { saved, choices }
+}
+
+test('hideTitleWarnings: turns off and hides only the warnings Home showed', async () => {
+  const survivor = storedWarning('Survivor', ['Survivor Australia'])
+  const chase = storedWarning('The Chase', ['The Chase Australia'])
+  const { saved, choices } = await hideWith({ stored: [survivor, chase], shown: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }] })
   assert.deepEqual(choices, [{ seriesTitle: 'Survivor', title: 'Survivor Australia', enabled: false }])
-  assert.deepEqual(saved, [['series_title_warnings', [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'], firstSeenAt: NOW, hidden: true, active: true }]]])
+  assert.deepEqual(saved, [['series_title_warnings', [{ ...survivor, hidden: true }, chase]]])
+})
+
+test('hideTitleWarnings: an inactive warning, a changed title list, or nothing shown changes nothing', async () => {
+  const inactive = await hideWith({ stored: [storedWarning('Survivor', ['Survivor Australia'], { active: false })], shown: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }] })
+  assert.deepEqual(inactive, { saved: [], choices: [] })
+  const changed = await hideWith({ stored: [storedWarning('Survivor', ['Survivor Australia', 'Survivor 2027'])], shown: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }] })
+  assert.deepEqual(changed, { saved: [], choices: [] })
+  const none = await hideWith({ stored: [storedWarning('Survivor', ['Survivor Australia'])], shown: [] })
+  assert.deepEqual(none, { saved: [], choices: [] })
+})
+
+test('check: a title already on every rule of the series is not turned on or marked automatic', async () => {
+  const { calls } = await runCheck({
+    series: [seriesNamed('Big Brother')],
+    loadRules: async () => [{ titleVariants: ['Big Brother Australia'] }, { titleVariants: ['big brother australia'] }],
+  })
+  assert.deepEqual(calls.turnedOn, [])
+  assert.deepEqual(calls.automatic, [])
+})
+
+test('check: a title on only some rules is still turned on', async () => {
+  const { calls } = await runCheck({
+    series: [seriesNamed('Big Brother')],
+    loadRules: async () => [{ titleVariants: ['Big Brother Australia'] }, { titleVariants: [] }],
+  })
+  assert.equal(calls.turnedOn.length, 1)
 })
 
 test('checkSeriesTitleVariantsQuietly: a check asked for during a run runs once more after it, with the latest guide', async () => {

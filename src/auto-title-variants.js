@@ -1,7 +1,7 @@
 import { getSetting, setSetting } from './db.js'
 import { guideAiringsOf, listGuideAirings, onGuideLoaded, setSeriesTitleVariant } from './epg.js'
 import { getSeries } from './series.js'
-import { listRecordedAirings } from './tvheadend.js'
+import { listRecordedAirings, listSeriesRules } from './tvheadend.js'
 import { isTvheadendUnconfigured } from './tvheadend-unconfigured.js'
 import { isVariantTitle } from './title-variants.js'
 import {
@@ -44,6 +44,7 @@ export const checkSeriesTitleVariants = async ({
   loadRecordings = listRecordedAirings,
   loadDecisions = loadTitleVariantDecisions,
   turnOnTitle = setSeriesTitleVariant,
+  loadRules = listSeriesRules,
   recordAutomatic = recordAutomaticTitle,
   loadWarnings = readTitleWarnings,
   saveWarnings = saveTitleWarnings,
@@ -62,7 +63,7 @@ export const checkSeriesTitleVariants = async ({
   const turnedOn = []
   const warnings = [...plan.warnings]
   for (const change of plan.turnOn) {
-    const outcome = await lock(() => turnOnUnlessOff({ change, loadDecisions, turnOnTitle, recordAutomatic, log }))
+    const outcome = await lock(() => turnOnUnlessOff({ change, loadDecisions, loadRules, turnOnTitle, recordAutomatic, log }))
     if (outcome === TURNED_ON) turnedOn.push(change)
     if (outcome === FAILED) warnings.push({ seriesTitle: change.seriesTitle, titles: [change.title] })
   }
@@ -110,7 +111,8 @@ export const healthWarningsOf = (warnings = []) => warnings
 export const warningsToKeepOf = ({ warnings = [], previous = [], nowMs = Date.now() }) => {
   const current = warnings.map((warning) => {
     const known = previous.find((old) => isSameWarning(old, warning))
-    return { ...warning, firstSeenAt: known?.firstSeenAt ?? nowMs, lastSeenAt: nowMs, hidden: known?.hidden ?? false, active: true }
+    if (!known || known.active === false) return { ...warning, firstSeenAt: nowMs, lastSeenAt: nowMs, hidden: false, active: true }
+    return { ...warning, firstSeenAt: known.firstSeenAt, lastSeenAt: nowMs, hidden: Boolean(known.hidden), active: true }
   })
   const dropped = previous
     .filter((old) => !warnings.some((warning) => isSameWarning(old, warning)))
@@ -127,17 +129,19 @@ export const listHomeWarnings = async ({ nowMs = Date.now(), read = readTitleWar
   homeWarningsOf({ warnings: await read(), nowMs })
 
 export const hideTitleWarnings = async ({
+  shown = [],
   read = readTitleWarnings,
   save = setSetting,
   recordChoice = recordOwnerTitleChoice,
   lock = withTitleLock,
 } = {}) => lock(async () => {
   const warnings = await read()
-  if (!warnings.length) return
-  for (const warning of warnings.filter((one) => one.active !== false && !one.hidden)) {
+  const closed = warnings.filter((warning) => warning.active !== false && shown.some((one) => isSameWarning(one, warning)))
+  if (!closed.length) return
+  for (const warning of closed) {
     for (const title of warning.titles) await recordChoice({ seriesTitle: warning.seriesTitle, title, enabled: false })
   }
-  await save(TITLE_WARNINGS_KEY, JSON.stringify(warnings.map((warning) => ({ ...warning, hidden: true }))))
+  await save(TITLE_WARNINGS_KEY, JSON.stringify(warnings.map((warning) => (closed.includes(warning) ? { ...warning, hidden: true } : warning))))
 })
 
 export const isEncoreTitle = ({ title, candidate }) => {
@@ -156,9 +160,10 @@ export const keepsTheSlot = ({ series, title, airings = [], recentRecordings = [
       && minutesApart(minuteOfDay(recording.startDate), minuteOfDay(airing.start)) < SLOT_WINDOW_MINUTES))
 }
 
-const turnOnUnlessOff = async ({ change, loadDecisions, turnOnTitle, recordAutomatic, log }) => {
+const turnOnUnlessOff = async ({ change, loadDecisions, loadRules, turnOnTitle, recordAutomatic, log }) => {
   const decisions = await loadDecisions()
   if (decisionOf({ decisions, seriesTitle: change.seriesTitle, title: change.title }) === OFF_BY_OWNER) return SKIPPED
+  if (await isOnEveryRule({ change, loadRules })) return SKIPPED
   const saved = await turnOnTitle({ seriesLinkIds: change.seriesLinkIds, variant: change.title, enabled: true })
     .then(() => true, (err) => {
       log.warn(`[rules] could not turn on the other title "${change.title}" for series "${change.seriesTitle}": ${err.message}`)
@@ -171,7 +176,15 @@ const turnOnUnlessOff = async ({ change, loadDecisions, turnOnTitle, recordAutom
   return TURNED_ON
 }
 
-const isSameWarning = (a, b) => a.seriesTitle === b.seriesTitle && a.titles.join('|') === b.titles.join('|')
+const isOnEveryRule = async ({ change, loadRules }) => {
+  const rules = await loadRules({ seriesLinkIds: change.seriesLinkIds }).catch(() => [])
+  const key = change.title.toLowerCase()
+  return rules.length > 0 && rules.every((rule) => (rule.titleVariants || []).some((title) => title.toLowerCase() === key))
+}
+
+const isSameWarning = (a, b) => a?.seriesTitle === b?.seriesTitle
+  && Array.isArray(a?.titles) && Array.isArray(b?.titles)
+  && a.titles.join('|') === b.titles.join('|')
 
 const seriesWithAirings = ({ airings, guide }) => getSeries({
   loadAirings: async () => airings,

@@ -303,8 +303,8 @@ const LATER_CHECKS = [
     },
   },
   {
-    id: 'tvh.series-titles',
-    group: 'tvheadend',
+    id: 'guide.other-titles',
+    group: 'guide',
     title: 'Other titles',
     doc: 'guide/series#other-titles-in-the-guide',
     run: async (ctx) => seriesTitlesCheck({
@@ -808,7 +808,7 @@ export const seriesTitlesCheck = ({ warnings = [], notices = [] }) => {
   if (notices.length) {
     return {
       status: 'pass',
-      detail: notices.map(({ seriesTitle, title }) => `"${seriesTitle}" now also records "${title}", the guide's new title for it.`).join(' '),
+      detail: notices.map(({ seriesTitle, title }) => `“${seriesTitle}” now also records “${title}”, the guide's new title for it.`).join(' '),
       action: OPEN_SERIES,
     }
   }
@@ -816,7 +816,7 @@ export const seriesTitlesCheck = ({ warnings = [], notices = [] }) => {
 }
 
 const titleWarningSentenceOf = ({ seriesTitle, titles }) =>
-  `"${seriesTitle}" has nothing in the guide, but ${joinAnd(titles.map((title) => `"${title}"`))} ${titles.length === 1 ? 'does' : 'do'}.`
+  `“${seriesTitle}” has nothing in the guide, but ${joinAnd(titles.map((title) => `“${title}”`))} ${titles.length === 1 ? 'does' : 'do'}.`
 
 export const snapshotCheck = (snapshot) => {
   if (!snapshot) return { status: HIDDEN }

@@ -2835,7 +2835,7 @@ table.recordings-table tbody td {
   background: rgba(11, 17, 23, 0.45);
 }
 
-.series-table .series-next { color: var(--color-text-soft); }
+.series-table .series-next { color: var(--color-text-soft); text-wrap: pretty; }
 .title-match-table { margin-block-end: 0.25rem; }
 .series-saves-to { overflow-wrap: anywhere; }
 .series-table .series-row .rec-actions { flex-wrap: nowrap; }

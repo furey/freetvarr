@@ -72,10 +72,6 @@ Counts TVHeadend's channels. It fails at `0` (the **Channels** step of [setup](/
 
 Reads Freetvarr's own record of the one-off change to the [whole-title form](/guide/series#how-a-series-recording-works) of the series recordings it made. It warns when TVHeadend did not save that change for a series recording, and names the series. That series recording keeps its old title and can still record longer titles that contain it. Freetvarr tries again after the next sync; if the warning stays, the Freetvarr log has the TVHeadend error (`[rules] could not change the title`).
 
-## Other titles {#tvh-series-titles}
-
-Shows only when a series that is recording, with a series recording that Freetvarr can change, has nothing in the TV guide under its own titles while the guide has airings under one of its [other titles](/guide/series#other-titles-in-the-guide). It warns and names the series and the other title, such as `"Survivor" has nothing in the guide, but "Survivor Australia" does.` Freetvarr did not turn that title on itself, because one of the conditions in [Automatic switch on](/guide/series#automatic-switch-on) is false. To record the title, turn it on in the open series. A title you turned off gives no warning, and closing the warning on Home turns its titles off for that series. While the Home notice for a title that Freetvarr turned on itself shows, the check passes and names that title.
-
 ## Reception {#tvh-reception}
 
 Shows only when a channel has [reception problems](/guide/hardware-requirements#reception-in-recordings) on `2` or more days in the last `7` days, counted in Freetvarr's time zone. It warns and names each such channel. Check the tuner's signal readings for that channel, then the aerial lead and its plugs.
@@ -118,6 +114,10 @@ It warns when:
 - The first source (Freeview in Australia and New Zealand) is degraded.
 - You chose a source, for all channels or for one channel, and that source is degraded. **Switch to Automatic** sets **Use first** to **Automatic** and removes the pins to degraded sources.
 - You confirmed the merged guide, but the TVHeadend XMLTV URL grabber no longer reads the Freetvarr address. Running the **Guide** step of setup again with another address does this.
+
+## Other titles {#guide-other-titles}
+
+Shows only when a series that is recording, with a series recording that Freetvarr can change, has nothing in the TV guide under its own titles while the guide has airings under one of its [other titles](/guide/series#other-titles-in-the-guide). It warns and names the series and the other title, such as `“Survivor” has nothing in the guide, but “Survivor Australia” does.` Freetvarr did not turn that title on itself, because one of the conditions in [Automatic switch on](/guide/series#automatic-switch-on) is false. To record the title, turn it on in the open series. A title you turned off gives no warning. Closing the same warning on Home turns off the titles that warning names, for that series, and the check stops warning about them. Closing a warning on Home does not change titles that Home did not show. While the Home notice for a title that Freetvarr turned on itself shows, the check passes and names that title.
 
 ## Recordings folder {#paths-recordings}
 
