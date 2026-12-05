@@ -44,14 +44,14 @@ To watch live TV only, the tuner and a free player app are enough; the drive and
 
 ## What the Fetch box did
 
-Path 1 and Path 2 in the table are the routes this guide covers: Path 1 is for watching live TV only, and Path 2 also records. [Two paths](#two-paths) compares them.
+[Path 1](#path-1-watch-only) and [Path 2](#path-2-watch-and-record) in the table are the routes this guide covers: Path 1 is for watching live TV only, and Path 2 also records. [Two paths](#two-paths) compares them.
 
-| Job                 | Fetch box                          | Replacement                                                                     |
-| ------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
-| Live free-to-air TV | Fetch's guide and remote           | A network tuner and its free app (Path 1), or Freetvarr in any browser (Path 2) |
-| Recording           | Mighty only, to its own hard drive | TVHeadend, free recording software, on an always-on computer (Path 2)           |
-| 7-day guide         | Fetch's cloud                      | A free online guide for your city, loaded into TVHeadend (Path 2)               |
-| Streaming apps      | Netflix, Stan, Disney+, and others | The apps on your smart TV, or a streaming stick ([FAQ](#streaming-apps))        |
+| Job                 | Fetch box                          | Replacement                                                                                                                       |
+| ------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Live free-to-air TV | Fetch's guide and remote           | A network tuner and its free app ([Path 1](#path-1-watch-only)), or Freetvarr in any browser ([Path 2](#path-2-watch-and-record)) |
+| Recording           | Mighty only, to its own hard drive | TVHeadend, free recording software, on an always-on computer ([Path 2](#path-2-watch-and-record))                                 |
+| 7-day guide         | Fetch's cloud                      | A free online guide for your city, loaded into TVHeadend ([Path 2](#path-2-watch-and-record))                                     |
+| Streaming apps      | Netflix, Stan, Disney+, and others | The apps on your smart TV, or a streaming stick ([FAQ](#streaming-apps))                                                          |
 
 Fetch's paid channel packs and streamed international channels have no free replacement. See [Channel packs](#channel-packs).
 
@@ -93,16 +93,16 @@ Fetch's own offer is a new Fetch box, which needs a Fetch Access subscription at
 
 ## Two paths
 
-Both paths start with the same network tuner: a small box that takes your aerial lead and sends live TV over your home network. Pick the path that fits you. You can start with Path 1 and add Path 2 later with the same tuner.
+Both paths start with the same network tuner: a small box that takes your aerial lead and sends live TV over your home network. Pick the path that fits you. You can start with [Path 1](#path-1-watch-only) and add [Path 2](#path-2-watch-and-record) later with the same tuner.
 
 The first path needs no technical skill. The second path means installing and setting up software on a computer; if you have never done that, ask a friend who has.
 
-|                  | Path 1: Watch only                  | Path 2: Watch and record                                                                          |
-| ---------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Cost             | about `A$280–400` once              | about `A$600–1,400` once, or the tuner alone if you already own an always-on computer             |
-| What you get     | Live TV on TVs, tablets, and phones | Everything in Path 1, plus a 7-day guide, recordings to watch on your TV, and optional ad removal |
-| Your time        | about `30 minutes`                  | `1–2` evenings                                                                                    |
-| Needs a computer | No                                  | Yes, one that stays on: a NAS (a home storage box) or a mini PC (a small desktop computer)        |
+|                  | Path 1: Watch only                  | Path 2: Watch and record                                                                                                |
+| ---------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Cost             | about `A$280–400` once              | about `A$600–1,400` once, or the tuner alone if you already own an always-on computer                                   |
+| What you get     | Live TV on TVs, tablets, and phones | Everything in [Path 1](#path-1-watch-only), plus a 7-day guide, recordings to watch on your TV, and optional ad removal |
+| Your time        | about `30 minutes`                  | `1–2` evenings                                                                                                          |
+| Needs a computer | No                                  | Yes, one that stays on: a NAS (a home storage box) or a mini PC (a small desktop computer)                              |
 
 On cost alone, paying the levy or buying a new Fetch box can come out cheaper. [Staying with Fetch](#staying-with-fetch) has the numbers.
 
@@ -112,9 +112,9 @@ Some households leaving Fetch report two other routes: a smart TV that records f
 
 Buy a network tuner, plug in the aerial lead and a network cable from your router, and install an app that plays live TV from the tuner on your TV, tablet, or phone (e.g. the HDHomeRun app, [Kodi](https://kodi.tv/), or [VLC](https://www.videolan.org/vlc/)). The HDHomeRun app is an easy place to start: it finds the tuner on its own and shows every free-to-air channel with a short TV guide. SiliconDust, the company that makes HDHomeRun tuners, [lists the app](https://www.silicondust.com/hdhomerun/) for iPhone and iPad, Android, Apple TV, Google TV and Android TV, Fire TV, Roku, Xbox, Windows, macOS, and Linux. The app is free, and it can pause and rewind live TV with no subscription.
 
-Add Path 2 later and the TV apps also get its 7-day guide: Freetvarr shows the addresses to copy into Jellyfin or Kodi ([TV apps](/guide/tv-apps)). Members report that with a guide from another source, Jellyfin showed no programmes until they matched each guide channel to a tuner channel by hand in Jellyfin's TV guide settings.
+Add [Path 2](#path-2-watch-and-record) later and the TV apps also get its 7-day guide: Freetvarr shows the addresses to copy into Jellyfin or Kodi ([TV apps](/guide/tv-apps)). Members report that with a guide from another source, Jellyfin showed no programmes until they matched each guide channel to a tuner channel by hand in Jellyfin's TV guide settings.
 
-SiliconDust also sells a recording service, its [DVR service](https://info.hdhomerun.com/info/dvr), that works in Australia. Series recording and the longer TV guide cost `US$35` a year, and the service needs a storage device to record to. Path 2 records with no subscription.
+SiliconDust also sells a recording service, its [DVR service](https://info.hdhomerun.com/info/dvr), that works in Australia. Series recording and the longer TV guide cost `US$35` a year, and the service needs a storage device to record to. [Path 2](#path-2-watch-and-record) records with no subscription.
 
 ### Path 2: Watch and record
 
@@ -183,7 +183,7 @@ Buy only a `DT` model. Anything with `US` in the model number, any Flex Duo, and
 
 ### Path 2 shopping
 
-Everything in Path 1, plus an always-on computer and somewhere to store recordings:
+Everything in [Path 1](#path-1-shopping), plus an always-on computer and somewhere to store recordings:
 
 | Item                                     | Why                                                                                                                                                          | Price                  | Where to buy                                                                                                                                                               |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -292,7 +292,7 @@ The files play in VLC (a free video player). To make MP4 files for other players
 
 ## Adding recordings to your media library
 
-On Path 2, your media library (e.g. Plex, Jellyfin, or Kodi) shows your Fetch recordings next to your new ones. This works the same for recordings saved with the desktop app and with the command line. With **Names for Plex, Jellyfin or Kodi** turned on in the app, or `--for-plex` on the command line, the files get the names a media library expects: a folder for each show, a `Season` folder inside it, and file names that end with the season and episode (e.g. `Gogglebox Australia/Season 20/Gogglebox Australia - S20E08.ts`). You do not rename anything.
+On [Path 2](#path-2-watch-and-record), your media library (e.g. Plex, Jellyfin, or Kodi) shows your Fetch recordings next to your new ones. This works the same for recordings saved with the desktop app and with the command line. With **Names for Plex, Jellyfin or Kodi** turned on in the app, or `--for-plex` on the command line, the files get the names a media library expects: a folder for each show, a `Season` folder inside it, and file names that end with the season and episode (e.g. `Gogglebox Australia/Season 20/Gogglebox Australia - S20E08.ts`). You do not rename anything.
 
 Once the NAS and Freetvarr are set up (steps 5–7 of [Setting up](#setting-up)), open the NAS's shared folder from your computer (File Explorer on Windows, Finder on a Mac). Drag each folder out of the folder you saved to (`Fetch recordings` from the app, or `fetch-recordings` from the command line) into one of the folders inside Freetvarr's `media` folder. The install script creates it at `freetvarr/data/media`, with a `tv` and a `one-offs` folder inside:
 
@@ -510,7 +510,7 @@ Do these in order. The times are for someone doing it the first time.
 1. **[Save your Fetch recordings](#saving-your-fetch-recordings)**. `10 minutes` with the app, plus a few hours of copying.
 2. **Order the tuner** ([Shopping list](#shopping-list)). `10 minutes`, then about a week for delivery.
 3. **Wire the tuner** ([Hardware requirements](/guide/hardware-requirements)). Move the aerial lead from the Fetch box to the tuner, through the adapter, and plug the tuner into your router. `15 minutes`.
-4. **Path 1 stops here**: install a player app (e.g. the HDHomeRun app) and watch live TV. `10 minutes`.
+4. **[Path 1](#path-1-watch-only) stops here**: install a player app (e.g. the HDHomeRun app) and watch live TV. `10 minutes`.
 5. **Set up the NAS or mini PC**, and install Docker (on most NAS units, Docker is an app in the vendor's app store). `1–2 hours`.
 6. **Install Freetvarr** ([Getting started](/guide/getting-started)). The install script also installs TVHeadend. To get Plex as well, add your Plex claim code before you run it ([No Plex yet?](/guide/plex#no-plex-yet)). If you already run TVHeadend or Plex, Freetvarr connects to them instead ([An existing TVHeadend](/guide/getting-started#an-existing-tvheadend)). `15–30 minutes`.
 7. **Run the Freetvarr [setup](/guide/getting-started#_2-run-setup)**. It secures TVHeadend, scans for channels, loads the TV guide, sets the recording folders, and creates your Plex libraries. `30–60 minutes`.
@@ -574,7 +574,7 @@ Fetch's paid channel packs and its streamed international channels belong to Fet
 
 ### A NAS
 
-You need one only for Path 2. Path 1 needs no computer at all. For Path 2, an always-on computer that runs Docker does the job, such as a NAS, a mini PC, or an old PC with Linux. A NAS is a handy choice because it also stores the recordings.
+You need one only for [Path 2](#path-2-watch-and-record). [Path 1](#path-1-watch-only) needs no computer at all. For Path 2, an always-on computer that runs Docker does the job, such as a NAS, a mini PC, or an old PC with Linux. A NAS is a handy choice because it also stores the recordings.
 
 ### Watching away from home
 
@@ -602,7 +602,7 @@ A new Fetch box can also come out cheaper than either path. Fetch's prices from 
 
 Every new box needs Fetch Access at `A$4.99` a month (`A$59.88` a year). With the Mighty Gen 4 Pro, Fetch also sells Fetch Access for Life: a one-off `A$250` instead of the monthly fee, for as long as the Fetch account stays active. Fetch Access includes Movie Box, 30+ streamed channels, and games; apps such as Netflix cost extra. Gen 3 owners who buy the Mini also get `A$29.94` of credit, which is six months of Fetch Access. The offer ended on `31 October 2026`; check Fetch's store for what it offers now.
 
-Path 1 costs about `A$280–400` once, about the same as a Mini over three years. Path 2 costs about `A$600–1,400` once, so a Mighty can cost less than a new NAS and drive. After three years, a Fetch box still costs `A$59.88` a year, and the tuner route has no ongoing fee.
+[Path 1](#path-1-watch-only) costs about `A$280–400` once, about the same as a Mini over three years. [Path 2](#path-2-watch-and-record) costs about `A$600–1,400` once, so a Mighty can cost less than a new NAS and drive. After three years, a Fetch box still costs `A$59.88` a year, and the tuner route has no ongoing fee.
 
 The tuner route gets you control: you own the hardware and the recordings, and no company can charge a levy, remove an app, or switch the box off. The way Fetch brought in the levy has annoyed enough people that some will gladly pay a bit more for that.
 
