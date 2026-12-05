@@ -3,7 +3,7 @@ import path from 'path'
 import express from 'express'
 import { cacheControlFor, stampAssetUrls, stampIndexHtml } from './build-id.js'
 
-export const webAssets = async ({ webRoot, build, nodeModules, pageHealth = async () => null, pageTimeZone = () => null, pageGuideNotice = () => null, pageSeriesNotices = async () => [] }) => {
+export const webAssets = async ({ webRoot, build, nodeModules, pageHealth = async () => null, pageTimeZone = () => null, pageGuideNotice = () => null, pageSeriesNotices = async () => null }) => {
   const preloads = await staticImportGraph({ webRoot, entry: BOOT_MODULE })
   const cacheControlOf = (req) => cacheControlFor({ requestedBuild: req.query.v, build })
   const router = express.Router({ caseSensitive: true })
@@ -16,7 +16,7 @@ export const webAssets = async ({ webRoot, build, nodeModules, pageHealth = asyn
     const [html, health, seriesNotices] = await Promise.all([
       fs.readFile(path.join(webRoot, 'index.html'), 'utf8'),
       pageHealth().catch(() => null),
-      Promise.resolve().then(pageSeriesNotices).catch(() => []),
+      Promise.resolve().then(pageSeriesNotices).catch(() => null),
     ])
     res.setHeader('Cache-Control', 'no-cache')
     const stamped = stampIndexHtml({ html, build, preloads })
@@ -58,7 +58,7 @@ export const withGuideNoticeMeta = ({ html, notice }) => (notice
   ? html.replace(CHARSET_META, () => `${CHARSET_META}\n    <meta name="freetvarr-guide-notice" content="${attributeOf(JSON.stringify(notice))}" />`)
   : html)
 
-export const withSeriesNoticesMeta = ({ html, notices }) => (notices?.length
+export const withSeriesNoticesMeta = ({ html, notices }) => (notices?.notices?.length || notices?.warnings?.length
   ? html.replace(CHARSET_META, () => `${CHARSET_META}\n    <meta name="freetvarr-series-notices" content="${attributeOf(JSON.stringify(notices))}" />`)
   : html)
 

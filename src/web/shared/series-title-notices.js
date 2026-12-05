@@ -1,12 +1,18 @@
 import { ref } from '/vendor/vue.esm-browser.prod.js'
 import { api } from '/shared/api.js'
 
+const EMPTY = { notices: [], warnings: [] }
+
+const listsOf = (value) => ({
+  notices: Array.isArray(value?.notices) ? value.notices : [],
+  warnings: Array.isArray(value?.warnings) ? value.warnings : [],
+})
+
 const readPageNotices = () => {
   try {
-    const parsed = JSON.parse(document.querySelector('meta[name="freetvarr-series-notices"]')?.content || '[]')
-    return Array.isArray(parsed) ? parsed : []
+    return listsOf(JSON.parse(document.querySelector('meta[name="freetvarr-series-notices"]')?.content || 'null'))
   } catch {
-    return []
+    return EMPTY
   }
 }
 
@@ -14,11 +20,11 @@ export const seriesTitleNotices = ref(readPageNotices())
 
 export const loadSeriesTitleNotices = async () => {
   const latest = await api('GET', '/api/series/title-notices').catch(() => null)
-  if (Array.isArray(latest?.notices)) seriesTitleNotices.value = latest.notices
+  if (latest) seriesTitleNotices.value = listsOf(latest)
   return seriesTitleNotices.value
 }
 
-export const hideSeriesTitleNotices = async () => {
-  seriesTitleNotices.value = []
-  await api('POST', '/api/series/title-notices/hide').catch(() => {})
+export const hideSeriesTitleNotices = async (kind) => {
+  seriesTitleNotices.value = { ...seriesTitleNotices.value, [kind]: [] }
+  await api('POST', '/api/series/title-notices/hide', { kind }).catch(() => {})
 }

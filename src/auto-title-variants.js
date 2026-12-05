@@ -4,7 +4,7 @@ import { getSeries } from './series.js'
 import { listRecordedAirings } from './tvheadend.js'
 import { isTvheadendUnconfigured } from './tvheadend-unconfigured.js'
 import { isVariantTitle } from './title-variants.js'
-import { OFF_BY_OWNER, decisionOf, loadTitleVariantDecisions, recordAutomaticTitle } from './title-variant-decisions.js'
+import { NOTICE_DAYS, OFF_BY_OWNER, decisionOf, loadTitleVariantDecisions, recordAutomaticTitle } from './title-variant-decisions.js'
 import { installCountry } from './title-countries.js'
 
 export const RECENT_RECORDING_DAYS = 14
@@ -34,6 +34,7 @@ export const checkSeriesTitleVariants = async ({
   loadDecisions = loadTitleVariantDecisions,
   turnOnTitle = setSeriesTitleVariant,
   recordAutomatic = recordAutomaticTitle,
+  loadWarnings = readTitleWarnings,
   saveWarnings = saveTitleWarnings,
   log = console,
   nowMs = Date.now(),
@@ -59,7 +60,7 @@ export const checkSeriesTitleVariants = async ({
     log.log(`[rules] series "${change.seriesTitle}" now also records "${change.title}": the guide lists nothing under "${change.seriesTitle}" on its channels`)
     turnedOn.push(change)
   }
-  await saveWarnings(plan.warnings)
+  await saveWarnings(warningsToKeepOf({ warnings: plan.warnings, previous: await loadWarnings(), nowMs }))
   return { turnedOn, warnings: plan.warnings }
 }
 
@@ -85,6 +86,26 @@ export const readTitleWarnings = async () => {
     return []
   }
 }
+
+export const warningsToKeepOf = ({ warnings = [], previous = [], nowMs = Date.now() }) => warnings.map((warning) => {
+  const known = previous.find((old) => isSameWarning(old, warning))
+  return { ...warning, firstSeenAt: known?.firstSeenAt ?? nowMs, hidden: known?.hidden ?? false }
+})
+
+export const homeWarningsOf = ({ warnings = [], nowMs = Date.now() }) => warnings
+  .filter((warning) => !warning.hidden && nowMs - warning.firstSeenAt < NOTICE_DAYS * DAY_MS)
+  .map(({ seriesTitle, titles }) => ({ seriesTitle, titles }))
+
+export const listHomeWarnings = async ({ nowMs = Date.now(), read = readTitleWarnings } = {}) =>
+  homeWarningsOf({ warnings: await read(), nowMs })
+
+export const hideTitleWarnings = async ({ read = readTitleWarnings, save = setSetting } = {}) => {
+  const warnings = await read()
+  if (!warnings.length) return
+  await save(TITLE_WARNINGS_KEY, JSON.stringify(warnings.map((warning) => ({ ...warning, hidden: true }))))
+}
+
+const isSameWarning = (a, b) => a.seriesTitle === b.seriesTitle && a.titles.join('|') === b.titles.join('|')
 
 const seriesWithGuide = (guide) => getSeries(guide
   ? { loadAirings: async () => guideAiringsOf(guide), loadChannels: async () => guide.channels }

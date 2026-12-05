@@ -1,6 +1,6 @@
 import { TitleVariantError, setSeriesTitleVariant } from './epg.js'
 import { hideTitleNotices, listTitleNotices, recordOwnerTitleChoice } from './title-variant-decisions.js'
-import { checkSeriesTitleVariantsQuietly } from './auto-title-variants.js'
+import { checkSeriesTitleVariantsQuietly, hideTitleWarnings, listHomeWarnings } from './auto-title-variants.js'
 
 export const mountSeriesVariantRoutes = ({
   app,
@@ -11,19 +11,24 @@ export const mountSeriesVariantRoutes = ({
   recordChoice = recordOwnerTitleChoice,
   loadNotices = listTitleNotices,
   hideNotices = hideTitleNotices,
+  loadWarnings = listHomeWarnings,
+  hideWarnings = hideTitleWarnings,
   recheckTitles = checkSeriesTitleVariantsQuietly,
 }) => {
   app.get('/api/series/title-notices', limiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
-      res.json({ notices: await loadNotices() })
+      const [notices, warnings] = await Promise.all([loadNotices(), loadWarnings()])
+      res.json({ notices, warnings })
     } catch (err) {
       onError(res, err, 'series-title-notices')
     }
   })
   app.post('/api/series/title-notices/hide', limiter, csrf, async (req, res) => {
     try {
-      await hideNotices()
+      const kind = req.body?.kind
+      if (kind !== 'warnings') await hideNotices()
+      if (kind !== 'notices') await hideWarnings()
       res.json({ ok: true })
     } catch (err) {
       onError(res, err, 'series-title-notices-hide')

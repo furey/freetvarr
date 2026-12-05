@@ -1,7 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { NOTHING_IN_GUIDE, nextAiringFallbackOf, seriesTitleNoticeTextOf } from '../src/web/series-titles.js'
+import {
+  NOTHING_IN_GUIDE,
+  nextAiringFallbackOf,
+  seriesTitleBannersOf,
+  seriesTitleNoticeTextOf,
+  seriesTitleWarningTextOf,
+} from '../src/web/series-titles.js'
 
 test('nextAiringFallbackOf: names the other title that has airings when the series has none', () => {
   const series = { titleVariants: [{ title: 'Big Brother Australia', upcoming: 6, enabled: false }] }
@@ -34,4 +40,29 @@ test('seriesTitleNoticeTextOf: one notice names both titles; several notices giv
     seriesTitleNoticeTextOf([{ seriesTitle: 'A', title: 'A Australia' }, { seriesTitle: 'B', title: 'B 2027' }]),
     '2 series now also record a new title from the guide. Turn one off in the series.',
   )
+})
+
+test('seriesTitleWarningTextOf: one warning names the series, the other title, and the fix', () => {
+  assert.equal(seriesTitleWarningTextOf([]), '')
+  assert.equal(
+    seriesTitleWarningTextOf([{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }]),
+    '"Survivor" has nothing in the guide, but "Survivor Australia" does. Turn that title on in the series to record it.',
+  )
+  assert.equal(
+    seriesTitleWarningTextOf([{ seriesTitle: 'Big Brother', titles: ['Big Brother Australia', 'Big Brother 2027'] }]),
+    '"Big Brother" has nothing in the guide, but "Big Brother Australia" and "Big Brother 2027" do. Turn the right title on in the series to record it.',
+  )
+  assert.equal(
+    seriesTitleWarningTextOf([{ seriesTitle: 'A', titles: ['A Australia'] }, { seriesTitle: 'B', titles: ['B 2027'] }]),
+    '2 series have nothing in the guide, but other titles do. Turn the right title on in the series to record it.',
+  )
+})
+
+test('seriesTitleBannersOf: a warning banner comes before a notice banner, and empty lists give none', () => {
+  assert.deepEqual(seriesTitleBannersOf({ notices: [], warnings: [] }), [])
+  const banners = seriesTitleBannersOf({
+    notices: [{ seriesTitle: 'Big Brother', title: 'Big Brother Australia' }],
+    warnings: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }],
+  })
+  assert.deepEqual(banners.map((banner) => banner.kind), ['warnings', 'notices'])
 })

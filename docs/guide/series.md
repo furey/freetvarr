@@ -153,7 +153,7 @@ The title then works the same as a title you turn on yourself: TVHeadend records
 
 To undo it, turn the title off in the open series. Freetvarr keeps that choice, and it does not turn the title on again for that series.
 
-When the guide has no airings for a series but has airings under another title, and one of the other conditions is false, Freetvarr does not change the series. Health shows a warning under **Other titles** instead, such as `"Survivor" has nothing in the guide, but "Survivor Australia" does.` To record that title, turn it on in the open series. A title you turned off gives no warning. The series row also shows the other title and its number of airings, such as `nothing under this title; "Big Brother Australia" has 6 airings`, in place of **nothing in the guide for the next 7 days**.
+When the guide has no airings for a series but has airings under another title, and one of the other conditions is false, Freetvarr does not change the series. Home shows a warning for `14` days instead, such as `"Survivor" has nothing in the guide, but "Survivor Australia" does.`, and Health shows the same warning under **Other titles**. To record that title, turn it on in the open series. A title you turned off gives no warning. The series row also shows the other title and its number of airings, such as `nothing under this title; "Big Brother Australia" has 6 airings`, in place of **nothing in the guide for the next 7 days**.
 
 ## Series rows
 

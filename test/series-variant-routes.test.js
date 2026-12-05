@@ -11,6 +11,7 @@ const passThrough = (req, res, next) => next()
 const writes = []
 const choices = []
 let rechecks = 0
+const hidden = []
 let rules = []
 let appServer
 let baseUrl
@@ -35,6 +36,10 @@ before(async () => {
     onError: (res, err) => res.status(502).json({ error: err.message }),
     recordChoice: async (choice) => { choices.push(choice) },
     recheckTitles: () => { rechecks += 1 },
+    loadNotices: async () => [{ seriesTitle: 'Big Brother', title: 'Big Brother Australia' }],
+    loadWarnings: async () => [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }],
+    hideNotices: async () => { hidden.push('notices') },
+    hideWarnings: async () => { hidden.push('warnings') },
     setVariant: (args) => setSeriesTitleVariant({
       ...args,
       loadRules: async () => rules,
@@ -102,4 +107,30 @@ test('POST series-title-variant: an owner switch off is remembered for the serie
     { seriesTitle: 'Big Brother', title: 'Big Brother Australia', enabled: true },
   ])
   assert.equal(rechecks, 2)
+})
+
+const postJson = async (url, body) => (await fetch(`${baseUrl}${url}`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})).json()
+
+test('GET series/title-notices: returns the Home notices and the Home warnings', async () => {
+  const body = await (await fetch(`${baseUrl}/api/series/title-notices`)).json()
+  assert.deepEqual(body, {
+    notices: [{ seriesTitle: 'Big Brother', title: 'Big Brother Australia' }],
+    warnings: [{ seriesTitle: 'Survivor', titles: ['Survivor Australia'] }],
+  })
+})
+
+test('POST series/title-notices/hide: hides the kind asked for, or both', async () => {
+  hidden.length = 0
+  await postJson('/api/series/title-notices/hide', { kind: 'warnings' })
+  assert.deepEqual(hidden, ['warnings'])
+  hidden.length = 0
+  await postJson('/api/series/title-notices/hide', { kind: 'notices' })
+  assert.deepEqual(hidden, ['notices'])
+  hidden.length = 0
+  await postJson('/api/series/title-notices/hide', {})
+  assert.deepEqual(hidden, ['notices', 'warnings'])
 })
