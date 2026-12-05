@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import { checkSeriesTitleVariants, titleVariantPlanOf } from '../src/auto-title-variants.js'
 import { OFF_BY_OWNER, decisionKeyOf } from '../src/title-variant-decisions.js'
+import { joinSeries } from '../src/series.js'
 
 const NOW = Date.UTC(2026, 11, 5, 8, 0)
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -142,4 +143,39 @@ test('check: a series list that failed to load changes nothing', async () => {
   })
   assert.equal(result, null)
   assert.equal(saved, false)
+})
+
+const guideAiring = ({ title, hours }) => ({ channelId: 'ten', title, start: NOW + hours * 3600_000, end: NOW + (hours + 1) * 3600_000 })
+
+const bigBrotherRule = (overrides = {}) => ({
+  id: 'rule-Big Brother',
+  seriesLinkId: 'ten|big brother',
+  name: 'Big Brother',
+  channelId: 'ten',
+  enabled: true,
+  titleVariants: [],
+  titleEditable: true,
+  ...overrides,
+})
+
+const seriesFromGuide = ({ airings, rule = bigBrotherRule() }) =>
+  joinSeries({ seriesTags: [rule], airings, nowMs: NOW }).series
+
+test('plan with joinSeries: a renamed guide turns the new title on, and once on, the next check does nothing', () => {
+  const renamed = [guideAiring({ title: 'Big Brother Australia', hours: 3 }), guideAiring({ title: 'Big Brother Australia', hours: 27 })]
+  const before = titleVariantPlanOf({ series: seriesFromGuide({ airings: renamed }), recentRecordings: [recordedDaysAgo('Big Brother', 2)], nowMs: NOW, country: 'au' })
+  assert.deepEqual(before.turnOn.map((change) => change.title), ['Big Brother Australia'])
+  const after = titleVariantPlanOf({
+    series: seriesFromGuide({ airings: renamed, rule: bigBrotherRule({ titleVariants: ['Big Brother Australia'] }) }),
+    recentRecordings: [recordedDaysAgo('Big Brother', 2)],
+    nowMs: NOW,
+    country: 'au',
+  })
+  assert.deepEqual(after, { turnOn: [], warnings: [] })
+})
+
+test('plan with joinSeries: a "Big Brother: Live" airing still counts as the series\' own title', () => {
+  const airings = [guideAiring({ title: 'Big Brother: Live', hours: 3 }), guideAiring({ title: 'Big Brother Australia', hours: 27 })]
+  const plan = titleVariantPlanOf({ series: seriesFromGuide({ airings }), recentRecordings: [recordedDaysAgo('Big Brother', 2)], nowMs: NOW, country: 'au' })
+  assert.deepEqual(plan, { turnOn: [], warnings: [] })
 })

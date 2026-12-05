@@ -55,6 +55,7 @@ export const checkSeriesTitleVariants = async ({
       })
     if (!saved) continue
     await recordAutomatic({ seriesTitle: change.seriesTitle, title: change.title })
+      .catch((err) => log.warn(`[rules] could not save that "${change.title}" was turned on automatically for "${change.seriesTitle}": ${err.message}`))
     log.log(`[rules] series "${change.seriesTitle}" now also records "${change.title}": the guide lists nothing under "${change.seriesTitle}" on its channels`)
     turnedOn.push(change)
   }

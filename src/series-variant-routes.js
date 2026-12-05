@@ -1,5 +1,6 @@
 import { TitleVariantError, setSeriesTitleVariant } from './epg.js'
 import { hideTitleNotices, listTitleNotices, recordOwnerTitleChoice } from './title-variant-decisions.js'
+import { checkSeriesTitleVariantsQuietly } from './auto-title-variants.js'
 
 export const mountSeriesVariantRoutes = ({
   app,
@@ -10,6 +11,7 @@ export const mountSeriesVariantRoutes = ({
   recordChoice = recordOwnerTitleChoice,
   loadNotices = listTitleNotices,
   hideNotices = hideTitleNotices,
+  recheckTitles = checkSeriesTitleVariantsQuietly,
 }) => {
   app.get('/api/series/title-notices', limiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -35,6 +37,7 @@ export const mountSeriesVariantRoutes = ({
       const result = await setVariant({ seriesLinkIds: series_link_ids, variant: variant.trim(), enabled })
       await recordChoice({ seriesTitle: result.title, title: variant.trim(), enabled })
         .catch((err) => console.warn(`[rules] could not save the title choice for "${result.title}": ${err.message}`))
+      recheckTitles()
       res.json(result)
     } catch (err) {
       if (err instanceof TitleVariantError) return res.status(400).json({ error: err.message, code: err.code })
