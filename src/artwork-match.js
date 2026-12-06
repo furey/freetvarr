@@ -308,6 +308,53 @@ export const tmdbAirsOnGuideChannel = ({ details, hints, country }) =>
 
 export const lookupExpiryOf = ({ found, nowMs, hitTtlMs, missTtlMs }) => nowMs + (found ? hitTtlMs : missTtlMs)
 
+export const soleReleaseYearOf = (hints) => (hints?.releaseYears?.length === 1 ? hints.releaseYears[0] : null)
+
+export const airingReleaseYearOf = (programme) => {
+  if (!programme?.title) return null
+  const synopsis = [programme.synopsis, isDescriptionLike(programme.episode_title) ? programme.episode_title : null]
+    .filter(Boolean).join(' ')
+  return soleReleaseYearOf({ releaseYears: releaseYearsOf({ title: programme.title, synopsis }) })
+}
+
+export const releaseYearFitsYear = ({ year, wanted }) => Boolean(year && wanted) && Math.abs(year - wanted) <= 1
+
+export const sameTitleFilmCheckOf = ({ results = [], title, filmId, releaseYear }) => {
+  const key = showTitleKey(title)
+  const films = results
+    .filter((result) => [result.title, result.original_title].some((name) => name && showTitleKey(name) === key))
+    .map((result) => ({ id: String(result.id), year: tmdbYearOf(result) }))
+    .filter((film) => film.year)
+  const years = films.map((film) => film.year)
+  const shared = years.length >= 2 && Math.max(...years) - Math.min(...years) > 1
+  if (!shared) return UNIQUE_TITLE_CHECK
+  const matched = films.find((film) => film.id === String(filmId))
+  return matched && releaseYearFitsYear({ year: matched.year, wanted: releaseYear })
+    ? `${SHARED_TITLE_CHECK_PREFIX}${matched.year}`
+    : UNMATCHED_SHARED_TITLE_CHECK
+}
+
+export const titleCheckedReferenceOf = ({ reference, check }) => `${reference}${TITLE_CHECK_SEPARATOR}${check}`
+
+export const titleCheckOf = (reference) => {
+  const text = String(reference || '')
+  const at = text.indexOf(TITLE_CHECK_SEPARATOR)
+  return at < 0 ? null : text.slice(at + TITLE_CHECK_SEPARATOR.length)
+}
+
+export const sharedTitleYearOf = (reference) => {
+  const check = titleCheckOf(reference) || ''
+  return check.startsWith(SHARED_TITLE_CHECK_PREFIX) ? Number(check.slice(SHARED_TITLE_CHECK_PREFIX.length)) || null : null
+}
+
+export const tmdbFilmIdOf = (reference) => String(reference || '').match(/^tmdb:movie:(\d+)(?:\||$)/)?.[1] ?? null
+
+export const TITLE_CHECK_SEPARATOR = '|titles='
+export const UNIQUE_TITLE_CHECK = 'unique'
+export const UNMATCHED_SHARED_TITLE_CHECK = 'shared-unmatched'
+export const FAILED_TITLE_CHECK = 'check-failed'
+const SHARED_TITLE_CHECK_PREFIX = 'shared-'
+
 export const ART_SIZE_VERSION = 'wide-v1'
 
 export const sizedKeyOf = (key) => `${ART_SIZE_VERSION}:${key}`

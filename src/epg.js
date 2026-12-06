@@ -65,7 +65,7 @@ import { artFeed } from './art-feed.js'
 import { loadKindOverrides } from './programme-kind.js'
 import { createLibraryTitles, isCompleteRow } from './library-titles.js'
 import { isPersonImageSource } from './programme-credits.js'
-import { artworkKindOf, guideKindsByTitle, programmeHintsByTitle } from './artwork-match.js'
+import { airingReleaseYearOf, artworkKindOf, guideKindsByTitle, programmeHintsByTitle } from './artwork-match.js'
 import { loadTitleGenres, rememberTvmazeShow } from './genre-enrichment.js'
 import { createGuideSearchCache, searchGuideListings } from './guide-search.js'
 import { loadSearchAliases, rememberKnownAsFromTvmaze } from './search-aliases.js'
@@ -904,6 +904,7 @@ export const findProgrammeThumbnail = async ({ eventId, fallbackSource = null, w
     eventId,
     ownSource: programme.own,
     sameTitleSources: programme.sameTitle,
+    releaseYear: programme.releaseYear,
     freeviewFirst: freeviewAu.isOn(),
     load: thumbnailFirstLoad(width),
   })
@@ -991,6 +992,11 @@ export const isShowArtWarm = async ({ title, kind = null, shape = null, width })
 export const isProgrammeArtWarm = async ({ eventId, width }) => {
   const programme = await programmeImageSources({ eventId, fallbackSource: null })
   if (!programme.title && !programme.own) return true
+  const yearMatch = isFilmKind(programme.kind)
+    ? await fallbackArtwork.yearMatchFor(programme.title, { kind: programme.kind, releaseYear: programme.releaseYear }).catch(() => null)
+    : null
+  if (yearMatch?.needsLookup) return false
+  if (yearMatch?.sources.length) return isAnyOriginWarm({ origins: yearMatch.sources, width })
   const freeview = freeviewAu.isOn() ? await freeviewImagesOf({ eventId, title: programme.title }) : NO_FREEVIEW_IMAGES
   const origins = programmeWarmOriginsOf({
     freeview: freeviewAiringOriginsOf(freeview),
@@ -1178,7 +1184,14 @@ const programmeImageSources = async ({ eventId, fallbackSource, fallbackTitle = 
   const title = inGuide?.title ?? saved?.title ?? fallbackTitle
   const sameTitle = (guide?.imagesByTitle.get(titleKeyOf(title)) || []).filter((source) => source !== own).slice(0, MAX_IMAGE_SOURCES - 1)
   const programme = inGuide ?? saved
-  return { own, sameTitle, title, kind: inGuide?.kind ?? null, channelId: channelIdOfProgramme({ guide, programme }) }
+  return {
+    own,
+    sameTitle,
+    title,
+    kind: inGuide?.kind ?? null,
+    releaseYear: airingReleaseYearOf(programme),
+    channelId: channelIdOfProgramme({ guide, programme }),
+  }
 }
 
 const channelIdOfProgramme = ({ guide, programme }) => {
@@ -1266,6 +1279,17 @@ const onlineStage = ({ title, kind, retryMissesBefore = null }) => onlineArtwork
   lookUpSeries: () => seriesOnlineArtwork({ title, kind: isFilmKind(kind) ? SERIES_LOOKUP_KIND : kind, retryMissesBefore }),
   isGuessedFilm: () => guessedFilm(title),
 })
+
+const yearMatchedStage = async ({ title, kind, releaseYear = null }) => {
+  if (!isFilmKind(kind)) return NO_ARTWORK
+  const sources = await fallbackArtwork.yearMatchedSourcesFor(title, { kind, releaseYear }).catch(() => [])
+  return { sources, pending: false }
+}
+
+const announceYearMatchedPicture = async (title) => {
+  await artResolver.forget(title).catch(() => [])
+  await announcePictureChanges({ keys: [showKeyOf(title)] }).catch(() => 0)
+}
 
 const guessedFilm = async (title) => {
   const row = await titleKindStore.rowFor(title).catch(() => null)
@@ -1873,7 +1897,11 @@ const showArtwork = createShowArtwork({
   onTvmazeShow: (found) => Promise.all([rememberTvmazeShow(found), rememberKnownAsFromTvmaze(found)]),
 })
 const libraryTitles = createLibraryTitles()
-const fallbackArtwork = createFallbackArtwork({ hintsFor: artworkHintsFor, externalIdsFor: loadExternalIds })
+const fallbackArtwork = createFallbackArtwork({
+  hintsFor: artworkHintsFor,
+  externalIdsFor: loadExternalIds,
+  onYearMatched: (title) => announceYearMatchedPicture(title),
+})
 const hintsByGuide = new WeakMap()
 const kindsByGuide = new WeakMap()
 const displayKindsByGuide = new WeakMap()
@@ -1896,6 +1924,7 @@ const artResolver = createArtResolver({
     'freeview-show': async ({ eventId }) => ({ sources: (await freeviewImagesOf({ eventId })).show }),
     'freeview-title': async ({ title }) => ({ sources: [await guidePictures.preferredOriginFor(title)].filter(Boolean) }),
     online: onlineStage,
+    'year-matched': (ctx) => yearMatchedStage(ctx),
     own: async ({ ownSource }) => ({ sources: [ownSource, await guidePictures.originForSource(ownSource)].filter(Boolean) }),
     'same-title': async ({ sameTitleSources = [] }) => ({ sources: sameTitleSources }),
     episode: async ({ recordingId }) => ({ sources: [`${RECORDING_ORIGIN_PREFIX}${recordingId}`] }),

@@ -83,15 +83,17 @@ const throwingClient = () => {
 
 test('chainOf: each kind runs its own chain, from the owner choice to no picture', () => {
   const table = [
-    [{ kind: 'movie' }, ['choice', 'plex', 'recording', 'guide', 'online', 'derived', 'frame', 'derived', 'none']],
+    [{ kind: 'movie' }, ['choice', 'plex', 'recording', 'year-matched', 'guide', 'online', 'derived', 'frame', 'derived', 'none']],
     [{ kind: 'series' }, ['choice', 'plex', 'recording', 'guide', 'online', 'derived', 'frame', 'derived', 'none']],
     [{ kind: 'one-off' }, ['choice', 'plex', 'recording', 'guide', 'frame', 'online', 'derived', 'none']],
     [{ kind: 'series', recordingId: 'r1' }, ['episode', 'title', 'frame', 'none']],
     [{ kind: 'series', recordingId: 'r1', episodeOrder: 'series' }, ['episode', 'title', 'frame', 'none']],
     [{ kind: 'series', recordingId: 'r1', episodeOrder: 'frame' }, ['episode', 'frame', 'title', 'none']],
-    [{ kind: 'movie', eventId: 'e1' }, ['own', 'saved', 'same-title', 'freeview', 'title', 'none']],
-    [{ kind: 'movie', eventId: 'e1', freeviewFirst: false }, ['own', 'saved', 'same-title', 'freeview', 'title', 'none']],
-    [{ kind: 'movie', eventId: 'e1', freeviewFirst: true }, ['freeview', 'freeview-title', 'own', 'saved', 'same-title', 'title', 'none']],
+    [{ kind: 'movie', eventId: 'e1' }, ['year-matched', 'own', 'saved', 'same-title', 'freeview', 'title', 'none']],
+    [{ kind: 'movie', eventId: 'e1', freeviewFirst: false }, ['year-matched', 'own', 'saved', 'same-title', 'freeview', 'title', 'none']],
+    [{ kind: 'movie', eventId: 'e1', freeviewFirst: true }, ['year-matched', 'freeview', 'freeview-title', 'own', 'saved', 'same-title', 'title', 'none']],
+    [{ kind: 'series', eventId: 'e1' }, ['own', 'saved', 'same-title', 'freeview', 'title', 'none']],
+    [{ kind: 'series', eventId: 'e1', freeviewFirst: true }, ['freeview', 'freeview-title', 'own', 'saved', 'same-title', 'title', 'none']],
     [{ kind: 'series', freeviewFirst: true }, TITLE_CHAINS.series],
     [{ kind: 'unknown' }, TITLE_CHAINS.series],
   ]
