@@ -231,6 +231,16 @@ export const createPlaceholderPictures = ({ database = db, traitsOf = pictureTra
 
   const isMeasured = (source) => !needsMeasuring(source)
 
+  const forget = async (source) => {
+    await load()
+    const earlier = checks.get(source)?.traits.hash
+    if (earlier) sourcesByHash.get(earlier)?.delete(source)
+    markIndex.remove(source)
+    checks.delete(source)
+    guideFamilies.delete(source)
+    await database('picture_checks').where({ source_url: source }).del().catch(() => {})
+  }
+
   const check = async (picture) => {
     const judged = await judge(picture)
     return judged.verdict === STAND_IN_VERDICT ? judged.reason : null
@@ -257,7 +267,7 @@ export const createPlaceholderPictures = ({ database = db, traitsOf = pictureTra
     return new Set([...new Set([...checks.keys(), ...guideFamilies.keys()])].filter(isPlaceholder))
   }
 
-  return { check, judge, verdictOf, noteTitles, saveFamilies, setLogos, isPlaceholder, isMeasured, placeholderSources, load }
+  return { check, judge, verdictOf, noteTitles, saveFamilies, setLogos, isPlaceholder, isMeasured, forget, placeholderSources, load }
 }
 
 const traitsOfRow = (row) => ({
