@@ -126,8 +126,8 @@ export const createFallbackArtwork = ({
   const lacksTitleCheck = async ({ cached, title, settings }) => isUncheckedFilmHit({ cached, settings })
     && Boolean(soleReleaseYearOf(await lookupHintsFor({ title, kind: settings.kind })))
 
-  const yearMatchFor = async (title, { kind = null, releaseYear = null } = {}) => {
-    if (!artworkKindOf(kind)) return NO_YEAR_MATCH
+  const yearMatchFor = async (title, { kind = null, releaseYear = null, isAiring = false } = {}) => {
+    if (!artworkKindOf(kind) || (isAiring && !releaseYear)) return NO_YEAR_MATCH
     const hintedYear = soleReleaseYearOf(await lookupHintsFor({ title, kind }))
     const wanted = releaseYear ?? hintedYear
     if (!wanted) return NO_YEAR_MATCH

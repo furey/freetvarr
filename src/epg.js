@@ -993,7 +993,7 @@ export const isProgrammeArtWarm = async ({ eventId, width }) => {
   const programme = await programmeImageSources({ eventId, fallbackSource: null })
   if (!programme.title && !programme.own) return true
   const yearMatch = isFilmKind(programme.kind)
-    ? await fallbackArtwork.yearMatchFor(programme.title, { kind: programme.kind, releaseYear: programme.releaseYear }).catch(() => null)
+    ? await fallbackArtwork.yearMatchFor(programme.title, { kind: programme.kind, releaseYear: programme.releaseYear, isAiring: true }).catch(() => null)
     : null
   if (yearMatch?.needsLookup) return false
   if (yearMatch?.sources.length) return isAnyOriginWarm({ origins: yearMatch.sources, width })
@@ -1280,9 +1280,9 @@ const onlineStage = ({ title, kind, retryMissesBefore = null }) => onlineArtwork
   isGuessedFilm: () => guessedFilm(title),
 })
 
-const yearMatchedStage = async ({ title, kind, releaseYear = null }) => {
+const yearMatchedStage = async ({ title, kind, releaseYear = null, eventId = null }) => {
   if (!isFilmKind(kind)) return NO_ARTWORK
-  const sources = await fallbackArtwork.yearMatchedSourcesFor(title, { kind, releaseYear }).catch(() => [])
+  const sources = await fallbackArtwork.yearMatchedSourcesFor(title, { kind, releaseYear, isAiring: eventId != null }).catch(() => [])
   return { sources, pending: false }
 }
 

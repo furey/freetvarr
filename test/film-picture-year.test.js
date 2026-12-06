@@ -94,7 +94,9 @@ const memoryStore = () => {
 
 const resolverOver = ({ artwork, store = memoryStore() }) => createArtResolver({
   stages: {
-    'year-matched': async ({ title, kind, releaseYear = null }) => ({ sources: await artwork.yearMatchedSourcesFor(title, { kind, releaseYear }) }),
+    'year-matched': async ({ title, kind, releaseYear = null, eventId = null }) => ({
+      sources: await artwork.yearMatchedSourcesFor(title, { kind, releaseYear, isAiring: eventId != null }),
+    }),
     own: async ({ ownSource }) => ({ sources: [ownSource].filter(Boolean) }),
     guide: async () => ({ sources: [GUIDE_ICON] }),
   },
@@ -177,6 +179,14 @@ test('two Dune airings years apart each keep the right picture', async () => {
   const resolver = resolverOver({ artwork })
   assert.equal((await resolver.resolve(airing({ releaseYear: 1984 }))).origin, LYNCH_PICTURE)
   assert.equal((await resolver.resolve({ ...airing({ releaseYear: 2021 }), eventId: '2' })).origin, GUIDE_ICON)
+})
+
+test('an undated airing keeps its guide picture even when another airing of the title carries the flagged year', async () => {
+  const { artwork, cache } = fallbackWith()
+  cache.rows.set(DUNE_KEY, flagged())
+  const found = await resolverOver({ artwork }).resolve(airing({ releaseYear: null }))
+  assert.deepEqual([found.stage, found.origin], ['own', GUIDE_ICON])
+  assert.equal((await artwork.yearMatchFor('Dune', { kind: 'movie', isAiring: true })).needsLookup, false)
 })
 
 test('a dated film whose title is not shared keeps its guide picture', async () => {
