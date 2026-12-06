@@ -65,7 +65,7 @@ import { artFeed } from './art-feed.js'
 import { loadKindOverrides } from './programme-kind.js'
 import { createLibraryTitles, isCompleteRow } from './library-titles.js'
 import { isPersonImageSource } from './programme-credits.js'
-import { airingReleaseYearOf, artworkKindOf, guideKindsByTitle, programmeHintsByTitle } from './artwork-match.js'
+import { airingReleaseYearOf, artworkKindOf, recordingReleaseYearOf, guideKindsByTitle, programmeHintsByTitle } from './artwork-match.js'
 import { loadTitleGenres, rememberTvmazeShow } from './genre-enrichment.js'
 import { createGuideSearchCache, searchGuideListings } from './guide-search.js'
 import { loadSearchAliases, rememberKnownAsFromTvmaze } from './search-aliases.js'
@@ -77,6 +77,7 @@ import {
   savedProgramFor,
 } from './guide-history.js'
 import { findArtwork, saveArtwork } from './artwork.js'
+import { createYearMatchedStage, resaveYearMatchedRecordings } from './year-matched-pictures.js'
 import { PLEX_ORIGIN_PREFIX, RECORDING_ORIGIN_PREFIX, artworkChoices, plexSourceOf } from './artwork-choices.js'
 import { artworkUploads } from './artwork-uploads.js'
 import { getPlexConnection } from './plex.js'
@@ -837,6 +838,8 @@ export const recordingPictureFor = async ({ eventId = null, title = null, source
   const tracked = trackedLoadsOf(run.load)
   const resolution = await resolver.resolveRecordingPicture({
     title: programme.title,
+    kind: programme.kind,
+    releaseYear: programme.releaseYear,
     eventId,
     ownSource: programme.own,
     budget: RECORDING_SAVE_BUDGET_MS,
@@ -936,6 +939,7 @@ export const findEpisodeThumbnail = async ({ recordingId, width, loadRow = recor
   const resolution = await artResolver.resolve({
     title,
     recordingId,
+    releaseYear: recordingReleaseYearOf(row),
     episodeOrder: await episodeOrder().catch(() => undefined),
     episodeFile: { filePath: fileReady ? row.file_path : null, programmeDurationS: row.duration_s ?? null, expectedBytes: row.size ?? null },
   })
@@ -983,6 +987,7 @@ export const resolveShowArt = ({ title, kind = null, shape = null }) => artResol
 
 export const isShowArtWarm = async ({ title, kind = null, shape = null, width }) => {
   if (!title) return true
+  if (await needsYearMatchLookup({ title, hint: kindHintFrom(kind) })) return false
   const peeked = await artResolver.peek({ title, kind: kindHintFrom(kind), shape })
   if (peeked.due) return false
   if (peeked.stage === FINAL_STAGE) return true
@@ -1009,6 +1014,12 @@ export const isProgrammeArtWarm = async ({ eventId, width }) => {
   })
   if (isAnyOriginWarm({ origins, width })) return true
   return origins.length ? false : isShowArtWarm({ title: programme.title, kind: programme.kind, width })
+}
+
+const needsYearMatchLookup = async ({ title, hint }) => {
+  const kind = await canonicalKindFor({ title, hint }).catch(() => null)
+  if (!isFilmKind(kind)) return false
+  return Boolean((await fallbackArtwork.yearMatchFor(title, { kind }).catch(() => null))?.needsLookup)
 }
 
 const isAnyOriginWarm = ({ origins, width }) =>
@@ -1281,15 +1292,32 @@ const onlineStage = ({ title, kind, retryMissesBefore = null }) => onlineArtwork
   isGuessedFilm: () => guessedFilm(title),
 })
 
-const yearMatchedStage = async ({ title, kind, releaseYear = null, eventId = null }) => {
-  if (!isFilmKind(kind)) return NO_ARTWORK
-  const sources = await fallbackArtwork.yearMatchedSourcesFor(title, { kind, releaseYear, isAiring: eventId != null }).catch(() => [])
-  return { sources, pending: false }
-}
+const yearMatchedStage = createYearMatchedStage({
+  yearMatchedSourcesFor: (title, options) => fallbackArtwork.yearMatchedSourcesFor(title, options),
+  chosenOriginOf: (request) => chosenOriginOf(request),
+  isFilmKind: (kind) => isFilmKind(kind),
+})
 
 const announceYearMatchedPicture = async (title) => {
+  await resaveFilmRecordingPictures(title).catch(() => [])
   await artResolver.forget(title).catch(() => [])
   await announcePictureChanges({ keys: [showKeyOf(title)] }).catch(() => 0)
+}
+
+const resaveFilmRecordingPictures = async (title) => {
+  if (!isFilmKind(await canonicalKindFor({ title, hint: null }).catch(() => null))) return []
+  return resaveYearMatchedRecordings({
+    title,
+    loadRows: () => db('recordings').whereNull('purged_at')
+      .select('recording_id', 'title', 'show_title_override', 'synopsis', 'episode_title', 'year', 'season', 'episode', 'purged_at'),
+    yearMatchFor: (name, options) => fallbackArtwork.yearMatchFor(name, options),
+    hasOwnerChoice: async (name) => Boolean(await chosenOriginOf({ title: name, shape: LANDSCAPE_SHAPE })),
+    loadImage: (origin) => pictureGate.load(origin),
+    save: async ({ recordingId, image }) => {
+      await saveArtwork({ kind: 'recording', id: recordingId, image })
+      await db('recordings').where({ recording_id: recordingId }).update({ image_path: `recordings/${recordingId}` })
+    },
+  })
 }
 
 const guessedFilm = async (title) => {

@@ -20,7 +20,7 @@ export const MISS_STAGES = ['derived', WEAK_STAGE, FINAL_STAGE]
 export const YEAR_MATCHED_STAGE = 'year-matched'
 
 export const TITLE_CHAINS = {
-  [MOVIE_KIND]: ['choice', 'plex', 'recording', YEAR_MATCHED_STAGE, 'guide', 'online', 'derived', 'frame', 'derived', FINAL_STAGE],
+  [MOVIE_KIND]: ['choice', 'plex', YEAR_MATCHED_STAGE, 'recording', 'guide', 'online', 'derived', 'frame', 'derived', FINAL_STAGE],
   [SERIES_KIND]: ['choice', 'plex', 'recording', 'guide', 'online', 'derived', 'frame', 'derived', FINAL_STAGE],
   [ONE_OFF_KIND]: ['choice', 'plex', 'recording', 'guide', 'frame', 'online', 'derived', FINAL_STAGE],
 }
@@ -50,6 +50,9 @@ export const FILM_FREEVIEW_FIRST_GUIDE_CHAIN = [YEAR_MATCHED_STAGE, ...FREEVIEW_
 export const freeviewAiringOriginsOf = ({ episode = [], show = [] }) => [...new Set([...episode, ...show].filter(Boolean))]
 
 export const RECORDING_SAVE_CHAIN = ['freeview-episode', 'own', 'freeview-show', 'freeview-title', 'saved', FINAL_STAGE]
+export const FILM_RECORDING_SAVE_CHAIN = [YEAR_MATCHED_STAGE, ...RECORDING_SAVE_CHAIN]
+
+export const recordingSaveChainOf = (kind) => (kind === MOVIE_KIND ? FILM_RECORDING_SAVE_CHAIN : RECORDING_SAVE_CHAIN)
 
 export const programmeWarmOriginsOf = ({ freeview = [], freeviewTitle = null, own = null, ownCopy = null, titleCopy = null, sameTitle = [] }) => {
   const guide = own ? [own, ownCopy] : [titleCopy, ...sameTitle]
@@ -60,9 +63,14 @@ export const programmeWarmOriginsOf = ({ freeview = [], freeviewTitle = null, ow
 export const guideSourcesOf = ({ saved = [], live = [] }) => [...new Set([saved, live].flat().filter(Boolean))]
 
 export const chainOf = ({ kind, recordingId = null, eventId = null, episodeOrder = SERIES_PICTURE_FIRST, freeviewFirst = false }) => {
-  if (recordingId != null) return EPISODE_CHAINS_BY_ORDER[episodeOrder] ?? EPISODE_CHAIN
+  if (recordingId != null) return recordingChainOf({ isFilm: kind === MOVIE_KIND, episodeOrder })
   if (eventId != null) return airingChainOf({ isFilm: kind === MOVIE_KIND, freeviewFirst })
   return TITLE_CHAINS[kind] ?? TITLE_CHAINS[SERIES_KIND]
+}
+
+const recordingChainOf = ({ isFilm, episodeOrder }) => {
+  const chain = EPISODE_CHAINS_BY_ORDER[episodeOrder] ?? EPISODE_CHAIN
+  return isFilm ? [YEAR_MATCHED_STAGE, ...chain] : chain
 }
 
 const airingChainOf = ({ isFilm, freeviewFirst }) => {
@@ -196,12 +204,15 @@ export const createArtResolver = ({
 
   const forgetAiring = (eventId) => airingMemory.forget(outerKeyOf({ eventId }))
 
-  const resolveRecordingPicture = ({ title, budget = followUpBudgetMs, load = loadImage, ...extra }) => runOuterChain({
-    chain: RECORDING_SAVE_CHAIN,
-    ctx: { ...extra, title, titleKey: showTitleKey(title), shape: LANDSCAPE_SHAPE },
-    budget,
-    load,
-  })
+  const resolveRecordingPicture = async ({ title, kind: hint = null, budget = followUpBudgetMs, load = loadImage, ...extra }) => {
+    const kind = await kindOf({ title, hint }).catch(() => null)
+    return runOuterChain({
+      chain: recordingSaveChainOf(kind),
+      ctx: { ...extra, title, kind, titleKey: showTitleKey(title), shape: LANDSCAPE_SHAPE },
+      budget,
+      load,
+    })
+  }
 
   const resolveTitleOnce = ({ ctx, budget }) =>
     settleAnswer({ ctx, key: resolutionKeyOf(ctx), result: resolveTitleWithin({ ctx, budget }) })
