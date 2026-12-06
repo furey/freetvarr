@@ -556,7 +556,11 @@ export const storedTmdbReference = async ({ title, kind }) => {
     read: (lookupKey) => db('artwork_lookups').where({ lookup_key: lookupKey }).first(),
     key: cacheKeyOf({ mode: 'tmdb', kind, key }),
   })
-  const match = String(row?.reference || '').match(/^tmdb:(movie|tv):(\d+)$/)
+  return tmdbReferenceOf(row?.reference)
+}
+
+export const tmdbReferenceOf = (reference) => {
+  const match = String(reference || '').match(/^(?:tmdb-retry:)?tmdb:(movie|tv):(\d+)(?:\||$)/)
   return match ? { type: match[1], id: match[2] } : null
 }
 

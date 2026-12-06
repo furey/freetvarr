@@ -21,7 +21,12 @@ import {
   pageArtOf,
   rankEntities,
   readSizedCache,
+  releaseYearFitsYear,
+  sameTitleFilmCheckOf,
+  checkedYearOf,
+  sharedTitleYearOf,
   sharesAnyTerm,
+  soleReleaseYearOf,
   sizedKeyOf,
   tmdbAirsOnGuideChannel,
   tmdbAuthOf,
@@ -30,7 +35,12 @@ import {
   tmdbSourcesOf,
   tmdbTextOf,
   tmdbYearOf,
+  tmdbFilmIdOf,
+  titleCheckOf,
+  titleCheckedReferenceOf,
   titleVariantsOf,
+  FAILED_TITLE_CHECK,
+  UNMATCHED_SHARED_TITLE_CHECK,
   TMDB_FIRST_SAVED_AFTER_MS,
   TMDB_IMAGE_LANGUAGES,
 } from './artwork-match.js'
@@ -52,6 +62,8 @@ export const createFallbackArtwork = ({
   lookupLimiter = createHostLimiter({ concurrency: LOOKUP_CONCURRENCY, maxQueue: LOOKUP_MAX_QUEUE, reservedForUrgent: LOOKUP_RESERVED_FOR_VIEWS }),
   staleBeforeMs = TMDB_FIRST_SAVED_AFTER_MS,
   isAllowed = lookupAllowed,
+  onYearMatched = () => {},
+  checkTitle = createTitleCheck(),
 } = {}) => {
   const inflight = new Map()
   const failedUntil = new Map()
@@ -95,15 +107,89 @@ export const createFallbackArtwork = ({
     apiKey,
   })
 
+  const cachedStateFor = (cached) => cachedStateOf({
+    cached,
+    nowMs: now(),
+    hitTtlMs: isRetryReference(cached?.reference) ? tmdbRetryTtlMs : hitTtlMs,
+    hasValue: Boolean(cached?.sources?.length),
+    staleBeforeMs,
+  })
+
   const cachedSources = async ({ title, settings, retryMissesBefore = null }) => {
     const cached = await readSizedCache({ read: cache.read, key: settings.cacheKey })
     const hasValue = Boolean(cached?.sources?.length)
-    const savedTtlMs = isRetryReference(cached?.reference) ? tmdbRetryTtlMs : hitTtlMs
-    const state = cachedStateOf({ cached, nowMs: now(), hitTtlMs: savedTtlMs, hasValue, staleBeforeMs })
+    const state = cachedStateFor(cached)
     if (state === 'missing') return NOT_CACHED
     if (!hasValue && isMissBefore({ cached, retryMissesBefore })) return NOT_CACHED
     if (!hasValue && !(await isCurrentMiss({ cached, title, settings }))) return NOT_CACHED
-    return { stale: state === 'stale', sources: cached.sources }
+    const work = state === 'fresh' ? await titleWorkFor({ cached, title, settings }) : null
+    if (work === TITLE_CHECK_WORK) startDueWork({ title, settings, cached, work })
+    return { stale: state === 'stale' || work === FULL_LOOKUP_WORK, sources: cached.sources }
+  }
+
+  const titleWorkFor = async ({ cached, title, settings, hintedYear }) => {
+    if (!settings.apiKey || !settings.kind || !cached?.sources?.length || !tmdbFilmIdOf(cached.reference)) return null
+    const year = hintedYear === undefined ? soleReleaseYearOf(await lookupHintsFor({ title, kind: settings.kind })) : hintedYear
+    return dueTitleWorkOf({ cached, hintedYear: year })
+  }
+
+  const startDueWork = async ({ title, settings, cached, work }) => {
+    if (recentlyFailed(settings.cacheKey) || !onlineLookupsAllowed()) return
+    if (work === TITLE_CHECK_WORK) {
+      if (await mayStart({ title, cacheKey: titleCheckKeyOf(settings.cacheKey) })) startTitleCheck({ title, settings, cached })
+      return
+    }
+    if (await mayStart({ title, cacheKey: settings.cacheKey })) startLookup({ title, ...settings, refreshingHit: Boolean(cached?.sources?.length) })
+  }
+
+  const startTitleCheck = ({ title, settings, cached }) => {
+    const key = titleCheckKeyOf(settings.cacheKey)
+    if (inflight.has(key)) return inflight.get(key)
+    const pending = lookupLimiter.run(async () => {
+      const hints = await lookupHintsFor({ title, kind: settings.kind })
+      const releaseYear = soleReleaseYearOf(hints)
+      if (!releaseYear) return null
+      const filmId = tmdbFilmIdOf(cached.reference)
+      const check = await checkTitle({ title, filmId, releaseYear, apiKey: settings.apiKey })
+      return titleCheckedReferenceOf({ reference: `tmdb:movie:${filmId}`, check })
+    }, { isBackground: isBackgroundWork(), id: key })
+      .then(async (reference) => {
+        if (!reference || !(await isRowUnchanged({ settings, cached }))) return
+        if (isUnmatchedSharedCheck(reference)) return startDueWork({ title, settings, cached, work: FULL_LOOKUP_WORK })
+        await cache.write({ key: sizedKeyOf(settings.cacheKey), sources: cached.sources, reference, expiresAt: cached.expiresAt }).catch(() => {})
+        if (sharedTitleYearOf(reference)) await Promise.resolve().then(() => onYearMatched(title)).catch(() => {})
+      })
+      .catch((error) => noteFailure({ cacheKey: settings.cacheKey, error }))
+      .finally(() => inflight.delete(key))
+    inflight.set(key, pending)
+    return pending
+  }
+
+  const isRowUnchanged = async ({ settings, cached }) => {
+    const current = await readSizedCache({ read: cache.read, key: settings.cacheKey }).catch(() => null)
+    return Boolean(current) && !current.superseded && current.reference === cached.reference
+  }
+
+  const yearMatchFor = async (title, { kind = null, releaseYear = null, isAiring = false } = {}) => {
+    if (!artworkKindOf(kind) || (isAiring && !releaseYear)) return NO_YEAR_MATCH
+    const hintedYear = soleReleaseYearOf(await lookupHintsFor({ title, kind }))
+    const wanted = releaseYear ?? hintedYear
+    if (!wanted) return NO_YEAR_MATCH
+    const settings = await settingsFor({ title, kind }).catch(() => null)
+    if (!settings?.apiKey) return NO_YEAR_MATCH
+    const cached = await readSizedCache({ read: cache.read, key: settings.cacheKey })
+    const state = cachedStateFor(cached)
+    const matchedYear = state === 'missing' ? null : sharedTitleYearOf(cached.reference)
+    const sources = releaseYearFitsYear({ year: matchedYear, wanted }) ? cached.sources : []
+    const work = !hintedYear ? null : (state === 'fresh' ? await titleWorkFor({ cached, title, settings, hintedYear }) : FULL_LOOKUP_WORK)
+    const needsLookup = Boolean(work) && !recentlyFailed(settings.cacheKey) && onlineLookupsAllowed()
+    return { sources, needsLookup, work, settings, cached }
+  }
+
+  const yearMatchedSourcesFor = async (title, options = {}) => {
+    const match = await yearMatchFor(title, options)
+    if (match.needsLookup && isBackgroundWork()) await startDueWork({ title, ...match })
+    return match.sources
   }
 
   const isMissBefore = ({ cached, retryMissesBefore }) => retryMissesBefore != null
@@ -143,6 +229,7 @@ export const createFallbackArtwork = ({
         const fingerprint = evidenceFingerprintOf({ kind, hints, ids, apiKey })
         const row = savedRowOf({ sources, found, fingerprint })
         await cache.write({ key: sizedKeyOf(cacheKey), ...row }).catch(() => {})
+        if (sharedTitleYearOf(row.reference)) await Promise.resolve().then(() => onYearMatched(title)).catch(() => {})
         return sources
       })
       .catch((error) => {
@@ -196,13 +283,39 @@ export const createFallbackArtwork = ({
 
   const backlog = () => lookupLimiter.size?.() ?? { background: 0 }
 
-  return { sourcesFor, artworkFor, forget, backlog }
+  return { sourcesFor, artworkFor, yearMatchFor, yearMatchedSourcesFor, forget, backlog }
+}
+
+export const dueTitleWorkOf = ({ cached, hintedYear }) => {
+  if (!hintedYear || cached?.superseded || !cached?.sources?.length || !tmdbFilmIdOf(cached.reference)) return null
+  if (titleCheckOf(cached.reference) === null) return TITLE_CHECK_WORK
+  return releaseYearFitsYear({ year: checkedYearOf(cached.reference), wanted: hintedYear }) ? null : FULL_LOOKUP_WORK
+}
+
+export const TITLE_CHECK_WORK = 'title-check'
+export const FULL_LOOKUP_WORK = 'full-lookup'
+
+const titleCheckKeyOf = (cacheKey) => `${cacheKey}|title-check`
+
+const isUnmatchedSharedCheck = (reference) => String(titleCheckOf(reference) || '').startsWith(`${UNMATCHED_SHARED_TITLE_CHECK}-`)
+
+export const createTitleCheck = ({ client = artworkClient } = {}) => async ({ title, filmId, releaseYear, apiKey }) => {
+  const auth = tmdbAuthOf(apiKey)
+  const query = titleVariantsOf(title).at(-1)
+  const found = await client.getJson({
+    url: `${TMDB_API}/search/movie`,
+    params: { ...auth.params, query, include_adult: 'false', language: 'en-AU' },
+    headers: auth.headers,
+  })
+  return sameTitleFilmCheckOf({ results: found?.results || [], title: query, filmId, releaseYear })
 }
 
 export const createArtworkLookup = ({
   client = artworkClient,
   countryCode = () => countryForTimeZone(currentTimeZone()),
 } = {}) => {
+  const sameTitleFilmCheck = createTitleCheck({ client })
+
   const candidatesFor = async (title) => {
     for (const variant of titleVariantsOf(title)) {
       const ids = await wikidataCandidates(variant)
@@ -352,7 +465,16 @@ export const createArtworkLookup = ({
     return sources.length ? { sources, reference: `tmdb:${type}:${id}` } : null
   }
 
-  return async ({ title, kind = null, hints, apiKey, ids = null }) => {
+  const withTitleCheck = async ({ found, title, hints, apiKey }) => {
+    const filmId = tmdbFilmIdOf(found?.reference)
+    const releaseYear = soleReleaseYearOf(hints)
+    if (!apiKey || !filmId || !releaseYear || hints?.kind !== 'movie') return found
+    const check = await sameTitleFilmCheck({ apiKey, title, filmId, releaseYear }).catch(() => FAILED_TITLE_CHECK)
+    const reference = titleCheckedReferenceOf({ reference: found.reference, check })
+    return check === FAILED_TITLE_CHECK ? { ...found, reference, retrySoon: true } : { ...found, reference }
+  }
+
+  const pictureFor = async ({ title, kind = null, hints, apiKey, ids = null }) => {
     if (apiKey && hasExternalIds(ids)) return tmdbForExternalIds({ apiKey, ids, kind })
     const attempt = await verifiedWikipediaMatch({ title, hints }).then((match) => ({ match }), (error) => ({ error }))
     if (attempt.error) {
@@ -371,6 +493,8 @@ export const createArtworkLookup = ({
     if (!match && apiKey) return tmdbSearch({ apiKey, title, hints })
     return null
   }
+
+  return async (request) => withTitleCheck({ ...request, found: await pictureFor(request) })
 }
 
 export const evidenceFingerprintOf = ({ kind = null, hints = null, ids = null, apiKey = null }) => createHash('sha256')
@@ -466,6 +590,7 @@ export const artworkClient = createOutboundClient({
 })
 
 const NOT_CACHED = { stale: false, sources: null }
+const NO_YEAR_MATCH = { sources: [], needsLookup: false, settings: null, hasValue: false }
 const NO_ARTWORK = { sources: [], pending: false }
 const LOOKUP_OFF = { sources: [], pending: false, off: true }
 const PENDING_ARTWORK = { sources: [], pending: true }

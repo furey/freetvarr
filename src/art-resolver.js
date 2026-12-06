@@ -17,8 +17,10 @@ export const FINAL_STAGE = 'none'
 export const WEAK_STAGE = 'weak'
 export const MISS_STAGES = ['derived', WEAK_STAGE, FINAL_STAGE]
 
+export const YEAR_MATCHED_STAGE = 'year-matched'
+
 export const TITLE_CHAINS = {
-  [MOVIE_KIND]: ['choice', 'plex', 'recording', 'guide', 'online', 'derived', 'frame', 'derived', FINAL_STAGE],
+  [MOVIE_KIND]: ['choice', 'plex', 'recording', YEAR_MATCHED_STAGE, 'guide', 'online', 'derived', 'frame', 'derived', FINAL_STAGE],
   [SERIES_KIND]: ['choice', 'plex', 'recording', 'guide', 'online', 'derived', 'frame', 'derived', FINAL_STAGE],
   [ONE_OFF_KIND]: ['choice', 'plex', 'recording', 'guide', 'frame', 'online', 'derived', FINAL_STAGE],
 }
@@ -42,6 +44,8 @@ const EPISODE_CHAINS_BY_ORDER = {
 
 export const GUIDE_ONLY_CHAIN = ['own', 'saved', 'same-title', 'freeview', 'title', FINAL_STAGE]
 export const FREEVIEW_FIRST_GUIDE_CHAIN = ['freeview', 'freeview-title', 'own', 'saved', 'same-title', 'title', FINAL_STAGE]
+export const FILM_GUIDE_ONLY_CHAIN = [YEAR_MATCHED_STAGE, ...GUIDE_ONLY_CHAIN]
+export const FILM_FREEVIEW_FIRST_GUIDE_CHAIN = [YEAR_MATCHED_STAGE, ...FREEVIEW_FIRST_GUIDE_CHAIN]
 
 export const freeviewAiringOriginsOf = ({ episode = [], show = [] }) => [...new Set([...episode, ...show].filter(Boolean))]
 
@@ -57,8 +61,13 @@ export const guideSourcesOf = ({ saved = [], live = [] }) => [...new Set([saved,
 
 export const chainOf = ({ kind, recordingId = null, eventId = null, episodeOrder = SERIES_PICTURE_FIRST, freeviewFirst = false }) => {
   if (recordingId != null) return EPISODE_CHAINS_BY_ORDER[episodeOrder] ?? EPISODE_CHAIN
-  if (eventId != null) return freeviewFirst ? FREEVIEW_FIRST_GUIDE_CHAIN : GUIDE_ONLY_CHAIN
+  if (eventId != null) return airingChainOf({ isFilm: kind === MOVIE_KIND, freeviewFirst })
   return TITLE_CHAINS[kind] ?? TITLE_CHAINS[SERIES_KIND]
+}
+
+const airingChainOf = ({ isFilm, freeviewFirst }) => {
+  if (isFilm) return freeviewFirst ? FILM_FREEVIEW_FIRST_GUIDE_CHAIN : FILM_GUIDE_ONLY_CHAIN
+  return freeviewFirst ? FREEVIEW_FIRST_GUIDE_CHAIN : GUIDE_ONLY_CHAIN
 }
 
 export const canonicalKindOf = ({ libraryKinds = [], override = null, guideKind = null, hint = null }) => {
@@ -303,7 +312,7 @@ export const createArtResolver = ({
       if (stage === FINAL_STAGE) return lastResort()
       if (stage === 'title') {
         const outer = pendingSeen ? null : { depth: chain.indexOf(stage), titleCard, skippedSome }
-        const fromTitle = await resolveTitle({ ...ctx, recordingId: null, eventId: null })
+        const fromTitle = await resolveTitle({ ...ctx, recordingId: null, eventId: null, releaseYear: null })
         if (outer) await rememberOuter(outer)
         if (fromTitle.pending) pendingSeen = true
         else if (fromTitle.stage === WEAK_STAGE) titleCard ??= fromTitle
@@ -528,14 +537,14 @@ const databaseStore = {
 const MOVIE_OVERRIDE = 'movie'
 const PEEK_DUE = { due: true }
 const UNSETTLED_FILM_LOOKUP = { sources: [], pending: true }
-const LOCAL_STAGES = ['plex', 'recording', 'guide']
+const LOCAL_STAGES = ['plex', 'recording', YEAR_MATCHED_STAGE, 'guide']
 const SETTLED_STAGES = new Set(MISS_STAGES)
 const TIMED_OUT = Symbol('timed out')
 const LOAD_FAILED = Symbol('load failed')
 const NO_SOURCES = { sources: [], pending: false }
 const FINAL_RESULT = { stage: FINAL_STAGE, origin: null, transform: 'none', pending: false }
 const PENDING_RESULT = { stage: null, origin: null, transform: null, pending: true }
-const FINGERPRINT_VERSION = 'art-v3'
+const FINGERPRINT_VERSION = 'art-v4'
 const AIRING_FINGERPRINT_VERSION = 'airing-v1'
 const AIRING_SKIP_RETRY_MS = 10 * 60 * 1000
 const FINGERPRINT_LENGTH = 24
