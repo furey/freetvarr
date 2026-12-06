@@ -223,3 +223,17 @@ test('serving a saved copy checks it on first sight, with no guide pictures job 
   assert.equal(await pictures.originFor('Jamie'), null)
   assert.equal(placeholders.isPlaceholder(source), true)
 })
+
+test('forget drops a measured verdict so a replaced picture is measured again', async () => {
+  const database = await memoryDatabase()
+  const placeholders = createPlaceholderPictures({ database })
+  const source = 'recording:rec-1'
+  await placeholders.judge({ source, image: { body: await sceneOf(4) } })
+  assert.equal(placeholders.isMeasured(source), true)
+  await placeholders.forget(source)
+  assert.equal(placeholders.isMeasured(source), false)
+  assert.equal(await database('picture_checks').where({ source_url: source }).first(), undefined)
+  const reloaded = createPlaceholderPictures({ database })
+  await reloaded.load()
+  assert.equal(reloaded.isMeasured(source), false)
+})

@@ -1,3 +1,4 @@
+import { recordingImageUrlOf } from './web/recording-image-url.js'
 import path from 'path'
 
 import { db } from './db.js'
@@ -643,7 +644,7 @@ const choiceStampsByKey = () => artworkChoices.stampsByKey()
 const recordingImageOf = (row) => {
   if (isPlexRow(row)) return row.image_url ?? null
   if (isInProgressRow(row)) return inProgressImageOf(row, CARD_IMAGE_WIDTH)
-  return row.image_path ? `/api/recordings/${encodeURIComponent(row.recording_id)}/image?w=${CARD_IMAGE_WIDTH}` : null
+  return row.image_path ? recordingImageUrlOf({ recordingId: row.recording_id, imagePath: row.image_path, width: CARD_IMAGE_WIDTH }) : null
 }
 
 const episodePictureOf = (row) => {

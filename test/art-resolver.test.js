@@ -83,7 +83,10 @@ const throwingClient = () => {
 
 test('chainOf: each kind runs its own chain, from the owner choice to no picture', () => {
   const table = [
-    [{ kind: 'movie' }, ['choice', 'plex', 'recording', 'year-matched', 'guide', 'online', 'derived', 'frame', 'derived', 'none']],
+    [{ kind: 'movie' }, ['choice', 'plex', 'year-matched', 'recording', 'guide', 'online', 'derived', 'frame', 'derived', 'none']],
+    [{ kind: 'movie', recordingId: 'r1' }, ['year-matched', 'episode', 'title', 'frame', 'none']],
+    [{ kind: 'movie', recordingId: 'r1', episodeOrder: 'frame' }, ['year-matched', 'episode', 'frame', 'title', 'none']],
+    [{ kind: 'movie', recordingId: 'r1', episodeOrder: 'off' }, ['year-matched', 'episode', 'title', 'none']],
     [{ kind: 'series' }, ['choice', 'plex', 'recording', 'guide', 'online', 'derived', 'frame', 'derived', 'none']],
     [{ kind: 'one-off' }, ['choice', 'plex', 'recording', 'guide', 'frame', 'online', 'derived', 'none']],
     [{ kind: 'series', recordingId: 'r1' }, ['episode', 'title', 'frame', 'none']],

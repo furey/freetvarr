@@ -72,7 +72,7 @@ export const createMarkIndex = () => {
     return sources
   }
 
-  return { add, sourcesSharing }
+  return { add, remove, sourcesSharing }
 }
 
 export const isLearnableMark = (mark) => mark.bits.reduce((sum, bit) => sum + bit, 0) >= MIN_MARK_BITS

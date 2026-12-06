@@ -317,6 +317,9 @@ export const airingReleaseYearOf = (programme) => {
   return soleReleaseYearOf({ releaseYears: releaseYearsOf({ title: programme.title, synopsis }) })
 }
 
+export const recordingReleaseYearOf = (row) => airingReleaseYearOf(row)
+  ?? (Number.isInteger(row?.year) && [row.season, row.episode, row.series_no, row.episode_no].every((value) => value == null) ? row.year : null)
+
 export const releaseYearFitsYear = ({ year, wanted }) => Boolean(year && wanted) && Math.abs(year - wanted) <= 1
 
 export const sameTitleFilmCheckOf = ({ results = [], title, filmId, releaseYear }) => {

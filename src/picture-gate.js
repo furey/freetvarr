@@ -87,7 +87,12 @@ export const createPictureGate = ({
     return readers.url(text)
   }
 
-  return { screen, load, loadUnlessCached, knownVerdict, loadOwnerChoice, servedThumbnail }
+  const forgetVerdict = async (origin) => {
+    const subject = await subjectOf(String(origin ?? '')).catch(() => null)
+    if (subject) await checks.forget?.(subject.key)
+  }
+
+  return { screen, load, loadUnlessCached, knownVerdict, loadOwnerChoice, servedThumbnail, forgetVerdict }
 }
 
 const isOwnOrigin = (origin) => origin.startsWith(UPLOAD_ORIGIN_PREFIX) || origin.startsWith(PLEX_ORIGIN_PREFIX) || isFrameOrigin(origin)
