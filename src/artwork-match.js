@@ -323,12 +323,14 @@ export const sameTitleFilmCheckOf = ({ results = [], title, filmId, releaseYear 
   const key = showTitleKey(title)
   const films = results
     .filter((result) => [result.title, result.original_title].some((name) => name && showTitleKey(name) === key))
-    .map((result) => ({ id: String(result.id), year: tmdbYearOf(result) }))
+    .map((result) => ({ id: String(result.id), year: tmdbYearOf(result), votes: Number(result.vote_count) || 0 }))
     .filter((film) => film.year)
-  const years = films.map((film) => film.year)
-  const shared = years.length >= 2 && Math.max(...years) - Math.min(...years) > 1
-  if (!shared) return UNIQUE_TITLE_CHECK
   const matched = films.find((film) => film.id === String(filmId))
+  const ownYear = matched?.year ?? releaseYear
+  const isKnownRival = (film) => film.id !== String(filmId)
+    && film.votes >= MIN_SHARED_TITLE_VOTES
+    && Math.abs(film.year - ownYear) > 1
+  if (!films.some(isKnownRival)) return UNIQUE_TITLE_CHECK
   return matched && releaseYearFitsYear({ year: matched.year, wanted: releaseYear })
     ? `${SHARED_TITLE_CHECK_PREFIX}${matched.year}`
     : UNMATCHED_SHARED_TITLE_CHECK
@@ -354,6 +356,7 @@ export const UNIQUE_TITLE_CHECK = 'unique'
 export const UNMATCHED_SHARED_TITLE_CHECK = 'shared-unmatched'
 export const FAILED_TITLE_CHECK = 'check-failed'
 const SHARED_TITLE_CHECK_PREFIX = 'shared-'
+export const MIN_SHARED_TITLE_VOTES = 100
 
 export const ART_SIZE_VERSION = 'wide-v1'
 

@@ -18,8 +18,8 @@ const DUNE_1984 = {
   title: 'Dune',
   synopsis: 'In the distant future, a man appears who may be the prophet that a long-suffering galaxy has been waiting for. (1984)',
 }
-const LYNCH = { id: 841, title: 'Dune', release_date: '1984-12-14' }
-const VILLENEUVE = { id: 438631, title: 'Dune', release_date: '2021-09-15' }
+const LYNCH = { id: 841, title: 'Dune', release_date: '1984-12-14', vote_count: 3650 }
+const VILLENEUVE = { id: 438631, title: 'Dune', release_date: '2021-09-15', vote_count: 13000 }
 const LYNCH_PICTURE = 'https://image.tmdb.org/t/p/original/lynch.jpg'
 const VILLENEUVE_PICTURE = 'https://image.tmdb.org/t/p/original/villeneuve.jpg'
 const GUIDE_ICON = 'https://img-store-prod.switch.tv/images/dune/p16645155_v_h8_ae.jpg'
@@ -122,12 +122,16 @@ test('a dated film search still picks the TMDB film whose release year matches, 
   assert.deepEqual(tmdbReferenceOf(found.reference), { type: 'movie', id: '841' })
 })
 
-test('the same-title check flags a title shared by films years apart, only for the year-matched film', () => {
+test('the same-title check flags a title only when another film years apart has at least 100 TMDB votes, and only for the year-matched film', () => {
   const check = (results, filmId, releaseYear = 1984) => sameTitleFilmCheckOf({ results, title: 'Dune', filmId, releaseYear })
   assert.equal(check([VILLENEUVE, LYNCH], 841), 'shared-1984')
   assert.equal(check([VILLENEUVE, LYNCH], 438631), 'shared-unmatched')
   assert.equal(check([LYNCH], 841), 'unique')
-  assert.equal(check([LYNCH, { id: 2, title: 'Dune', release_date: '1985-03-01' }], 841), 'unique')
+  assert.equal(check([LYNCH, { id: 2, title: 'Dune', release_date: '1985-03-01', vote_count: 5000 }], 841), 'unique')
+  assert.equal(check([LYNCH, { ...VILLENEUVE, vote_count: 12 }], 841), 'unique')
+  assert.equal(check([LYNCH, { ...VILLENEUVE, vote_count: 99 }], 841), 'unique')
+  assert.equal(check([LYNCH, { ...VILLENEUVE, vote_count: 100 }], 841), 'shared-1984')
+  assert.equal(check([{ ...LYNCH, vote_count: 3 }, VILLENEUVE], 841), 'shared-1984')
   assert.equal(sharedTitleYearOf('tmdb:movie:841|titles=shared-1984'), 1984)
   assert.equal(sharedTitleYearOf('tmdb:movie:841|titles=unique'), null)
   assert.equal(sharedTitleYearOf('tmdb:movie:841'), null)
