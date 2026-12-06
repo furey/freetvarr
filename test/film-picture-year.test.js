@@ -355,3 +355,35 @@ test('the lookup budget gates the check-only upgrade', async () => {
   await settle()
   assert.equal(checks, 0)
 })
+
+test('a check-only upgrade that finds the old hit is the wrong-year film runs a full lookup instead of saving the check', async () => {
+  let lookups = 0
+  const lookUp = async ({ hints }) => {
+    lookups += 1
+    assert.deepEqual(hints.releaseYears, [1984])
+    return { sources: [LYNCH_PICTURE], reference: 'tmdb:movie:841|titles=shared-1984' }
+  }
+  const { artwork, cache } = fallbackWith({ lookUp, checkTitle: async () => 'shared-unmatched-1984' })
+  cache.rows.set(DUNE_KEY, { sources: [VILLENEUVE_PICTURE], reference: 'tmdb:movie:438631', expiresAt: 100_500 })
+  await runAsBackgroundWork({}, () => artwork.yearMatchedSourcesFor('Dune', { kind: 'movie', releaseYear: 1984, isAiring: true }))
+  await settle()
+  assert.equal(lookups, 1)
+  assert.equal(cache.rows.get(DUNE_KEY).reference, 'tmdb:movie:841|titles=shared-1984')
+  assert.deepEqual(cache.rows.get(DUNE_KEY).sources, [LYNCH_PICTURE])
+})
+
+test('a check-only upgrade does not overwrite a row a full lookup saved while the check ran', async () => {
+  const newer = { sources: [LYNCH_PICTURE], reference: 'tmdb:movie:841|titles=shared-1984', expiresAt: 100_900 }
+  const cache = memoryCache()
+  const { artwork } = fallbackWith({
+    cache,
+    checkTitle: async () => {
+      cache.rows.set(DUNE_KEY, newer)
+      return 'unique-1984'
+    },
+  })
+  cache.rows.set(DUNE_KEY, { sources: [LYNCH_PICTURE], reference: 'tmdb:movie:841', expiresAt: 100_500 })
+  await runAsBackgroundWork({}, () => artwork.yearMatchedSourcesFor('Dune', { kind: 'movie' }))
+  await settle()
+  assert.deepEqual(cache.rows.get(DUNE_KEY), newer)
+})

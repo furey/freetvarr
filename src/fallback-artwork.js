@@ -40,6 +40,7 @@ import {
   titleCheckedReferenceOf,
   titleVariantsOf,
   FAILED_TITLE_CHECK,
+  UNMATCHED_SHARED_TITLE_CHECK,
   TMDB_FIRST_SAVED_AFTER_MS,
   TMDB_IMAGE_LANGUAGES,
 } from './artwork-match.js'
@@ -153,7 +154,8 @@ export const createFallbackArtwork = ({
       return titleCheckedReferenceOf({ reference: `tmdb:movie:${filmId}`, check })
     }, { isBackground: isBackgroundWork(), id: key })
       .then(async (reference) => {
-        if (!reference) return
+        if (!reference || !(await isRowUnchanged({ settings, cached }))) return
+        if (isUnmatchedSharedCheck(reference)) return startDueWork({ title, settings, cached, work: FULL_LOOKUP_WORK })
         await cache.write({ key: sizedKeyOf(settings.cacheKey), sources: cached.sources, reference, expiresAt: cached.expiresAt }).catch(() => {})
         if (sharedTitleYearOf(reference)) await Promise.resolve().then(() => onYearMatched(title)).catch(() => {})
       })
@@ -161,6 +163,11 @@ export const createFallbackArtwork = ({
       .finally(() => inflight.delete(key))
     inflight.set(key, pending)
     return pending
+  }
+
+  const isRowUnchanged = async ({ settings, cached }) => {
+    const current = await readSizedCache({ read: cache.read, key: settings.cacheKey }).catch(() => null)
+    return Boolean(current) && !current.superseded && current.reference === cached.reference
   }
 
   const yearMatchFor = async (title, { kind = null, releaseYear = null, isAiring = false } = {}) => {
@@ -289,6 +296,8 @@ export const TITLE_CHECK_WORK = 'title-check'
 export const FULL_LOOKUP_WORK = 'full-lookup'
 
 const titleCheckKeyOf = (cacheKey) => `${cacheKey}|title-check`
+
+const isUnmatchedSharedCheck = (reference) => String(titleCheckOf(reference) || '').startsWith(`${UNMATCHED_SHARED_TITLE_CHECK}-`)
 
 export const createTitleCheck = ({ client = artworkClient } = {}) => async ({ title, filmId, releaseYear, apiKey }) => {
   const auth = tmdbAuthOf(apiKey)
