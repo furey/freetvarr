@@ -1,3 +1,4 @@
+import { recordingImageUrlOf } from '/recording-image-url.js'
 import { ref, computed, onMounted, watch } from '/vendor/vue.esm-browser.prod.js'
 import { adBreakAt, endedPositionOf, fmtPlayTime } from '/playback.js'
 import {
@@ -179,7 +180,7 @@ export const RecordingPlayer = {
 
     const imageSource = computed(() => {
       const r = playback.recording
-      return r?.image_path ? `/api/recordings/${encodeURIComponent(r.recording_id)}/image` : null
+      return r?.image_path ? recordingImageUrlOf({ recordingId: r.recording_id, imagePath: r.image_path }) : null
     })
 
     const episodeLine = computed(() => (playback.recording ? recordingEpisodeLine(playback.recording) : ''))

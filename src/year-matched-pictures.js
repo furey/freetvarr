@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto'
+
 import { recordingReleaseYearOf } from './artwork-match.js'
 import { showTitleKey } from './show-artwork.js'
+import { imagePathOriginKeyOf } from './web/recording-image-url.js'
 
 export const createYearMatchedStage = ({ yearMatchedSourcesFor, chosenOriginOf, isFilmKind }) => async ({
   title,
@@ -20,28 +23,36 @@ export const createYearMatchedStage = ({ yearMatchedSourcesFor, chosenOriginOf, 
 export const resaveYearMatchedRecordings = async ({ title, loadRows, yearMatchFor, hasOwnerChoice, loadImage, save }) => {
   const key = showTitleKey(title)
   if (!key || await hasOwnerChoice(title)) return []
+  const images = new Map()
+  const imageOf = (origin) => {
+    if (!images.has(origin)) images.set(origin, Promise.resolve().then(() => loadImage(origin)).catch(() => null))
+    return images.get(origin)
+  }
   const saved = []
-  for (const row of await loadRows()) {
+  for (const row of await loadRows(title)) {
     if (row.purged_at || showTitleKey(row.show_title_override ?? row.title) !== key) continue
-    const image = await yearMatchedImageOf({ title, row, yearMatchFor, loadImage })
-    if (!image) continue
-    await save({ recordingId: row.recording_id, image })
+    const picture = await yearMatchedPictureOf({ title, row, yearMatchFor, imageOf })
+    if (!picture || imagePathOriginKeyOf(row.image_path) === picture.originKey) continue
+    await save({ recordingId: row.recording_id, ...picture })
     saved.push(row.recording_id)
   }
   return saved
 }
 
-const yearMatchedImageOf = async ({ title, row, yearMatchFor, loadImage }) => {
+export const originKeyOf = (origin) => createHash('sha256').update(String(origin)).digest('hex').slice(0, ORIGIN_KEY_LENGTH)
+
+const yearMatchedPictureOf = async ({ title, row, yearMatchFor, imageOf }) => {
   const releaseYear = recordingReleaseYearOf(row)
   if (!releaseYear) return null
   const { sources = [] } = await yearMatchFor(title, { kind: FILM_KIND, releaseYear, isAiring: true }).catch(() => NO_MATCH)
   for (const origin of sources) {
-    const image = await loadImage(origin).catch(() => null)
-    if (image?.body) return image
+    const image = await imageOf(origin)
+    if (image?.body) return { image, origin, originKey: originKeyOf(origin) }
   }
   return null
 }
 
 const FILM_KIND = 'movie'
 const NO_MATCH = { sources: [] }
+const ORIGIN_KEY_LENGTH = 12
 const NO_ARTWORK = { sources: [], pending: false }

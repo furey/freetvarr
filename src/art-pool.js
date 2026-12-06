@@ -1,3 +1,4 @@
+import { recordingImageUrlOf } from './web/recording-image-url.js'
 import axios from 'axios'
 import crypto from 'crypto'
 import path from 'path'
@@ -316,7 +317,7 @@ export const plexEpisodePoolOf = (match) => {
 export const guideEpisodePoolOf = ({ row, saved = null }) => {
   if (saved?.body) {
     return [{
-      url: `/api/recordings/${encodeURIComponent(row.recording_id)}/image?w=${HERO_IMAGE_WIDTH}`,
+      url: recordingImageUrlOf({ recordingId: row.recording_id, imagePath: row.image_path, width: HERO_IMAGE_WIDTH }),
       kind: 'episode',
       source: 'guide',
       contentKey: contentKeyOf(saved.body),

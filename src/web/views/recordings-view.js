@@ -1,3 +1,4 @@
+import { recordingImageUrlOf } from '/recording-image-url.js'
 import {
   ref,
   reactive,
@@ -344,7 +345,7 @@ export const RecordingsView = {
     const importLabel = (r) => (r.library_state === 'not_in_library' ? 'Import again' : 'Import')
     const statusLabel = (status) => (status === 'done' ? 'imported' : status.replace(/_/g, ' '))
     const showLabel = (r) => r.show_pattern || (r.show_id == null ? 'One-off' : 'none')
-    const imageUrl = (r) => (r.image_path ? `/api/recordings/${encodeURIComponent(r.recording_id)}/image` : null)
+    const imageUrl = (r) => (r.image_path ? recordingImageUrlOf({ recordingId: r.recording_id, imagePath: r.image_path }) : null)
 
     const resumeLabel = (r) => {
       const saved = r.playback_position_s

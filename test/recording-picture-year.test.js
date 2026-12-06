@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { createArtResolver, canonicalKindOf } from '../src/art-resolver.js'
 import { programmeHintsOf, recordingReleaseYearOf } from '../src/artwork-match.js'
 import { createFallbackArtwork } from '../src/fallback-artwork.js'
-import { createYearMatchedStage, resaveYearMatchedRecordings } from '../src/year-matched-pictures.js'
+import { createYearMatchedStage, originKeyOf, resaveYearMatchedRecordings } from '../src/year-matched-pictures.js'
+import { imagePathOriginKeyOf, imagePathVersionOf, recordingImagePathOf, recordingImageUrlOf } from '../src/web/recording-image-url.js'
 
 const DUNE_1984 = {
   title: 'Dune',
@@ -137,13 +138,16 @@ test('a recording release year comes from its description, else from its film ye
   assert.equal(recordingReleaseYearOf({ title: 'Bluey', synopsis: 'Keepy Uppy.', year: 2018, season: 1, episode: 4 }), null)
 })
 
-const resaveWith = ({ artwork, rows, choice = null, saves }) => resaveYearMatchedRecordings({
+const resaveWith = ({ artwork, rows, choice = null, saves, downloads = [] }) => resaveYearMatchedRecordings({
   title: 'Dune',
   loadRows: async () => rows,
   yearMatchFor: (title, options) => artwork.yearMatchFor(title, options),
   hasOwnerChoice: async () => Boolean(choice),
-  loadImage: async (origin) => ({ body: Buffer.from(origin), contentType: 'image/jpeg' }),
-  save: async ({ recordingId, image }) => { saves.push([recordingId, image.body.toString()]) },
+  loadImage: async (origin) => {
+    downloads.push(origin)
+    return { body: Buffer.from(origin), contentType: 'image/jpeg' }
+  },
+  save: async ({ recordingId, image, originKey }) => { saves.push([recordingId, image.body.toString(), originKey]) },
 })
 
 const DUNE_ROWS = [
@@ -161,7 +165,7 @@ test('a recording saved before the flag gets the year-matched picture once the f
   const { artwork } = fallbackWith({ lookUp, onYearMatched: () => { arrived = resaveWith({ artwork, rows: DUNE_ROWS, saves }) } })
   assert.deepEqual(await artwork.sourcesFor('Dune', { kind: 'movie' }), [LYNCH_PICTURE])
   assert.deepEqual(await arrived, ['rec-1'])
-  assert.deepEqual(saves, [['rec-1', LYNCH_PICTURE]])
+  assert.deepEqual(saves, [['rec-1', LYNCH_PICTURE, originKeyOf(LYNCH_PICTURE)]])
 })
 
 test('a flag never replaces saved recording pictures when the owner chose the artwork', async () => {
@@ -170,4 +174,29 @@ test('a flag never replaces saved recording pictures when the owner chose the ar
   cache.rows.set(DUNE_KEY, FLAGGED)
   assert.deepEqual(await resaveWith({ artwork, rows: DUNE_ROWS, choice: OWNER_CHOICE, saves }), [])
   assert.deepEqual(saves, [])
+})
+
+test('a flag downloads the TMDB picture once per title and skips recordings already saved from it', async () => {
+  const saves = []
+  const downloads = []
+  const { artwork, cache } = fallbackWith()
+  cache.rows.set(DUNE_KEY, FLAGGED)
+  const rows = [
+    { recording_id: 'rec-1', ...DUNE_1984, image_path: 'recordings/rec-1' },
+    { recording_id: 'rec-6', ...DUNE_1984, image_path: null },
+    { recording_id: 'rec-7', ...DUNE_1984, image_path: recordingImagePathOf({ recordingId: 'rec-7', version: '9-9', originKey: originKeyOf(LYNCH_PICTURE) }) },
+  ]
+  assert.deepEqual(await resaveWith({ artwork, rows, saves, downloads }), ['rec-1', 'rec-6'])
+  assert.deepEqual(downloads, [LYNCH_PICTURE])
+})
+
+test('a recording picture path carries its file version and source, and the card URL carries the version', () => {
+  const imagePath = recordingImagePathOf({ recordingId: 'rec-1', version: '1234-5678', originKey: 'abc' })
+  assert.equal(imagePath, 'recordings/rec-1@1234-5678@abc')
+  assert.equal(imagePathVersionOf(imagePath), '1234-5678')
+  assert.equal(imagePathOriginKeyOf(imagePath), 'abc')
+  assert.equal(recordingImageUrlOf({ recordingId: 'rec-1', imagePath, width: 384 }), '/api/recordings/rec-1/image?w=384&v=1234-5678')
+  assert.equal(recordingImageUrlOf({ recordingId: 'rec-1', imagePath: 'recordings/rec-1', width: 384 }), '/api/recordings/rec-1/image?w=384')
+  assert.equal(recordingImageUrlOf({ recordingId: 'rec 1', imagePath: 'recordings/rec 1' }), '/api/recordings/rec%201/image')
+  assert.equal(imagePathOriginKeyOf('recordings/rec-1'), null)
 })

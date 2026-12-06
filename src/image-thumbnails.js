@@ -256,7 +256,17 @@ export const createThumbnailStore = ({
 
   const stats = () => ({ files: files.size, bytes: totalBytes })
 
-  return { prepare, thumbnailFor, has, warmShare, stats }
+  const removeKey = async ({ key, widths }) => {
+    await prepare()
+    for (const width of widths) {
+      const name = thumbnailNameFor({ key, width })
+      forget(name)
+      failedUntil.delete(name)
+      await fs.rm(fileOf(name), { force: true }).catch(() => {})
+    }
+  }
+
+  return { prepare, thumbnailFor, has, removeKey, warmShare, stats }
 }
 
 const busyError = () => Object.assign(new Error('SVG render queue is full'), { code: 'busy' })

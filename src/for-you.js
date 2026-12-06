@@ -1,3 +1,4 @@
+import { recordingImageUrlOf } from './web/recording-image-url.js'
 import { showKeyOf as rawShowKeyOf } from './web/show-key.js'
 import { showImageUrlOf } from './web/artwork-stamps.js'
 import { canRecordSeriesOf, isSingleTitleKind } from './web/title-kind.js'
@@ -926,7 +927,7 @@ const readyItemOf = ({ row, key, title, count, programmeKind = null }) => ({
   episodeLabel: episodeLabelOf(row),
   synopsis: row.synopsis || '',
   image: row.image_path
-    ? `/api/recordings/${encodeURIComponent(row.recording_id)}/image?w=${READY_IMAGE_WIDTH}`
+    ? recordingImageUrlOf({ recordingId: row.recording_id, imagePath: row.image_path, width: READY_IMAGE_WIDTH })
     : showImageUrlOf({ title, kind: programmeKind === 'movie' ? 'movie' : null }),
   channelId: null,
   channelName: null,

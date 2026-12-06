@@ -295,3 +295,17 @@ test('thumbnail store: the warm flag survives a restart, and a later view clears
   assert.equal(third.warmShare(), 0)
   assert.equal(third.has({ key: 'a', width: 192 }), true)
 })
+
+test('removeKey deletes every width of a key, so the next request renders the new original', async () => {
+  const store = createThumbnailStore({ dir, resize: fakeResize })
+  const loader = countingLoader()
+  for (const width of [192, 384]) await store.thumbnailFor({ key: 'art:landscape:none:recording:rec-1', width, loadOriginal: loader })
+  await store.thumbnailFor({ key: 'art:landscape:none:recording:rec-2', width: 192, loadOriginal: loader })
+  assert.equal((await cachedFiles()).filter((name) => name.endsWith('.webp')).length, 3)
+  await store.removeKey({ key: 'art:landscape:none:recording:rec-1', widths: HERO_IMAGE_WIDTHS })
+  assert.equal(store.has({ key: 'art:landscape:none:recording:rec-1', width: 192 }), false)
+  assert.equal(store.has({ key: 'art:landscape:none:recording:rec-2', width: 192 }), true)
+  assert.equal((await cachedFiles()).filter((name) => name.endsWith('.webp')).length, 1)
+  await store.thumbnailFor({ key: 'art:landscape:none:recording:rec-1', width: 192, loadOriginal: loader })
+  assert.equal(loader.calls, 4)
+})

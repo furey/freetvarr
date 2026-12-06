@@ -33,7 +33,7 @@ import { OK_VERDICT, STAND_IN_VERDICT, WEAK_VERDICT, createPictureGate, pictureC
 import { FREEVIEW_IMAGE_HOST, createFreeviewAu, freeviewAiringsOf, freeviewCandidatesOf, freeviewClient, isFreeviewImageSource } from './freeview-au.js'
 import { channelShiftHours, classificationTitleKey, createClassificationLookup, createClassificationStore, isRatingsLikely, programmeClassification } from './classification-labels.js'
 import { POSTER_SHAPE, portraitPadOf } from './show-poster.js'
-import { createThumbnailStore, getThumbnailRoot, imageCacheBytesFrom, landscapeOf } from './image-thumbnails.js'
+import { createThumbnailStore, getThumbnailRoot, HERO_IMAGE_WIDTHS, imageCacheBytesFrom, landscapeOf } from './image-thumbnails.js'
 import { createShowArtwork, showTitleKey, tvmazeLookupEnabled } from './show-artwork.js'
 import { artworkClient, createFallbackArtwork, fetchFallbackImage, isFallbackImageSource, storedTmdbKey } from './fallback-artwork.js'
 import {
@@ -76,8 +76,9 @@ import {
   syncSavedDvrState,
   savedProgramFor,
 } from './guide-history.js'
-import { findArtwork, saveArtwork } from './artwork.js'
+import { artworkVersionOf, findArtwork, saveArtwork } from './artwork.js'
 import { createYearMatchedStage, resaveYearMatchedRecordings } from './year-matched-pictures.js'
+import { recordingImagePathOf } from './web/recording-image-url.js'
 import { PLEX_ORIGIN_PREFIX, RECORDING_ORIGIN_PREFIX, artworkChoices, plexSourceOf } from './artwork-choices.js'
 import { artworkUploads } from './artwork-uploads.js'
 import { getPlexConnection } from './plex.js'
@@ -1308,17 +1309,27 @@ const resaveFilmRecordingPictures = async (title) => {
   if (!isFilmKind(await canonicalKindFor({ title, hint: null }).catch(() => null))) return []
   return resaveYearMatchedRecordings({
     title,
-    loadRows: () => db('recordings').whereNull('purged_at')
-      .select('recording_id', 'title', 'show_title_override', 'synopsis', 'episode_title', 'year', 'season', 'episode', 'purged_at'),
+    loadRows: (name) => db('recordings').whereNull('purged_at')
+      .where((query) => query.whereRaw('lower(title) = lower(?)', [name]).orWhereRaw('lower(show_title_override) = lower(?)', [name]))
+      .select('recording_id', 'title', 'show_title_override', 'synopsis', 'episode_title', 'year', 'season', 'episode', 'purged_at', 'image_path'),
     yearMatchFor: (name, options) => fallbackArtwork.yearMatchFor(name, options),
     hasOwnerChoice: async (name) => Boolean(await chosenOriginOf({ title: name, shape: LANDSCAPE_SHAPE })),
     loadImage: (origin) => pictureGate.load(origin),
-    save: async ({ recordingId, image }) => {
-      await saveArtwork({ kind: 'recording', id: recordingId, image })
-      await db('recordings').where({ recording_id: recordingId }).update({ image_path: `recordings/${recordingId}` })
-    },
+    save: saveYearMatchedRecordingPicture,
   })
 }
+
+const saveYearMatchedRecordingPicture = async ({ recordingId, image, originKey }) => {
+  await saveArtwork({ kind: 'recording', id: recordingId, image })
+  const origin = `${RECORDING_ORIGIN_PREFIX}${recordingId}`
+  await pictureGate.forgetVerdict(origin).catch(() => {})
+  await Promise.all(recordingThumbnailKeysOf(origin).map((key) => thumbnailStore.removeKey({ key, widths: HERO_IMAGE_WIDTHS }).catch(() => {})))
+  const version = await artworkVersionOf({ kind: 'recording', id: recordingId }).catch(() => null)
+  await db('recordings').where({ recording_id: recordingId }).update({ image_path: recordingImagePathOf({ recordingId, version, originKey }) })
+}
+
+const recordingThumbnailKeysOf = (origin) => [LANDSCAPE_SHAPE, POSTER_SHAPE]
+  .flatMap((shape) => ['none', 'pad'].map((transform) => resolvedThumbnailKeyOf({ origin, transform, shape })))
 
 const guessedFilm = async (title) => {
   const row = await titleKindStore.rowFor(title).catch(() => null)
