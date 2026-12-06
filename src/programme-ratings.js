@@ -560,7 +560,7 @@ export const storedTmdbReference = async ({ title, kind }) => {
 }
 
 export const tmdbReferenceOf = (reference) => {
-  const match = String(reference || '').match(/^tmdb:(movie|tv):(\d+)(?:\||$)/)
+  const match = String(reference || '').match(/^(?:tmdb-retry:)?tmdb:(movie|tv):(\d+)(?:\||$)/)
   return match ? { type: match[1], id: match[2] } : null
 }
 

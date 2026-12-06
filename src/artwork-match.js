@@ -330,10 +330,10 @@ export const sameTitleFilmCheckOf = ({ results = [], title, filmId, releaseYear 
   const isKnownRival = (film) => film.id !== String(filmId)
     && film.votes >= MIN_SHARED_TITLE_VOTES
     && Math.abs(film.year - ownYear) > 1
-  if (!films.some(isKnownRival)) return UNIQUE_TITLE_CHECK
+  if (!films.some(isKnownRival)) return `${UNIQUE_TITLE_CHECK}-${releaseYear}`
   return matched && releaseYearFitsYear({ year: matched.year, wanted: releaseYear })
-    ? `${SHARED_TITLE_CHECK_PREFIX}${matched.year}`
-    : UNMATCHED_SHARED_TITLE_CHECK
+    ? `${SHARED_TITLE_CHECK_PREFIX}${releaseYear}`
+    : `${UNMATCHED_SHARED_TITLE_CHECK}-${releaseYear}`
 }
 
 export const titleCheckedReferenceOf = ({ reference, check }) => `${reference}${TITLE_CHECK_SEPARATOR}${check}`
@@ -345,8 +345,13 @@ export const titleCheckOf = (reference) => {
 }
 
 export const sharedTitleYearOf = (reference) => {
-  const check = titleCheckOf(reference) || ''
-  return check.startsWith(SHARED_TITLE_CHECK_PREFIX) ? Number(check.slice(SHARED_TITLE_CHECK_PREFIX.length)) || null : null
+  const year = String(titleCheckOf(reference) || '').match(/^shared-(\d{4})$/)?.[1]
+  return year ? Number(year) : null
+}
+
+export const checkedYearOf = (reference) => {
+  const year = String(titleCheckOf(reference) || '').match(/-(\d{4})$/)?.[1]
+  return year ? Number(year) : null
 }
 
 export const tmdbFilmIdOf = (reference) => String(reference || '').match(/^tmdb:movie:(\d+)(?:\||$)/)?.[1] ?? null

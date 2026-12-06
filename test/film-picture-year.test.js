@@ -62,7 +62,15 @@ const memoryCache = () => {
 
 const DUNE_KEY = 'wide-v1:tmdb:movie:dune'
 
-const fallbackWith = ({ hints = filmHintsOf([DUNE_1984]), apiKey = 'k', lookUp = async () => null, cache = memoryCache(), onYearMatched } = {}) => ({
+const fallbackWith = ({
+  hints = filmHintsOf([DUNE_1984]),
+  apiKey = 'k',
+  lookUp = async () => null,
+  checkTitle = async () => { throw new Error('no title check expected') },
+  allowed = true,
+  cache = memoryCache(),
+  onYearMatched,
+} = {}) => ({
   cache,
   artwork: createFallbackArtwork({
     lookUp,
@@ -74,7 +82,8 @@ const fallbackWith = ({ hints = filmHintsOf([DUNE_1984]), apiKey = 'k', lookUp =
     hitTtlMs: 100_000,
     missTtlMs: 10_000,
     staleBeforeMs: 0,
-    isAllowed: async () => true,
+    isAllowed: async () => allowed,
+    checkTitle,
     ...(onYearMatched ? { onYearMatched } : {}),
   }),
 })
@@ -125,15 +134,16 @@ test('a dated film search still picks the TMDB film whose release year matches, 
 test('the same-title check flags a title only when another film years apart has at least 100 TMDB votes, and only for the year-matched film', () => {
   const check = (results, filmId, releaseYear = 1984) => sameTitleFilmCheckOf({ results, title: 'Dune', filmId, releaseYear })
   assert.equal(check([VILLENEUVE, LYNCH], 841), 'shared-1984')
-  assert.equal(check([VILLENEUVE, LYNCH], 438631), 'shared-unmatched')
-  assert.equal(check([LYNCH], 841), 'unique')
-  assert.equal(check([LYNCH, { id: 2, title: 'Dune', release_date: '1985-03-01', vote_count: 5000 }], 841), 'unique')
-  assert.equal(check([LYNCH, { ...VILLENEUVE, vote_count: 12 }], 841), 'unique')
-  assert.equal(check([LYNCH, { ...VILLENEUVE, vote_count: 99 }], 841), 'unique')
+  assert.equal(check([VILLENEUVE, LYNCH], 438631), 'shared-unmatched-1984')
+  assert.equal(check([LYNCH], 841), 'unique-1984')
+  assert.equal(check([LYNCH, { id: 2, title: 'Dune', release_date: '1985-03-01', vote_count: 5000 }], 841), 'unique-1984')
+  assert.equal(check([LYNCH, { ...VILLENEUVE, vote_count: 12 }], 841), 'unique-1984')
+  assert.equal(check([LYNCH, { ...VILLENEUVE, vote_count: 99 }], 841), 'unique-1984')
   assert.equal(check([LYNCH, { ...VILLENEUVE, vote_count: 100 }], 841), 'shared-1984')
   assert.equal(check([{ ...LYNCH, vote_count: 3 }, VILLENEUVE], 841), 'shared-1984')
   assert.equal(sharedTitleYearOf('tmdb:movie:841|titles=shared-1984'), 1984)
-  assert.equal(sharedTitleYearOf('tmdb:movie:841|titles=unique'), null)
+  assert.equal(sharedTitleYearOf('tmdb:movie:841|titles=unique-1984'), null)
+  assert.equal(sharedTitleYearOf('tmdb:movie:841|titles=shared-unmatched-1984'), null)
   assert.equal(sharedTitleYearOf('tmdb:movie:841'), null)
 })
 
@@ -195,7 +205,7 @@ test('an undated airing keeps its guide picture even when another airing of the 
 
 test('a dated film whose title is not shared keeps its guide picture', async () => {
   const { artwork, cache } = fallbackWith()
-  cache.rows.set(DUNE_KEY, flagged('tmdb:movie:841|titles=unique'))
+  cache.rows.set(DUNE_KEY, flagged('tmdb:movie:841|titles=unique-1984'))
   const found = await resolverOver({ artwork }).resolve(airing())
   assert.deepEqual([found.stage, found.origin], ['own', GUIDE_ICON])
 })
@@ -255,6 +265,93 @@ test('a film hit saved before the same-title check is due again, and a stored ti
 test('the ratings reader still finds the TMDB id behind a checked reference', () => {
   assert.deepEqual(tmdbReferenceOf('tmdb:movie:841|titles=shared-1984'), { type: 'movie', id: '841' })
   assert.deepEqual(tmdbReferenceOf('tmdb:tv:990'), { type: 'tv', id: '990' })
+  assert.deepEqual(tmdbReferenceOf('tmdb-retry:tmdb:movie:841|titles=check-failed'), { type: 'movie', id: '841' })
   assert.equal(tmdbReferenceOf('tmdb:movie:8410x'), null)
   assert.equal(tmdbReferenceOf('wikidata:Q1'), null)
+})
+
+const settle = async () => {
+  for (let turn = 0; turn < 5; turn += 1) await new Promise((resolve) => setTimeout(resolve, 5))
+}
+
+const VILLENEUVE_ROW = { sources: [VILLENEUVE_PICTURE], reference: 'tmdb:movie:438631|titles=shared-2021', expiresAt: 100_000 }
+
+test('a title checked for 2021 is looked up again when the guide now dates it 1984, and the 1984 airing gets the Lynch picture', async () => {
+  let lookups = 0
+  const lookUp = async ({ hints }) => {
+    lookups += 1
+    assert.deepEqual(hints.releaseYears, [1984])
+    return { sources: [LYNCH_PICTURE], reference: 'tmdb:movie:841|titles=shared-1984' }
+  }
+  const { artwork, cache } = fallbackWith({ lookUp })
+  cache.rows.set(DUNE_KEY, VILLENEUVE_ROW)
+  const before = await artwork.yearMatchFor('Dune', { kind: 'movie', releaseYear: 1984, isAiring: true })
+  assert.deepEqual([before.sources, before.needsLookup, before.work], [[], true, 'full-lookup'])
+  const warmed = await runAsBackgroundWork({}, () => resolverOver({ artwork }).resolve(airing()))
+  assert.equal(warmed.origin, GUIDE_ICON)
+  await settle()
+  assert.equal(lookups, 1)
+  assert.equal((await resolverOver({ artwork }).resolve({ ...airing(), eventId: '9' })).origin, LYNCH_PICTURE)
+})
+
+test('a title checked for the year the guide still gives is not looked up again', async () => {
+  const { artwork, cache } = fallbackWith({ hints: filmHintsOf([{ ...DUNE_1984, synopsis: DUNE_1984.synopsis.replace('1984', '1985') }]) })
+  cache.rows.set(DUNE_KEY, flagged())
+  assert.equal((await artwork.yearMatchFor('Dune', { kind: 'movie' })).needsLookup, false)
+})
+
+test('a film hit saved before the check gets a check-only upgrade that keeps its picture and expiry', async () => {
+  const checks = []
+  const matched = []
+  let lookups = 0
+  const { artwork, cache } = fallbackWith({
+    lookUp: async () => { lookups += 1; return null },
+    checkTitle: async (request) => { checks.push(request); return 'shared-1984' },
+    onYearMatched: (title) => matched.push(title),
+  })
+  cache.rows.set(DUNE_KEY, { sources: [LYNCH_PICTURE], reference: 'tmdb:movie:841', expiresAt: 100_500 })
+  assert.equal((await artwork.yearMatchFor('Dune', { kind: 'movie' })).work, 'title-check')
+  await runAsBackgroundWork({}, () => artwork.yearMatchedSourcesFor('Dune', { kind: 'movie', releaseYear: 1984, isAiring: true }))
+  await settle()
+  assert.equal(lookups, 0)
+  assert.deepEqual(checks.map(({ title, filmId, releaseYear, apiKey }) => [title, filmId, releaseYear, apiKey]), [['Dune', '841', 1984, 'k']])
+  assert.deepEqual(cache.rows.get(DUNE_KEY), { sources: [LYNCH_PICTURE], reference: 'tmdb:movie:841|titles=shared-1984', expiresAt: 100_500 })
+  assert.deepEqual(matched, ['Dune'])
+})
+
+test('a viewed legacy film hit is served at once while its check-only upgrade runs, with no full lookup', async () => {
+  let lookups = 0
+  let checks = 0
+  const { artwork, cache } = fallbackWith({
+    lookUp: async () => { lookups += 1; return null },
+    checkTitle: async () => { checks += 1; return 'unique-1984' },
+  })
+  cache.rows.set(DUNE_KEY, { sources: [LYNCH_PICTURE], reference: 'tmdb:movie:841', expiresAt: 100_500 })
+  assert.deepEqual(await artwork.artworkFor('Dune', { kind: 'movie' }), { sources: [LYNCH_PICTURE], pending: false, settled: true })
+  await settle()
+  assert.deepEqual([lookups, checks], [0, 1])
+  assert.equal(cache.rows.get(DUNE_KEY).reference, 'tmdb:movie:841|titles=unique-1984')
+})
+
+test('a failed check-only upgrade keeps the hit as it was and backs off', async () => {
+  let checks = 0
+  const { artwork, cache } = fallbackWith({ checkTitle: async () => { checks += 1; throw new Error('TMDB timed out') } })
+  const legacy = { sources: [LYNCH_PICTURE], reference: 'tmdb:movie:841', expiresAt: 100_500 }
+  cache.rows.set(DUNE_KEY, legacy)
+  await runAsBackgroundWork({}, () => artwork.yearMatchedSourcesFor('Dune', { kind: 'movie' }))
+  await settle()
+  assert.deepEqual(cache.rows.get(DUNE_KEY), legacy)
+  assert.equal((await artwork.yearMatchFor('Dune', { kind: 'movie' })).needsLookup, false)
+  await runAsBackgroundWork({}, () => artwork.yearMatchedSourcesFor('Dune', { kind: 'movie' }))
+  await settle()
+  assert.equal(checks, 1)
+})
+
+test('the lookup budget gates the check-only upgrade', async () => {
+  let checks = 0
+  const { artwork, cache } = fallbackWith({ allowed: false, checkTitle: async () => { checks += 1; return 'unique-1984' } })
+  cache.rows.set(DUNE_KEY, { sources: [LYNCH_PICTURE], reference: 'tmdb:movie:841', expiresAt: 100_500 })
+  await runAsBackgroundWork({}, () => artwork.yearMatchedSourcesFor('Dune', { kind: 'movie' }))
+  await settle()
+  assert.equal(checks, 0)
 })

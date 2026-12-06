@@ -249,7 +249,7 @@ test('a film whose guide entry has an episode title is found through a TMDB movi
   const lookUp = createArtworkLookup({ client })
   const hints = { ...programmeHintsOf([TRAINING_DAY]), kind: 'movie', isEpisode: false }
   const found = await lookUp({ title: TRAINING_DAY.title, hints, apiKey: 'k' })
-  assert.deepEqual(found, { sources: ['https://image.tmdb.org/t/p/original/b.jpg'], reference: 'tmdb:movie:2034|titles=unique' })
+  assert.deepEqual(found, { sources: ['https://image.tmdb.org/t/p/original/b.jpg'], reference: 'tmdb:movie:2034|titles=unique-2001' })
   assert.ok(!client.calls.some((call) => call.path === '/3/search/multi' || call.path === '/3/search/tv'))
 })
 

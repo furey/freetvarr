@@ -23,6 +23,7 @@ import {
   readSizedCache,
   releaseYearFitsYear,
   sameTitleFilmCheckOf,
+  checkedYearOf,
   sharedTitleYearOf,
   sharesAnyTerm,
   soleReleaseYearOf,
@@ -61,6 +62,7 @@ export const createFallbackArtwork = ({
   staleBeforeMs = TMDB_FIRST_SAVED_AFTER_MS,
   isAllowed = lookupAllowed,
   onYearMatched = () => {},
+  checkTitle = createTitleCheck(),
 } = {}) => {
   const inflight = new Map()
   const failedUntil = new Map()
@@ -119,12 +121,47 @@ export const createFallbackArtwork = ({
     if (state === 'missing') return NOT_CACHED
     if (!hasValue && isMissBefore({ cached, retryMissesBefore })) return NOT_CACHED
     if (!hasValue && !(await isCurrentMiss({ cached, title, settings }))) return NOT_CACHED
-    const stale = state === 'stale' || await lacksTitleCheck({ cached, title, settings })
-    return { stale, sources: cached.sources }
+    const work = state === 'fresh' ? await titleWorkFor({ cached, title, settings }) : null
+    if (work === TITLE_CHECK_WORK) startDueWork({ title, settings, cached, work })
+    return { stale: state === 'stale' || work === FULL_LOOKUP_WORK, sources: cached.sources }
   }
 
-  const lacksTitleCheck = async ({ cached, title, settings }) => isUncheckedFilmHit({ cached, settings })
-    && Boolean(soleReleaseYearOf(await lookupHintsFor({ title, kind: settings.kind })))
+  const titleWorkFor = async ({ cached, title, settings, hintedYear }) => {
+    if (!settings.apiKey || !settings.kind || !cached?.sources?.length || !tmdbFilmIdOf(cached.reference)) return null
+    const year = hintedYear === undefined ? soleReleaseYearOf(await lookupHintsFor({ title, kind: settings.kind })) : hintedYear
+    return dueTitleWorkOf({ cached, hintedYear: year })
+  }
+
+  const startDueWork = async ({ title, settings, cached, work }) => {
+    if (recentlyFailed(settings.cacheKey) || !onlineLookupsAllowed()) return
+    if (work === TITLE_CHECK_WORK) {
+      if (await mayStart({ title, cacheKey: titleCheckKeyOf(settings.cacheKey) })) startTitleCheck({ title, settings, cached })
+      return
+    }
+    if (await mayStart({ title, cacheKey: settings.cacheKey })) startLookup({ title, ...settings, refreshingHit: Boolean(cached?.sources?.length) })
+  }
+
+  const startTitleCheck = ({ title, settings, cached }) => {
+    const key = titleCheckKeyOf(settings.cacheKey)
+    if (inflight.has(key)) return inflight.get(key)
+    const pending = lookupLimiter.run(async () => {
+      const hints = await lookupHintsFor({ title, kind: settings.kind })
+      const releaseYear = soleReleaseYearOf(hints)
+      if (!releaseYear) return null
+      const filmId = tmdbFilmIdOf(cached.reference)
+      const check = await checkTitle({ title, filmId, releaseYear, apiKey: settings.apiKey })
+      return titleCheckedReferenceOf({ reference: `tmdb:movie:${filmId}`, check })
+    }, { isBackground: isBackgroundWork(), id: key })
+      .then(async (reference) => {
+        if (!reference) return
+        await cache.write({ key: sizedKeyOf(settings.cacheKey), sources: cached.sources, reference, expiresAt: cached.expiresAt }).catch(() => {})
+        if (sharedTitleYearOf(reference)) await Promise.resolve().then(() => onYearMatched(title)).catch(() => {})
+      })
+      .catch((error) => noteFailure({ cacheKey: settings.cacheKey, error }))
+      .finally(() => inflight.delete(key))
+    inflight.set(key, pending)
+    return pending
+  }
 
   const yearMatchFor = async (title, { kind = null, releaseYear = null, isAiring = false } = {}) => {
     if (!artworkKindOf(kind) || (isAiring && !releaseYear)) return NO_YEAR_MATCH
@@ -137,16 +174,14 @@ export const createFallbackArtwork = ({
     const state = cachedStateFor(cached)
     const matchedYear = state === 'missing' ? null : sharedTitleYearOf(cached.reference)
     const sources = releaseYearFitsYear({ year: matchedYear, wanted }) ? cached.sources : []
-    const due = state !== 'fresh' || isUncheckedFilmHit({ cached, settings })
-    const needsLookup = Boolean(hintedYear) && due && !recentlyFailed(settings.cacheKey) && onlineLookupsAllowed()
-    return { sources, needsLookup, settings, hasValue: Boolean(cached?.sources?.length) }
+    const work = !hintedYear ? null : (state === 'fresh' ? await titleWorkFor({ cached, title, settings, hintedYear }) : FULL_LOOKUP_WORK)
+    const needsLookup = Boolean(work) && !recentlyFailed(settings.cacheKey) && onlineLookupsAllowed()
+    return { sources, needsLookup, work, settings, cached }
   }
 
   const yearMatchedSourcesFor = async (title, options = {}) => {
     const match = await yearMatchFor(title, options)
-    if (match.needsLookup && isBackgroundWork() && await mayStart({ title, cacheKey: match.settings.cacheKey })) {
-      startLookup({ title, ...match.settings, refreshingHit: match.hasValue })
-    }
+    if (match.needsLookup && isBackgroundWork()) await startDueWork({ title, ...match })
     return match.sources
   }
 
@@ -244,15 +279,34 @@ export const createFallbackArtwork = ({
   return { sourcesFor, artworkFor, yearMatchFor, yearMatchedSourcesFor, forget, backlog }
 }
 
-const isUncheckedFilmHit = ({ cached, settings }) => Boolean(settings.apiKey && settings.kind && cached?.sources?.length)
-  && !cached.superseded
-  && Boolean(tmdbFilmIdOf(cached.reference))
-  && titleCheckOf(cached.reference) === null
+export const dueTitleWorkOf = ({ cached, hintedYear }) => {
+  if (!hintedYear || cached?.superseded || !cached?.sources?.length || !tmdbFilmIdOf(cached.reference)) return null
+  if (titleCheckOf(cached.reference) === null) return TITLE_CHECK_WORK
+  return releaseYearFitsYear({ year: checkedYearOf(cached.reference), wanted: hintedYear }) ? null : FULL_LOOKUP_WORK
+}
+
+export const TITLE_CHECK_WORK = 'title-check'
+export const FULL_LOOKUP_WORK = 'full-lookup'
+
+const titleCheckKeyOf = (cacheKey) => `${cacheKey}|title-check`
+
+export const createTitleCheck = ({ client = artworkClient } = {}) => async ({ title, filmId, releaseYear, apiKey }) => {
+  const auth = tmdbAuthOf(apiKey)
+  const query = titleVariantsOf(title).at(-1)
+  const found = await client.getJson({
+    url: `${TMDB_API}/search/movie`,
+    params: { ...auth.params, query, include_adult: 'false', language: 'en-AU' },
+    headers: auth.headers,
+  })
+  return sameTitleFilmCheckOf({ results: found?.results || [], title: query, filmId, releaseYear })
+}
 
 export const createArtworkLookup = ({
   client = artworkClient,
   countryCode = () => countryForTimeZone(currentTimeZone()),
 } = {}) => {
+  const sameTitleFilmCheck = createTitleCheck({ client })
+
   const candidatesFor = async (title) => {
     for (const variant of titleVariantsOf(title)) {
       const ids = await wikidataCandidates(variant)
@@ -400,12 +454,6 @@ export const createArtworkLookup = ({
     if (id == null) return null
     const sources = tmdbSourcesOf(await tmdbDetails({ apiKey, type, id }))
     return sources.length ? { sources, reference: `tmdb:${type}:${id}` } : null
-  }
-
-  const sameTitleFilmCheck = async ({ apiKey, title, filmId, releaseYear }) => {
-    const query = titleVariantsOf(title).at(-1)
-    const found = await tmdbGet({ apiKey, path: '/search/movie', params: { query, include_adult: 'false', language: 'en-AU' } })
-    return sameTitleFilmCheckOf({ results: found?.results || [], title: query, filmId, releaseYear })
   }
 
   const withTitleCheck = async ({ found, title, hints, apiKey }) => {

@@ -992,8 +992,9 @@ export const isShowArtWarm = async ({ title, kind = null, shape = null, width })
 export const isProgrammeArtWarm = async ({ eventId, width }) => {
   const programme = await programmeImageSources({ eventId, fallbackSource: null })
   if (!programme.title && !programme.own) return true
-  const yearMatch = isFilmKind(programme.kind)
-    ? await fallbackArtwork.yearMatchFor(programme.title, { kind: programme.kind, releaseYear: programme.releaseYear, isAiring: true }).catch(() => null)
+  const kind = await canonicalKindFor({ title: programme.title, hint: programme.kind }).catch(() => null)
+  const yearMatch = isFilmKind(kind)
+    ? await fallbackArtwork.yearMatchFor(programme.title, { kind, releaseYear: programme.releaseYear, isAiring: true }).catch(() => null)
     : null
   if (yearMatch?.needsLookup) return false
   if (yearMatch?.sources.length) return isAnyOriginWarm({ origins: yearMatch.sources, width })
