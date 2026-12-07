@@ -48,6 +48,16 @@ test('guideMatchMenuOf: record actions then programme info', () => {
 test('withGoToShow: puts Go to show straight after Episode info', () => {
   const groups = [[{ key: 'play-start' }], [{ key: 'episode-info' }, { key: 'plex' }], [{ key: 'delete-episode' }]]
   assert.deepEqual(keysOf(withGoToShow(groups)), [['play-start'], ['episode-info', 'show', 'plex'], ['delete-episode']])
+  assert.equal(withGoToShow(groups)[1][1].label, 'Go to show')
+})
+
+test('Go to movie: a movie names its page a movie in every Home menu', () => {
+  const labelOf = (groups) => groups.flat().find((item) => item.key === 'show').label
+  const groups = [[{ key: 'episode-info' }]]
+  assert.equal(labelOf(withGoToShow(groups, 'movie')), 'Go to movie')
+  assert.equal(labelOf(recordingNowMenuOf({ kind: 'movie' })), 'Go to movie')
+  assert.equal(labelOf(scheduledMenuOf({ kind: 'movie' })), 'Go to movie')
+  assert.equal(labelOf(scheduledMenuOf({ kind: 'oneoff' })), 'Go to show')
 })
 
 test('programmeOfRecording: maps a recording to the programme sheet shape', () => {

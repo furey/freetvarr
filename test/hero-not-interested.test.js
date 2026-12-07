@@ -95,7 +95,7 @@ test('dislikeLabelsOf: one wording for the show item and the category item', asy
   const { dislikeLabelsOf, hiddenCategoryTitleOf, programmeHiddenToastOf, categoryHiddenToastOf } = await import('../src/web/for-you.js')
   const categoryLabel = (category) => dislikeLabelsOf({ category }).category
   assert.equal(dislikeLabelsOf({ kind: 'series' }).show, 'Hide this show')
-  assert.equal(dislikeLabelsOf({ kind: 'movie' }).show, 'Hide this film')
+  assert.equal(dislikeLabelsOf({ kind: 'movie' }).show, 'Hide this movie')
   assert.equal(categoryLabel(FISHING), 'Hide fishing shows')
   assert.equal(categoryLabel(LEAGUE), 'Hide rugby league shows')
   assert.equal(categoryLabel({ key: 'afl', title: 'Australian rules', sport: true }), 'Hide Australian rules shows')
