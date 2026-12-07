@@ -9,8 +9,8 @@ export const shownTrailerOf = ({ trailers, failedIds = new Set() }) => (Array.is
 export const trailerOfferedOf = ({ trailers, failedIds, onTv }) => !onTv && Boolean(shownTrailerOf({ trailers, failedIds }))
 
 export const isOnTvOf = ({ cast, live, playback }) => Boolean(cast?.connected
-  || live?.casting || live?.airplay || live?.playingOnTv
-  || playback?.casting || playback?.airplay || playback?.playingOnTv)
+  || live?.casting || live?.playingOnTv
+  || playback?.casting || playback?.playingOnTv)
 
 export const trailerEmbedUrlOf = ({ videoId, origin, autoplay = false }) => {
   const params = new URLSearchParams({
