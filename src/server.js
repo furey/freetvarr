@@ -20,6 +20,7 @@ import { applyStoredTimeZone, currentTimeZone, resolveTimeZone, timeZoneFromEnv 
 import { matchShowFolder, listShowFolders } from './folder-matcher.js'
 import { ensureShowFolder } from './show-folders.js'
 import { anchorSeriesRulesQuietly } from './autorec-anchor.js'
+import { regroupTitleVariantsQuietly } from './title-variant-grouping.js'
 import { mountSeriesVariantRoutes } from './series-variant-routes.js'
 import { listHomeWarnings, watchSeriesTitleVariants } from './auto-title-variants.js'
 import { listTitleNotices } from './title-variant-decisions.js'
@@ -2772,6 +2773,7 @@ const server = app.listen(PORT, async () => {
     .catch((err) => console.warn(`[guide-sources] could not check for a stopped guide change: ${err.message}`))
   homeHero.start()
   onSyncFinished(() => homeHero.invalidate())
+  regroupTitleVariantsQuietly()
   anchorSeriesRulesQuietly()
   onSyncFinished(() => anchorSeriesRulesQuietly())
   onSyncFinished(() => reclassifyLibrary('sync'))

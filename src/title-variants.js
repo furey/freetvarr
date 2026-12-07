@@ -86,7 +86,7 @@ export const saveTitleVariants = async ({ title, variants }) => {
   await db.transaction(async (trx) => {
     await trx('series_title_variants').where({ series_key: seriesKey }).delete()
     if (variants.length) {
-      await trx('series_title_variants').insert(variants.map((variant) => ({ series_key: seriesKey, title: variant })))
+      await trx('series_title_variants').insert(variants.map((variant) => ({ series_key: seriesKey, series_title: title, title: variant })))
     }
   })
   return variants

@@ -39,6 +39,7 @@ import { showKeyOf } from './web/show-key.js'
 import { AUTO_ORIGIN, USER_ORIGIN, isAutoTitleMatch } from './show-origin.js'
 import { isSameShowTitle } from './autorec-match.js'
 import { loadTitleVariants, withTitleVariants } from './title-variants.js'
+import { groupRecordingByVariant, loadVariantGroups, regroupTitleVariantsQuietly } from './title-variant-grouping.js'
 import { isLibraryChanging, libraryChangesSettled } from './library-busy.js'
 import { lookUpDatabaseIds, needsDatabaseIds } from './database-ids.js'
 import { showIdentityFor } from './show-identity.js'
@@ -434,6 +435,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
 
   const classificationOf = await recordingClassifications(finished)
   const context = await importContextOf({ conn })
+  const variantGroups = await loadVariantGroups().catch(() => new Map())
   const importsStartedAt = Date.now()
   currentJob()?.step(SYNC_STEP_LABELS.imports).total(finished.length, 'recordings')
   for (const entry of finished) {
@@ -442,7 +444,11 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
     if (showId != null && show?.id !== showId) continue
     const item = { ...toItem({ entry, tvhRecordingsPath, recordingsRoot }), classification: classificationOf(entry) }
     try {
-      const existing = await saveRecordingDetails({ item, show })
+      const existing = await groupRecordingByVariant({
+        row: await saveRecordingDetails({ item, show }),
+        groups: variantGroups,
+        moviesRoot: roots.moviesRoot,
+      })
       const decision = libraryDecision({ existing, libraryChoice: entry.libraryChoice, show, importUnmatched })
       if (decision.action === 'hold') {
         await holdRecording({ item, existing, reason: decision.reason })
@@ -504,6 +510,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
     summary.delete = await timeStep('removals', () => runAutoDelete(deletables, summary.plex))
     markRemovedItems({ items: summary.items, removedIds: summary.delete.removed })
   }
+  await regroupTitleVariantsQuietly({ moviesRoot: roots.moviesRoot })
   await timeStep('libraryCheck', () => sweepLibraryStates())
     .catch((err) => console.warn(`[sync] library check: ${err.message}`))
 

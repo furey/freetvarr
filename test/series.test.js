@@ -361,6 +361,7 @@ const variantDeps = ({ rules = [bigBrother()], stored = [], candidates = new Set
       calls.push(['save', title, variants])
       stored = variants
     },
+    regroup: async () => calls.push(['regroup']),
   }
   return { calls, deps }
 }
@@ -374,9 +375,11 @@ test('setSeriesTitleVariant: turning on writes the rule first, then saves; turni
     ['load', 'Big Brother'],
     ['rule', seriesLinkIds, ['Big Brother Australia']],
     ['save', 'Big Brother', ['Big Brother Australia']],
+    ['regroup'],
     ['load', 'Big Brother'],
     ['rule', seriesLinkIds, []],
     ['save', 'Big Brother', []],
+    ['regroup'],
   ])
 })
 

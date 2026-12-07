@@ -24,6 +24,7 @@ import { inProgressImageOf, inProgressRowsOf, inProgressSummaryOf, isInProgressR
 import { nextScheduledByKey, scheduledAiringOf, scheduledEpisodeOf } from './scheduled-library.js'
 import { isPlexRow, mergeWithRecordings } from './plex-library.js'
 import { loadLibraryItemRows } from './plex-library-store.js'
+import { groupedTitleOf, loadVariantGroups, withVariantGroup } from './title-variant-grouping.js'
 
 export const EPISODE_STATES = ['in-progress', 'new', 'unwatched']
 export const EPISODE_KINDS = ['show', 'movie', 'oneoff']
@@ -40,8 +41,9 @@ export const getLibraryShows = async ({
   loadFolders = loadShowFolders,
   loadEvidence = loadSeriesEvidence,
   loadItems = loadPlexItems,
+  loadGroups = loadVariantGroups,
 } = {}) => {
-  const [recordingRows, itemRows, seriesData, active, finishing, moviesRoot, stamps, kindOverrides, upcoming, folders, evidence] = await Promise.all([
+  const [recordingRows, itemRows, seriesData, active, finishing, moviesRoot, stamps, kindOverrides, upcoming, folders, evidence, groups] = await Promise.all([
     loadRows(),
     loadItems().catch(() => []),
     loadSeries(),
@@ -53,12 +55,13 @@ export const getLibraryShows = async ({
     loadScheduled().catch(() => NO_UPCOMING),
     loadFolders().catch(() => []),
     loadEvidence().catch(() => new Map()),
+    loadGroups().catch(() => new Map()),
   ])
   const rows = withPlexRows({ rows: recordingRows, itemRows })
-  const merged = [...rows, ...inProgressRowsOf({ active, finishing, rows: recordingRows })]
-  const scheduled = scheduledByShowKey({ ...upcoming, series: seriesData.series, rows: merged, folders })
+  const merged = [...rows, ...groupedInProgressRowsOf({ active, finishing, rows: recordingRows, groups })]
+  const scheduled = scheduledByShowKey({ ...upcoming, series: seriesData.series, rows: merged, folders, groups })
   return {
-    shows: showSummariesOf({ rows: merged, series: seriesData.series, active, moviesRoot, stamps, kindOverrides, scheduled, evidence }),
+    shows: showSummariesOf({ rows: merged, series: seriesData.series, active, moviesRoot, stamps, kindOverrides, scheduled, evidence, groups }),
     stale: Boolean(seriesData.stale || seriesData.error),
   }
 }
@@ -79,8 +82,9 @@ export const getLibraryShow = async ({
   loadFolders = loadShowFolders,
   loadEvidence = loadSeriesEvidence,
   loadItems = loadPlexItems,
+  loadGroups = loadVariantGroups,
 } = {}) => {
-  const [recordingRows, itemRows, seriesData, active, finishing, moviesRoot, seriesTags, stamps, kindOverrides, upcoming, folders, evidence] = await Promise.all([
+  const [recordingRows, itemRows, seriesData, active, finishing, moviesRoot, seriesTags, stamps, kindOverrides, upcoming, folders, evidence, groups] = await Promise.all([
     loadRows(),
     loadItems().catch(() => []),
     loadSeries(),
@@ -93,11 +97,12 @@ export const getLibraryShow = async ({
     loadScheduled().catch(() => NO_UPCOMING),
     loadFolders().catch(() => []),
     loadEvidence().catch(() => new Map()),
+    loadGroups().catch(() => new Map()),
   ])
   const rows = withPlexRows({ rows: recordingRows, itemRows })
-  const scheduled = scheduledByShowKey({ ...upcoming, series: seriesData.series, rows: recordingRows, folders })
+  const scheduled = scheduledByShowKey({ ...upcoming, series: seriesData.series, rows: recordingRows, folders, groups })
   const groupRows = rows.filter((row) => groupKeyOf(row) === key)
-  const inProgressRows = inProgressRowsOf({ active, finishing, rows: recordingRows }).filter((row) => groupKeyOf(row) === key)
+  const inProgressRows = groupedInProgressRowsOf({ active, finishing, rows: recordingRows, groups }).filter((row) => groupKeyOf(row) === key)
   const series = seriesByKey(seriesData.series).get(key) || null
   const nextScheduled = scheduled.get(key) || null
   if (!groupRows.length && !inProgressRows.length && !series && !nextScheduled) return null
@@ -118,6 +123,7 @@ export const getLibraryShow = async ({
     kindOverride: kindOverrides.get(key) ?? null,
     nextScheduled,
     evidence,
+    groups,
   })
 }
 
@@ -159,7 +165,7 @@ export const setRecordingWatched = async ({ recordingId, watched, nowIso = new D
 }
 
 export const showMoveFrom = (body = {}) => {
-  const { ids, title } = body
+  const { ids, title, automatic } = body
   if (!Array.isArray(ids) || !ids.length || ids.length > MAX_MOVE_IDS || !ids.every(isRecordingId)) {
     return { error: `ids must be a list of 1 to ${MAX_MOVE_IDS} recording ids` }
   }
@@ -168,12 +174,12 @@ export const showMoveFrom = (body = {}) => {
   if (!trimmed || trimmed.length > MAX_SHOW_TITLE_LENGTH) {
     return { error: `title must be 1 to ${MAX_SHOW_TITLE_LENGTH} characters, or null` }
   }
-  return { ids: unique(ids), title: trimmed }
+  return { ids: unique(ids), title: trimmed, ...(automatic === true ? { automatic } : {}) }
 }
 
-export const moveRecordingsToShow = async ({ ids, title, loadInProgressIds = loadInProgressRecordingIds }) => {
+export const moveRecordingsToShow = async ({ ids, title, automatic = false, loadInProgressIds = loadInProgressRecordingIds }) => {
   const movable = await withoutInProgressIds({ ids, loadInProgressIds })
-  return movable.length ? moveRowsToShow({ ids: movable, title }) : null
+  return movable.length ? moveRowsToShow({ ids: movable, title, automatic }) : null
 }
 
 const withoutInProgressIds = async ({ ids, loadInProgressIds }) => {
@@ -183,13 +189,22 @@ const withoutInProgressIds = async ({ ids, loadInProgressIds }) => {
   return ids.filter((id) => !inProgress.has(id))
 }
 
-const moveRowsToShow = ({ ids, title }) => db.transaction(async (trx) => {
-  const rows = await trx('recordings').whereIn('recording_id', ids).select('recording_id', 'title', 'show_title_override')
+const moveRowsToShow = ({ ids, title, automatic }) => db.transaction(async (trx) => {
+  const rows = await trx('recordings').whereIn('recording_id', ids).select('recording_id', 'title', 'show_title_override', 'show_title_override_auto')
   if (rows.length !== ids.length) return null
+  const groups = await loadVariantGroups({ database: trx })
   for (const row of rows) {
-    await trx('recordings').where({ recording_id: row.recording_id }).update({ show_title_override: overrideFor({ row, title }) })
+    const override = overrideFor({ row, title, groups })
+    await trx('recordings').where({ recording_id: row.recording_id })
+      .update({ show_title_override: override, show_title_override_auto: automatic && override != null })
   }
-  return { previous: rows.map((row) => ({ id: row.recording_id, title: row.show_title_override ?? null })) }
+  return { previous: rows.map(previousShowOf) }
+})
+
+const previousShowOf = (row) => ({
+  id: row.recording_id,
+  title: row.show_title_override ?? null,
+  ...(row.show_title_override_auto ? { automatic: true } : {}),
 })
 
 export const watchedAtAfterPosition =({ seconds, playedDurationS = null, nowIso = new Date().toISOString() }) => db.raw(
@@ -285,10 +300,11 @@ export const seriesByKey = (series = []) => {
 
 export const showSummariesOf = ({
   rows, series = [], active = [], moviesRoot = '', stamps = new Map(), kindOverrides = new Map(), scheduled = new Map(), evidence = new Map(),
+  groups = new Map(),
 }) => {
   const rowsByKey = groupBy(rows.filter(isLibraryMember), groupKeyOf)
   const rules = seriesByKey(series)
-  const activeKeys = activeKeysOf(active)
+  const activeKeys = activeKeysOf({ active, groups })
   const keys = new Set([...rowsByKey.keys(), ...rules.keys(), ...scheduled.keys()])
   return [...keys]
     .map((key) => showSummaryOf({
@@ -307,14 +323,14 @@ export const showSummariesOf = ({
 
 export const showDetailOf = ({
   key, rows, playable = [], series, active = [], moviesRoot = '', seriesTags = [], stamps = new Map(), kindOverride = null, nextScheduled = null,
-  evidence = new Map(),
+  evidence = new Map(), groups = new Map(),
 }) => {
   const members = rows.map((row, i) => ({ row, playable: Boolean(playable[i]) })).filter(({ row }) => isLibraryMember(row))
   const summary = showSummaryOf({
     key,
     rows: members.map(({ row }) => row),
     series,
-    recordingNow: activeKeysOf(active).has(key),
+    recordingNow: activeKeysOf({ active, groups }).has(key),
     moviesRoot,
     stamps: stamps.get(key),
     kindOverride,
@@ -332,14 +348,17 @@ export const showDetailOf = ({
   }
 }
 
-export const scheduledByShowKey = ({ upcoming = [], activeProgramIds = [], series = [], rows = [], folders = [], nowMs = Date.now() }) => {
+export const scheduledByShowKey = ({
+  upcoming = [], activeProgramIds = [], series = [], rows = [], folders = [], groups = new Map(), nowMs = Date.now(),
+}) => {
   const keyBySeriesLink = new Map([...seriesByKey(series)].flatMap(([key, entry]) =>
     entry.autorecs.map((autorec) => [String(autorec.seriesLinkId), key])))
   const keyByFolder = new Map(rows.filter((row) => row.show_id != null).map((row) => [row.show_id, groupKeyOf(row)]))
   const folderOf = (title) => matchShow(folders.filter((folder) => folder.enabled), title) || matchShow(folders, title)
   const folderKeyOf = (entry) => keyByFolder.get(folderOf(entry.name)?.id) ?? null
   const seriesKeyOf = (entry) => (entry.seriesLinkId ? keyBySeriesLink.get(String(entry.seriesLinkId)) : null) ?? null
-  const keyOf = (entry) => seriesKeyOf(entry) ?? folderKeyOf(entry) ?? showKeyOf(entry.name)
+  const variantKeyOf = (entry) => groupedKeyOf({ title: entry.name, groups })
+  const keyOf = (entry) => seriesKeyOf(entry) ?? variantKeyOf(entry) ?? folderKeyOf(entry) ?? showKeyOf(entry.name)
   return nextScheduledByKey({ upcoming, activeProgramIds, nowMs, keyOf })
 }
 
@@ -616,7 +635,16 @@ const listText = (items) => (items.length < 2
   ? items.join('')
   : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
 
-const activeKeysOf = (active = []) => new Set(active.filter((r) => !r.failed).map((r) => showKeyOf(r.title)))
+const activeKeysOf = ({ active = [], groups = new Map() }) => new Set(active.filter((r) => !r.failed)
+  .map((r) => groupedKeyOf({ title: r.title, groups }) ?? showKeyOf(r.title)))
+
+const groupedKeyOf = ({ title, groups }) => {
+  const seriesTitle = groupedTitleOf({ title, groups })
+  return seriesTitle ? showKeyOf(seriesTitle) : null
+}
+
+const groupedInProgressRowsOf = ({ active, finishing, rows, groups }) => inProgressRowsOf({ active, finishing, rows })
+  .map((row) => withVariantGroup({ row, groups }))
 
 const looksLikeUnimportedFilm = (row) => !['done', 'partial'].includes(row.status) && looksLikeFilm({
   genres: genresOf(row),
@@ -700,7 +728,11 @@ const unique = (items) => [...new Set(items)]
 
 const isRecordingId = (id) => typeof id === 'string' && id.length > 0 && id.length <= MAX_RECORDING_ID_LENGTH
 
-const overrideFor = ({ row, title }) => (title == null || showKeyOf(title) === showKeyOf(row.title) ? null : title)
+const overrideFor = ({ row, title, groups }) => {
+  if (title == null) return null
+  if (showKeyOf(title) !== showKeyOf(row.title)) return title
+  return groupedTitleOf({ title: row.title, groups }) ? row.title : null
+}
 
 const loadLibraryRows = async () => {
   const [rows, retentionDays] = await Promise.all([
