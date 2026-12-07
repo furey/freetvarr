@@ -3,9 +3,10 @@ import { movieKindRowOf } from './movie-choice.js'
 import { artworkStamps, showImageUrlOf } from './artwork-stamps.js'
 import { dislikeLabelsOf, programmeKindOfItem } from './for-you.js'
 import { CHANGE_CATEGORIES } from './category-override.js'
+import { goToLabelOf } from './title-kind.js'
 
 export const PROGRAMME_INFO = { key: 'programme-info', label: 'Programme info', icon: 'info' }
-export const GO_TO_SHOW = { key: 'show', label: 'Go to show', icon: 'show' }
+export const goToShowItemOf = (kind = null) => ({ key: 'show', label: goToLabelOf(kind), icon: 'show' })
 
 export const onNowMenuOf = ({ channelName = '', seriesLink = false, kind = null, oneOffConfirmed = false, movieChoice = null, dislike = null }) => [
   [
@@ -32,16 +33,16 @@ export const dislikeSlotCountOf = ({ title, programmeKind = null }) =>
 
 const reservedCategoryOf = (programmeKind) => (programmeKind === 'movie' ? null : { key: 'reserved', title: 'Reserved' })
 
-export const recordingNowMenuOf = ({ channelName = '', canStartOver = false }) => [
+export const recordingNowMenuOf = ({ channelName = '', canStartOver = false, kind = null }) => [
   [
     canStartOver && { key: 'from-start', label: 'Watch from the start', icon: 'restart' },
     { key: 'watch-live', label: 'Watch live', icon: 'play', detail: channelName },
   ],
-  [PROGRAMME_INFO, GO_TO_SHOW],
+  [PROGRAMME_INFO, goToShowItemOf(kind)],
 ].map(compact).filter((group) => group.length)
 
 export const scheduledMenuOf = ({ hasRule = false, kind = null }) => [
-  [PROGRAMME_INFO, GO_TO_SHOW, hasRule && { key: 'options', label: 'Recording options', icon: 'options' }],
+  [PROGRAMME_INFO, goToShowItemOf(kind), hasRule && { key: 'options', label: 'Recording options', icon: 'options' }],
   [{ key: 'skip', label: recordWordingOf({ kind, hasRule }).skipLabel, icon: 'skip', danger: true }],
 ].map(compact)
 
@@ -67,7 +68,7 @@ export const slideLeadItemOf = (secondary) => {
   return key ? { key, label: secondary.label, icon: 'info' } : null
 }
 
-export const withGoToShow = (groups) => groups.map((group) => group.flatMap((item) => (item.key === 'episode-info' ? [item, GO_TO_SHOW] : [item])))
+export const withGoToShow = (groups, kind = null) => groups.map((group) => group.flatMap((item) => (item.key === 'episode-info' ? [item, goToShowItemOf(kind)] : [item])))
 
 export const programmeOfRecording = (recording) => ({
   program_id: recording.programId ?? null,

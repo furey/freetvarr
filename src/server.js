@@ -45,7 +45,8 @@ import {
 } from './sync.js'
 import { LIBRARY_STATES, refreshLibraryStates, sweepLibraryStates } from './library-files.js'
 import { libraryRootsSaveError, loadLibraryRoots, rootsAfterSaveOf } from './library-roots.js'
-import { createRecordingTitleKinds } from './recording-title-kind.js'
+import { createRecordingTitleKinds, withStoredTitleKinds } from './recording-title-kind.js'
+import { loadTitleKinds } from './title-kinds.js'
 import { shrinkStoredArtwork } from './artwork.js'
 import { startScheduler, getSchedulerExpression, getSchedulerNextRun, scheduledSyncsOn, stopScheduler } from './scheduler.js'
 import { createAutoImport, watchForFinishedRecordings } from './auto-import.js'
@@ -1482,7 +1483,10 @@ const homeHero = createHomeHero({
       const state = await tvheadendValueOf({ load: () => getRecordingState(), whenUnconfigured: unconfiguredRecordingState })
       return { upcoming: state.upcomingRecordings, activeProgramIds: state.activeRecordingIds }
     },
-    recordingNow: async () => (await tvheadendValueOf({ load: () => getRecordingNow(), whenUnconfigured: unconfiguredRecordingNow })).active,
+    recordingNow: async () => withStoredTitleKinds({
+      recordings: (await tvheadendValueOf({ load: () => getRecordingNow(), whenUnconfigured: unconfiguredRecordingNow })).active,
+      kinds: await loadTitleKinds().catch(() => new Map()),
+    }),
     watchlist: async () => (await listWatchlist()).items,
     forYouPayload: heroForYouPayload,
     stamps: () => artworkChoices.stampsByKey(),

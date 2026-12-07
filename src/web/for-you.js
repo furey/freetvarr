@@ -6,6 +6,7 @@ import { artworkStamps, showImageUrlOf } from './artwork-stamps.js'
 import { recordWordingOf } from './record-wording.js'
 import { movieKindRowOf } from './movie-choice.js'
 import { CHANGE_CATEGORIES } from './category-override.js'
+import { goToLabelOf, openLabelOf } from './title-kind.js'
 
 export const FOR_YOU_URL = '/api/for-you'
 
@@ -218,7 +219,7 @@ export const menuOf = ({ item, scheduled = false, nowMs, timeZone }) => {
       detail: item.onNow ? 'From now' : (start ? airingWhenOf({ ms: start, nowMs, timeZone }) : ''),
     },
     !scheduled && item.canRecordSeries && { key: 'record-series', label: 'Record series', icon: 'series' },
-    scheduled && { key: 'show', label: 'Go to show', icon: 'options' },
+    scheduled && { key: 'show', label: goToLabelOf(programmeKindOfItem(item)), icon: 'options' },
     { key: 'programme-info', label: 'Programme info', icon: 'info' },
   ].filter(Boolean)
   const more = [
@@ -235,7 +236,7 @@ export const menuOf = ({ item, scheduled = false, nowMs, timeZone }) => {
 const readyMenuOf = (item) => ({
   actions: [
     { key: 'play-recording', label: 'Play', icon: 'play', detail: item.episodeLabel || '' },
-    { key: 'show', label: 'Go to show', icon: 'options' },
+    { key: 'show', label: goToLabelOf(programmeKindOfItem(item)), icon: 'options' },
   ],
   more: [
     { key: 'not-interested', label: dislikeLabelsOf({ kind: programmeKindOfItem(item) }).show, icon: 'hide' },
@@ -333,6 +334,7 @@ export const forYouItemSlideOf = ({ item, nowMs, timeZone, stampUrl = artworkSta
       ? { action: 'record-series', label: 'Record series', icon: 'record' }
       : { action: 'record', label: 'Record', icon: 'record' },
     secondary: { action: 'guide', label: 'Details' },
+    open: { action: 'guide', label: openLabelOf({ title: item.title, kind: programmeKindOfItem(item) }) },
     programId: item.id,
     target: {
       item,
@@ -375,6 +377,7 @@ export const topRatedItemSlideOf = ({ item, nowMs, timeZone }) => {
       ? { action: 'record-series', label: 'Record series', icon: 'record' }
       : { action: 'record', label: 'Record', icon: 'record' },
     secondary: { action: 'guide', label: 'Details' },
+    open: { action: 'guide', label: openLabelOf({ title: item.title, kind: programmeKindOfItem(item) }) },
     programId: item.id,
     target: {
       item,
@@ -436,7 +439,7 @@ export const categoryHiddenToastOf = (category) => (category.seasonal
   ? `${hiddenCategoryTitleOf(category)} are hidden until next ${category.title}`
   : `${hiddenCategoryTitleOf(category)} are hidden for 90 days`)
 
-const programmeNounOf = (kind) => (kind === 'movie' ? 'film' : 'show')
+const programmeNounOf = (kind) => (kind === 'movie' ? 'movie' : 'show')
 
 const capitalisedOf = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 

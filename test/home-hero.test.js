@@ -213,6 +213,17 @@ test('movie slide: unwatched movie with length and when recorded', () => {
   assert.equal(MOVIES_URL, '/api/library/episodes?state=unwatched&kind=movie&limit=2')
 })
 
+test('slide open targets: recordings open their page, guide slides open the programme sheet', () => {
+  const openOf = (feed) => slidesFrom({ ...feed, nowMs, timeZone })[0].open
+  assert.deepEqual(openOf({ movies: [movie()] }), { href: '#/recordings/show/the-long-paddock', label: 'Open movie The Long Paddock' })
+  assert.deepEqual(openOf({ inProgress: [episode()] }), { href: '#/recordings/show/the-block', label: 'Open The Block' })
+  assert.equal(openOf({ recordingNow: [recording()] }).action, 'programme-info')
+  assert.match(openOf({ recordingNow: [recording({ kind: 'movie' })] }).label, /^Open movie /)
+  assert.equal(openOf({ nowEntries: [entry()] }).action, 'guide')
+  assert.equal(openOf({ upcoming: [upcomingItem()] }).action, 'upcoming')
+  assert.equal(openOf({ watchlist: [watchItem()] }).action, 'guide')
+})
+
 test('heroSlidesOf: one recording never appears twice', () => {
   const slides = slidesFrom({ inProgress: [movie()], movies: [movie()], nowMs, timeZone })
   assert.deepEqual(slides.map((s) => s.type), ['continue'])

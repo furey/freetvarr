@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { createRecordingTitleKinds, recordingTitleKindOf } from '../src/recording-title-kind.js'
+import { createRecordingTitleKinds, recordingTitleKindOf, withStoredTitleKinds } from '../src/recording-title-kind.js'
 
 const kinds = new Map([
   ['heat', { kind: 'movie' }],
@@ -29,4 +29,9 @@ test('a failed kinds or roots read leaves the kind unknown instead of failing th
   })
   assert.equal(kindOf({ title: 'Heat', file_path: '/media/tv/Heat.ts' }), null)
   assert.equal(kindOf({ title: 'Heat', file_path: '/media/movies/Heat.ts' }), 'movie')
+})
+
+test('recordings in progress carry their stored title kind, or null', () => {
+  const recordings = withStoredTitleKinds({ recordings: [{ title: 'Heat' }, { title: 'NCIS' }, { title: 'Mystery' }], kinds })
+  assert.deepEqual(recordings.map((recording) => recording.kind), ['movie', 'series', null])
 })

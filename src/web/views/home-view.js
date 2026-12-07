@@ -185,7 +185,7 @@ export const HomeView = {
         </section>
       </template>
       <template v-else>
-        <home-hero-carousel v-if="heroSlides.length" :slides="heroSlides" @action="runSlideAction" @menu="openSlideMenu" />
+        <home-hero-carousel v-if="heroSlides.length" :slides="heroSlides" @action="runSlideAction" @menu="openSlideMenu" @open="openSlide" />
 
         <section v-if="newRecordingsRow.length" class="ui-section" aria-labelledby="home-new-title">
           <div class="ui-row-header">
@@ -414,6 +414,11 @@ export const HomeView = {
       guide: (slide) => openSlideProgramme(slide),
       upcoming: ({ target }) => openUpcoming(target.upcoming),
       options: ({ target }) => openRecordingOptions(target.showKey),
+      'programme-info': ({ target }) => openProgramme({
+        channelId: target.recording.channelId,
+        channelHint: target.channel,
+        programme: programmeOfRecording(target.recording),
+      }),
     }
 
     const homeMenu = ref(null)
@@ -437,6 +442,8 @@ export const HomeView = {
     }
 
     const hasRuleFor = (showKey) => shows.value.some((show) => show.key === showKey && show.rule)
+
+    const libraryKindOf = (showKey) => shows.value.find((show) => show.key === showKey)?.kind ?? null
 
     const changeKindOf = (program) => changeProgrammeKind({ showKey: showKeyOf(program.title), title: program.title, kind: program.movieChoice })
 
@@ -471,13 +478,13 @@ export const HomeView = {
         },
       }),
       recording: (slide) => {
-        const { recording, channel } = slide.target
+        const { recording } = slide.target
         return {
-          groups: recordingNowMenuOf({ channelName: recording.channelName, canStartOver: slide.primary.action === 'from-start' }),
+          groups: recordingNowMenuOf({ channelName: recording.channelName, canStartOver: slide.primary.action === 'from-start', kind: recording.kind ?? libraryKindOf(showKeyOf(recording.title)) }),
           actions: {
             'from-start': () => SLIDE_ACTIONS['from-start'](slide),
             'watch-live': () => SLIDE_ACTIONS['watch-live'](slide),
-            'programme-info': () => openProgramme({ channelId: recording.channelId, channelHint: channel, programme: programmeOfRecording(recording) }),
+            'programme-info': () => SLIDE_ACTIONS['programme-info'](slide),
             show: () => goToShow(showKeyOf(recording.title)),
           },
         }
@@ -545,7 +552,7 @@ export const HomeView = {
       openOptions: () => openRecordingOptions(episodeShow.value.key),
       selectTip: '',
     })
-    const episodeGroups = computed(() => withGoToShow(library.episodeGroups.value))
+    const episodeGroups = computed(() => withGoToShow(library.episodeGroups.value, episodeShow.value?.kind))
     const episodeMenuSubtitle = computed(() => {
       const episode = library.menuEpisode.value
       return episode ? [episodeShow.value?.title, episodeMetaOf({ episode, timeZone: tz.value })].filter(Boolean).join(' · ') : ''
@@ -567,6 +574,14 @@ export const HomeView = {
       if (key !== 'show') return library.chooseEpisodeAction(key)
       library.closeMenus()
       goToShow(episodeShow.value.key)
+    }
+
+    const openSlide = (slide) => {
+      if (slide.open.href) {
+        window.location.hash = slide.open.href
+        return
+      }
+      SLIDE_ACTIONS[slide.open.action]?.(slide)
     }
 
     const runSlideAction = ({ slide, action }) => {
@@ -619,7 +634,7 @@ export const HomeView = {
       optionsShow, optionsOpen, load, onOptionsStopped, showFlash, watchChannel, showHref, newCardMeta, newCardLabel,
       clockOf, fallbackStyleOf, onNowMetaOf, tonightMeta: tonightMetaOf,
       forYou, forYouRow, forYouSection, forYouHref: FOR_YOU_HREF, libraryCountText, forYouCountText,
-      homeMenu, chooseHomeAction, openSlideMenu, openOnNowMenu, openTonightMenu, openEpisodeMenu, chooseEpisodeAction,
+      homeMenu, chooseHomeAction, openSlideMenu, openSlide, openOnNowMenu, openTonightMenu, openEpisodeMenu, chooseEpisodeAction,
       episodeGroups, episodeMenuSubtitle, episodeHeading,
       menuEpisode: library.menuEpisode, libraryBusy: library.busy, libraryPendingKey: library.pendingKey,
       closeEpisodeMenu: library.closeMenus, episodeInfo: library.info, closeEpisodeInfo: () => { library.info.value = null },
