@@ -20,6 +20,7 @@ import { applyStoredTimeZone, currentTimeZone, resolveTimeZone, timeZoneFromEnv 
 import { matchShowFolder, listShowFolders } from './folder-matcher.js'
 import { ensureShowFolder } from './show-folders.js'
 import { anchorSeriesRulesQuietly } from './autorec-anchor.js'
+import { regroupTitleVariantsQuietly } from './title-variant-grouping.js'
 import { mountSeriesVariantRoutes } from './series-variant-routes.js'
 import { listHomeWarnings, watchSeriesTitleVariants } from './auto-title-variants.js'
 import { listTitleNotices } from './title-variant-decisions.js'
@@ -1414,6 +1415,7 @@ const RECLASSIFY_STARTUP_DELAY_MS = 3 * 60_000
 
 const refreshAfterKindChange = async ({ showKey }) => {
   await rewriteTitleKind(showKey).catch((err) => console.warn(`[programme-kind] could not save the title kind: ${err.message}`))
+  await regroupTitleVariantsQuietly()
   reclassifyLibrary('manual')
   clearGuideCache()
   forgetForYouCache()
@@ -2772,6 +2774,7 @@ const server = app.listen(PORT, async () => {
     .catch((err) => console.warn(`[guide-sources] could not check for a stopped guide change: ${err.message}`))
   homeHero.start()
   onSyncFinished(() => homeHero.invalidate())
+  regroupTitleVariantsQuietly()
   anchorSeriesRulesQuietly()
   onSyncFinished(() => anchorSeriesRulesQuietly())
   onSyncFinished(() => reclassifyLibrary('sync'))

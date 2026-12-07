@@ -16,6 +16,7 @@ import {
   buildFilmPath,
   libraryKind,
   syncErrorLogOf,
+  importTitleOf,
 } from '../src/sync.js'
 import { AxiosError } from 'axios'
 
@@ -309,4 +310,10 @@ test('episodeFilename: dates an unnumbered airing by the local day', () => {
     if (zone === undefined) delete process.env.TZ
     else process.env.TZ = zone
   }
+})
+
+test('importTitleOf: an import decides from its own title when an other title grouped it automatically, and from a manual merge', () => {
+  assert.equal(importTitleOf({ title: 'Big Brother Australia', show_title_override: 'Big Brother', show_title_override_auto: 1 }), 'Big Brother Australia')
+  assert.equal(importTitleOf({ title: 'Big Brother Australia', show_title_override: 'Big Brother', show_title_override_auto: 0 }), 'Big Brother')
+  assert.equal(importTitleOf({ title: 'Big Brother', show_title_override: null }), 'Big Brother')
 })
