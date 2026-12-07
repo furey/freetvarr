@@ -5,6 +5,7 @@ import { showKeyOf } from './web/show-key.js'
 import { countryTitleWordsOf, excludedEditionTagsOf, installCountry } from './title-countries.js'
 import { titlesAgree } from './freeview-au.js'
 import { showTitleKey } from './show-artwork.js'
+import { forgetCachedGroups } from './title-variant-grouping.js'
 
 export const variantTitlesOf = ({ title, titleIndex = new Map(), chosen = [], inScope = () => true, candidates = new Set() }) => {
   const byKey = new Map()
@@ -89,6 +90,7 @@ export const saveTitleVariants = async ({ title, variants }) => {
       await trx('series_title_variants').insert(variants.map((variant) => ({ series_key: seriesKey, series_title: title, title: variant })))
     }
   })
+  forgetCachedGroups()
   return variants
 }
 

@@ -58,7 +58,7 @@ const groupKindsOf = ({
   overrides = new Map(),
   evidence = new Map(),
   roots,
-}) => [...groupBy(rows.filter(isMovable), groupKeyOf)].map(([key, group]) => ({
+}) => [...groupBy(rows.filter(isMovable).map(withoutAutomaticOverride), groupKeyOf)].map(([key, group]) => ({
   key,
   group,
   kind: kindOf({
@@ -131,7 +131,8 @@ export const loadReclassifyInputs = async ({ loadSeries = getSeries, identityFor
       .whereNull('recordings.purged_at')
       .whereIn('recordings.status', ['done', 'partial'])
       .whereNotNull('recordings.file_path')
-      .select('recordings.*', 'shows.origin as show_origin'),
+      .select('recordings.*', 'shows.origin as show_origin')
+      .then((found) => found.map(withoutAutomaticOverride)),
     db('shows').where({ enabled: true }),
     listShowFolders(roots.mediaRoot).catch(() => []),
     loadSeries().catch((err) => ({ series: [], error: err.message })),
@@ -274,6 +275,8 @@ const removeEmptyFolder = async ({ filePath, roots }) => {
 const exists = (filePath) => fs.access(filePath).then(() => true, () => false)
 
 const PART_SUFFIX = '.part'
+
+const withoutAutomaticOverride = (row) => (row.show_title_override_auto ? { ...row, show_title_override: null, show_title_override_auto: false } : row)
 
 const isMovable = (row) => row.purged_at == null && ['done', 'partial'].includes(row.status) && Boolean(row.file_path)
 

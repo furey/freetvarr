@@ -435,7 +435,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
 
   const classificationOf = await recordingClassifications(finished)
   const context = await importContextOf({ conn })
-  const variantGroups = await loadVariantGroups().catch(() => new Map())
+  const variantGroups = await loadVariantGroups().catch(() => null)
   const importsStartedAt = Date.now()
   currentJob()?.step(SYNC_STEP_LABELS.imports).total(finished.length, 'recordings')
   for (const entry of finished) {
@@ -454,7 +454,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
         await holdRecording({ item, existing, reason: decision.reason })
         continue
       }
-      const titleOfItem = existing?.show_title_override ?? item.title
+      const titleOfItem = existing ? importTitleOf(existing) : item.title
       const keyOfItem = showKeyOf(titleOfItem)
       const override = context.overrides.get(keyOfItem) ?? null
       const rule = override === ONE_OFF_KIND ? null : show
@@ -524,7 +524,7 @@ const importContextOf = async ({ conn }) => {
     loadSeriesEvidence().catch(() => new Map()),
     loadTitleKinds().catch(() => new Map()),
     db('recordings').whereNull('purged_at')
-      .select('recording_id', 'title', 'show_title_override', 'season', 'episode', 'episode_title', 'aired_at', 'imported_at', 'genres_json')
+      .select('recording_id', 'title', 'show_title_override', 'show_title_override_auto', 'season', 'episode', 'episode_title', 'aired_at', 'imported_at', 'genres_json')
       .catch(() => []),
     listAutorecs(conn).catch(() => []),
   ])
@@ -540,12 +540,14 @@ const importContextOf = async ({ conn }) => {
 const rowsByShowKey = (rows) => {
   const groups = new Map()
   for (const row of rows) {
-    const key = showKeyOf(row.show_title_override ?? row.title)
+    const key = showKeyOf(importTitleOf(row))
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(row)
   }
   return groups
 }
+
+export const importTitleOf = (row) => (row.show_title_override_auto ? row.title : row.show_title_override ?? row.title)
 
 const folderForSeries = async ({ item, shows, autorecNames, identityFor }) => {
   const title = (item.autorecId && autorecNames.get(item.autorecId)) || item.title

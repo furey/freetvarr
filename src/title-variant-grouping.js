@@ -3,12 +3,15 @@ import path from 'path'
 import { db } from './db.js'
 import { looksLikeFilm } from './film-rule.js'
 import { getMoviesRoot } from './library-roots.js'
-import { MOVIE } from './programme-kind.js'
+import { MOVIE, ONE_OFF_KIND } from './programme-kind.js'
+import { AUTO_ORIGIN } from './show-origin.js'
 import { showKeyOf } from './web/show-key.js'
 
 export const regroupTitleVariants = async ({ database = db, moviesRoot = null } = {}) => {
-  const groups = await loadVariantGroups({ database })
-  const root = moviesRoot ?? await getMoviesRoot().catch(() => '')
+  const { groups, foundTitles } = await variantGroupsOf(database)
+  const root = moviesRoot ?? await getMoviesRoot()
+  await storeSeriesTitles({ database, titles: foundTitles })
+  forgetCachedGroups()
   const rows = await database('recordings')
     .where((query) => query.whereNull('show_title_override').orWhere('show_title_override_auto', true))
     .select(GROUPING_COLUMNS)
@@ -27,28 +30,41 @@ export const regroupTitleVariantsQuietly = (options) => regroupTitleVariants(opt
   })
 
 export const groupRecordingByVariant = async ({ database = db, row, groups, moviesRoot = '' }) => {
-  if (!row || isManualOverride(row)) return row
+  if (!row || !groups || isManualOverride(row)) return row
   const patch = groupPatchOf({ row, groups, moviesRoot })
   if (!patch) return row
   await database('recordings').where({ recording_id: row.recording_id }).update(patch)
   return { ...row, ...patch }
 }
 
-export const loadVariantGroups = async ({ database = db } = {}) => {
-  const [variants, movieKeys] = await Promise.all([
-    database('series_title_variants').orderBy('id').select('series_key', 'title', 'series_title'),
-    loadMovieKeys(database),
+export const loadVariantGroups = async ({ database = db } = {}) => (await variantGroupsOf(database)).groups
+
+export const cachedVariantGroups = async ({ nowMs = Date.now() } = {}) => {
+  if (cachedGroups && cachedGroups.expiresAt > nowMs) return cachedGroups.promise
+  const promise = loadVariantGroups()
+  cachedGroups = { promise, expiresAt: nowMs + GROUPS_CACHE_MS }
+  promise.catch(() => forgetCachedGroups())
+  return promise
+}
+
+export const forgetCachedGroups = () => { cachedGroups = null }
+
+const variantGroupsOf = async (database) => {
+  const [variants, keptApartKeys, folderKeys] = await Promise.all([
+    database('series_title_variants').orderBy([{ column: 'series_key' }, { column: 'id' }]).select('series_key', 'title', 'series_title'),
+    loadKeptApartKeys(database),
+    loadOwnFolderKeys(database),
   ])
   const seriesKeys = new Set(variants.map((variant) => variant.series_key))
-  const seriesTitles = await seriesTitlesOf({ database, variants })
+  const { titles, foundTitles } = await seriesTitlesOf({ database, variants })
   const groups = new Map()
   for (const variant of variants) {
     const key = showKeyOf(variant.title)
-    const seriesTitle = seriesTitles.get(variant.series_key)
-    if (!seriesTitle || seriesKeys.has(key) || movieKeys.has(key) || groups.has(key)) continue
+    const seriesTitle = titles.get(variant.series_key)
+    if (!seriesTitle || groups.has(key) || seriesKeys.has(key) || keptApartKeys.has(key) || folderKeys.has(key)) continue
     groups.set(key, seriesTitle)
   }
-  return groups
+  return { groups, foundTitles }
 }
 
 export const groupedTitleOf = ({ title, groups = new Map() }) => groups.get(showKeyOf(title)) ?? null
@@ -97,21 +113,18 @@ const seriesTitlesOf = async ({ database, variants }) => {
     if (variant.series_title && !titles.has(variant.series_key)) titles.set(variant.series_key, variant.series_title)
   }
   const missing = new Set(variants.map((variant) => variant.series_key).filter((key) => !titles.has(key)))
-  if (!missing.size) return titles
+  const foundTitles = new Map()
+  if (!missing.size) return { titles, foundTitles }
   for (const title of await fallbackSeriesTitles(database)) {
     const key = showKeyOf(title)
-    if (missing.has(key) && !titles.has(key)) titles.set(key, title)
+    if (missing.has(key) && !foundTitles.has(key)) foundTitles.set(key, title)
   }
-  await storeSeriesTitles({ database, titles, keys: missing })
-  return titles
+  return { titles: new Map([...titles, ...foundTitles]), foundTitles }
 }
 
-const storeSeriesTitles = async ({ database, titles, keys }) => {
-  for (const key of keys) {
-    if (!titles.has(key)) continue
-    await database('series_title_variants').where({ series_key: key }).whereNull('series_title')
-      .update({ series_title: titles.get(key) })
-      .catch(() => null)
+const storeSeriesTitles = async ({ database, titles }) => {
+  for (const [key, title] of titles) {
+    await database('series_title_variants').where({ series_key: key }).whereNull('series_title').update({ series_title: title })
   }
 }
 
@@ -124,9 +137,16 @@ const fallbackSeriesTitles = async (database) => {
   return [...patterns, ...decided, ...recorded].map((title) => String(title ?? '').trim()).filter(Boolean)
 }
 
-const loadMovieKeys = async (database) => new Set(
-  (await database('programme_kind_overrides').where({ kind: MOVIE }).pluck('show_key').catch(() => [])),
+const loadKeptApartKeys = async (database) => new Set(
+  await database('programme_kind_overrides').whereIn('kind', [MOVIE, ONE_OFF_KIND]).pluck('show_key'),
 )
+
+const loadOwnFolderKeys = async (database) => new Set(
+  (await database('shows').whereNot({ origin: AUTO_ORIGIN }).orWhereNull('origin').pluck('show_pattern')).map(showKeyOf),
+)
+
+let cachedGroups = null
+const GROUPS_CACHE_MS = 5_000
 
 const GROUPING_COLUMNS = [
   'recording_id', 'title', 'show_title_override', 'show_title_override_auto', 'file_path', 'season', 'episode', 'duration_s', 'genres_json',

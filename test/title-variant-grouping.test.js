@@ -37,6 +37,7 @@ const libraryDeps = {
   loadFolders: async () => [],
   loadEvidence: async () => new Map(),
   loadItems: async () => [],
+  loadGroups: () => loadVariantGroups(),
 }
 
 const shelf = async (deps = {}) => (await getLibraryShows({ ...libraryDeps, ...deps })).shows
@@ -65,6 +66,7 @@ beforeEach(async () => {
   await db('recordings').del()
   await db('series_title_variants').del()
   await db('programme_kind_overrides').del()
+  await db('shows').del()
   await db('recordings').insert([
     recording('e33'),
     recording('e35', { title: AUSTRALIA }),
@@ -159,11 +161,61 @@ test('a film never joins a series, in the movies folder or by its guide facts', 
   assert.equal(overrides.e35, 'Big Brother (auto)')
 })
 
-test('a title marked as a movie never joins a series', async () => {
+for (const kind of ['movie', 'one-off']) {
+  test(`a title marked as ${kind} never joins a series`, async () => {
+    await turnOn([AUSTRALIA])
+    await db('programme_kind_overrides').insert({ show_key: 'big-brother-australia', kind, updated_at: 1 })
+    await regroup()
+    assert.deepEqual(await overridesOf(), { e33: null, e35: null, e36: null })
+  })
+}
+
+test('a title with its own folder that you set up never joins a series', async () => {
   await turnOn([AUSTRALIA])
-  await db('programme_kind_overrides').insert({ show_key: 'big-brother-australia', kind: 'movie', updated_at: 1 })
+  await db('shows').insert({ show_pattern: AUSTRALIA, dest_folder: AUSTRALIA, enabled: true, origin: 'user' })
   await regroup()
   assert.deepEqual(await overridesOf(), { e33: null, e35: null, e36: null })
+})
+
+test('a title that is itself a series with other titles never joins another series', async () => {
+  await turnOn([AUSTRALIA])
+  await saveTitleVariants({ title: AUSTRALIA, variants: ['Big Brother Australia 2026'] })
+  await regroup()
+  assert.deepEqual(await overridesOf(), { e33: null, e35: null, e36: null })
+})
+
+test('a title on for two series joins the series whose key sorts first, whatever the order it was turned on', async () => {
+  await saveTitleVariants({ title: 'Big Brother', variants: ['BB Australia'] })
+  await saveTitleVariants({ title: 'Big Brother AU', variants: ['BB Australia'] })
+  await db('recordings').insert(recording('e40', { title: 'BB Australia' }))
+  await regroup()
+  assert.equal((await overridesOf()).e40, 'Big Brother (auto)')
+  await db('series_title_variants').del()
+  await saveTitleVariants({ title: 'Big Brother AU', variants: ['BB Australia'] })
+  await saveTitleVariants({ title: 'Big Brother', variants: ['BB Australia'] })
+  await regroup()
+  assert.equal((await overridesOf()).e40, 'Big Brother (auto)')
+})
+
+test('when the other titles cannot be read, grouped recordings keep their marks', async () => {
+  await turnOn([AUSTRALIA])
+  await regroup()
+  const row = await db('recordings').where({ recording_id: 'e35' }).first()
+  assert.equal(await groupRecordingByVariant({ row, groups: null }), row)
+  const broken = (table) => (table === 'series_title_variants' ? { orderBy: () => ({ select: async () => { throw new Error('locked') } }) } : db(table))
+  await assert.rejects(regroupTitleVariants({ database: broken, moviesRoot: MOVIES_ROOT }), /locked/)
+  assert.equal((await overridesOf()).e35, 'Big Brother (auto)')
+})
+
+test('undoing the database change clears only the automatic groupings', async () => {
+  await turnOn([AUSTRALIA])
+  await regroup()
+  await moveRecordingsToShow({ ids: ['e33'], title: 'Big Brother Specials', loadInProgressIds: async () => new Set() })
+  const migration = await import('../migrations/0060_title_variant_grouping.js')
+  await migration.down(db)
+  const rows = await db('recordings').orderBy('recording_id').select('recording_id', 'show_title_override')
+  assert.deepEqual(rows.map((row) => row.show_title_override), ['Big Brother Specials', null, null])
+  await migration.up(db)
 })
 
 test('an other title saved before the series name was stored takes the name from the library', async () => {

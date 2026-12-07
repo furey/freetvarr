@@ -24,7 +24,7 @@ import { inProgressImageOf, inProgressRowsOf, inProgressSummaryOf, isInProgressR
 import { nextScheduledByKey, scheduledAiringOf, scheduledEpisodeOf } from './scheduled-library.js'
 import { isPlexRow, mergeWithRecordings } from './plex-library.js'
 import { loadLibraryItemRows } from './plex-library-store.js'
-import { groupedTitleOf, loadVariantGroups, withVariantGroup } from './title-variant-grouping.js'
+import { cachedVariantGroups, groupedTitleOf, loadVariantGroups, withVariantGroup } from './title-variant-grouping.js'
 
 export const EPISODE_STATES = ['in-progress', 'new', 'unwatched']
 export const EPISODE_KINDS = ['show', 'movie', 'oneoff']
@@ -41,7 +41,7 @@ export const getLibraryShows = async ({
   loadFolders = loadShowFolders,
   loadEvidence = loadSeriesEvidence,
   loadItems = loadPlexItems,
-  loadGroups = loadVariantGroups,
+  loadGroups = cachedVariantGroups,
 } = {}) => {
   const [recordingRows, itemRows, seriesData, active, finishing, moviesRoot, stamps, kindOverrides, upcoming, folders, evidence, groups] = await Promise.all([
     loadRows(),
@@ -82,7 +82,7 @@ export const getLibraryShow = async ({
   loadFolders = loadShowFolders,
   loadEvidence = loadSeriesEvidence,
   loadItems = loadPlexItems,
-  loadGroups = loadVariantGroups,
+  loadGroups = cachedVariantGroups,
 } = {}) => {
   const [recordingRows, itemRows, seriesData, active, finishing, moviesRoot, seriesTags, stamps, kindOverrides, upcoming, folders, evidence, groups] = await Promise.all([
     loadRows(),

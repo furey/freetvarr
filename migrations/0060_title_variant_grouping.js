@@ -8,6 +8,7 @@ export const up = async (knex) => {
 }
 
 export const down = async (knex) => {
+  await knex('recordings').where({ show_title_override_auto: true }).update({ show_title_override: null })
   await knex.schema.alterTable('recordings', (t) => {
     t.dropColumn('show_title_override_auto')
   })
