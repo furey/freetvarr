@@ -5,6 +5,7 @@ import { activity, currentJob } from './activity.js'
 export const LOOKUP_CACHE_TABLES = [
   { table: 'programme_ratings', key: 'lookup_key' },
   { table: 'programme_credits', key: 'lookup_key' },
+  { table: 'programme_trailers', key: 'lookup_key' },
   { table: 'artwork_lookups', key: 'lookup_key' },
   { table: 'show_artwork', key: 'title_key' },
   { table: 'art_pools', key: 'pool_key' },

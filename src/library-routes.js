@@ -19,18 +19,26 @@ import {
   updateShowRule,
 } from './library.js'
 
-export const mountLibraryRoutes = ({ app, csrf, ruleLimiter, watchedLimiter, playbackSourceResolver, forgetLookups = async () => {}, loadInProgressIds, onWatchChange = () => {}, onLibraryOpened = () => {} }) => {
+export const withKnownTrailers = ({ library, knownTrailersOfShow }) => ({
+  ...library,
+  shows: (library?.shows || []).map((show) => {
+    const trailers = knownTrailersOfShow(show)
+    return trailers ? { ...show, trailers } : show
+  }),
+})
+
+export const mountLibraryRoutes = ({ app, csrf, ruleLimiter, watchedLimiter, playbackSourceResolver, forgetLookups = async () => {}, trailersOfShow = async () => [], knownTrailersOfShow = () => null, loadInProgressIds, onWatchChange = () => {}, onLibraryOpened = () => {} }) => {
   app.get('/api/library/shows', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     onLibraryOpened()
-    res.json(await getLibraryShows())
+    res.json(withKnownTrailers({ library: await getLibraryShows(), knownTrailersOfShow }))
   })
 
   app.get('/api/library/shows/:key', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const show = await getLibraryShow({ key: req.params.key, resolvePlayable: await playbackSourceResolver() })
     if (!show) return res.status(404).json({ error: 'show not found' })
-    res.json(show)
+    res.json({ ...show, trailers: await trailersOfShow(show).catch(() => []) })
   })
 
   app.patch('/api/library/shows/:key/rule', ruleLimiter, csrf, async (req, res) => {

@@ -1186,6 +1186,64 @@
   --score-badge-min-w: 58px;
 }
 
+.programme-art-start {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.programme-art-start > .programme-score,
+.programme-art-start > .programme-score-loading {
+  position: relative;
+  left: auto;
+  bottom: auto;
+}
+
+.programme-trailer-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 14px;
+  color: #fff;
+  background: rgba(11, 17, 23, 0.62);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+  cursor: pointer;
+  text-wrap: balance;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.programme-trailer-badge::before {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
+}
+
+.programme-trailer-badge svg {
+  width: 12px;
+  height: 12px;
+}
+
+.programme-trailer-badge:hover {
+  background: rgba(11, 17, 23, 0.78);
+}
+
+.programme-trailer-badge:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .programme-score-loading {
   position: absolute;
   left: 10px;

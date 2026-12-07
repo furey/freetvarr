@@ -132,7 +132,9 @@ import { createTitleAliases } from './title-aliases.js'
 import { createSourceHealthStore } from './guide-source-health.js'
 import { readListingChoice, unmergeTargetOf } from './guide-listings.js'
 import { trustworthyOriginHeaders } from './trustworthy-origin-headers.js'
-import { CAST_SENDER_SCRIPT_SOURCES, castableMediaHeaders } from './cast-media.js'
+import { castableMediaHeaders } from './cast-media.js'
+import { createProgrammeTrailers, isVideoId, knownTrailerVideo } from './programme-trailers.js'
+import { helmetOptions } from './security-headers.js'
 import { createGuideSourceService, createMergedFeedSwitch, mountGuideSourceRoutes } from './guide-source-routes.js'
 import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, rootSettingsProblem } from './path-check.js'
 import { applyDefaultFavourites } from './default-favourites.js'
@@ -394,34 +396,7 @@ app.disable('x-powered-by')
 app.set('case sensitive routing', true)
 app.set('trust proxy', trustProxyOf(TRUSTED_PROXIES))
 
-app.use(
-  helmet({
-    contentSecurityPolicy: {
-      useDefaults: false,
-      directives: {
-        'default-src': ["'self'"],
-        // Vue's in-browser template compiler uses Function() — needs 'unsafe-eval'.
-        // To drop it, move to a build step (Vite) that pre-compiles templates.
-        'script-src': ["'self'", "'unsafe-eval'", ...CAST_SENDER_SCRIPT_SOURCES],
-        'style-src': ["'self'", "'unsafe-inline'"],
-        'img-src': ["'self'", 'data:'],
-        'media-src': ["'self'", 'blob:'],
-        'worker-src': ["'self'", 'blob:'],
-        'connect-src': ["'self'", 'https://api.github.com'],
-        'object-src': ["'none'"],
-        'base-uri': ["'self'"],
-        'form-action': ["'self'"],
-        'frame-ancestors': ["'none'"],
-      },
-    },
-    crossOriginEmbedderPolicy: false,
-    crossOriginOpenerPolicy: false,
-    originAgentCluster: false,
-    // Disabled because freetvarr serves plain HTTP on the LAN. Enabling HSTS would
-    // tell browsers to refuse HTTP for max-age=1y. Re-enable when fronted by TLS.
-    hsts: false,
-  }),
-)
+app.use(helmet(helmetOptions))
 
 app.use(trustworthyOriginHeaders())
 
@@ -814,7 +789,8 @@ const guideHints = createGuideHints({ loadGuide: getGuideSnapshot })
 const LOOKUP_WAIT_MS = 1500
 const RATINGS_WARM_DELAY_MS = 2 * 60_000
 const RATINGS_WARM_WINDOW_MS = 24 * 60 * 60_000
-const programmeRatings = createProgrammeRatings({ hintsFor: guideHints, externalIdsFor: loadExternalIds, waitMs: LOOKUP_WAIT_MS, missesBeforeMs: MISSES_RETRIED_AFTER_MS })
+const programmeTrailers = createProgrammeTrailers({ waitMs: LOOKUP_WAIT_MS })
+const programmeRatings = createProgrammeRatings({ hintsFor: guideHints, externalIdsFor: loadExternalIds, waitMs: LOOKUP_WAIT_MS, missesBeforeMs: MISSES_RETRIED_AFTER_MS, trailers: programmeTrailers })
 const programmeCredits = createProgrammeCredits({ hintsFor: guideHints, externalIdsFor: loadExternalIds, waitMs: LOOKUP_WAIT_MS, missesBeforeMs: MISSES_RETRIED_AFTER_MS })
 
 const programmeCategories = createClassificationStore()
@@ -846,6 +822,15 @@ app.get('/api/epg/programme-ratings', ratingsLimiter, async (req, res) => {
   })
   res.setHeader('Cache-Control', lookupCacheControlOf(ratings))
   res.json(ratings)
+})
+
+const trailerReportLimiter = createRateLimiter({ limit: 30 })
+
+app.post('/api/trailers/unplayable', trailerReportLimiter, doubleCsrfProtection, async (req, res) => {
+  const { video_id: videoId, code } = req.body || {}
+  if (!isVideoId(videoId) || !Number.isInteger(code)) return res.status(400).json({ error: 'video_id and code are required' })
+  if (!(await knownTrailerVideo(videoId).catch(() => false))) return res.status(404).json({ error: 'not a known trailer' })
+  res.json({ ok: true, recorded: await programmeTrailers.markUnplayable({ videoId, code }) })
 })
 
 app.get('/api/epg/programme-credits', ratingsLimiter, async (req, res) => {
@@ -1372,6 +1357,8 @@ mountLibraryRoutes({
   watchedLimiter: playPingLimiter,
   playbackSourceResolver,
   forgetLookups: (title) => Promise.all([programmeRatings.forget(title), programmeCredits.forget(title)]),
+  trailersOfShow: (show) => programmeRatings.showTrailersFor(show.title, { kind: show.kind, year: show.year ?? null }),
+  knownTrailersOfShow: (show) => programmeRatings.knownTrailersOf({ title: show.title, kind: show.kind }),
   onWatchChange: plexWatchSync.noteWatchChange,
   onLibraryOpened: plexWatchSync.libraryOpened,
 })
