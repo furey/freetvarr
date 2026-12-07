@@ -1415,6 +1415,7 @@ const RECLASSIFY_STARTUP_DELAY_MS = 3 * 60_000
 
 const refreshAfterKindChange = async ({ showKey }) => {
   await rewriteTitleKind(showKey).catch((err) => console.warn(`[programme-kind] could not save the title kind: ${err.message}`))
+  await regroupTitleVariantsQuietly()
   reclassifyLibrary('manual')
   clearGuideCache()
   forgetForYouCache()

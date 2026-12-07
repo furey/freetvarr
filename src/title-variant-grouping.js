@@ -130,9 +130,9 @@ const storeSeriesTitles = async ({ database, titles }) => {
 
 const fallbackSeriesTitles = async (database) => {
   const [patterns, decided, recorded] = await Promise.all([
-    database('shows').pluck('show_pattern').catch(() => []),
-    database('series_title_variant_decisions').pluck('series_title').catch(() => []),
-    database('recordings').whereNull('show_title_override').orderBy('aired_at', 'desc').pluck('title').catch(() => []),
+    database('shows').pluck('show_pattern'),
+    database('series_title_variant_decisions').pluck('series_title'),
+    database('recordings').whereNull('show_title_override').orderBy('aired_at', 'desc').pluck('title'),
   ])
   return [...patterns, ...decided, ...recorded].map((title) => String(title ?? '').trim()).filter(Boolean)
 }
