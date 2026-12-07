@@ -81,6 +81,19 @@ test('snapshotStampsOf derives the scheduled programmes and rule keys the build 
   assert.deepEqual([...ruleKeys].sort(), ['hard-quiz', 'muster-dogs'])
 })
 
+test('snapshotStampsOf treats the other titles of an enabled series recording as the same show', () => {
+  const state = {
+    ...stateWith(),
+    seriesTags: [
+      { name: 'Big Brother', enabled: true, titleVariants: ['Big Brother Australia'] },
+      { name: 'Survivor', enabled: false, titleVariants: ['Australian Survivor'] },
+    ],
+  }
+  const { ruleKeys, titleAliases } = snapshotStampsOf(partsWith({ state }))
+  assert.deepEqual([...ruleKeys].sort(), ['big-brother', 'big-brother-australia', 'muster-dogs'])
+  assert.deepEqual([...titleAliases], [['big-brother-australia', 'big-brother']])
+})
+
 test('guideVersionOf hashes each guide once', () => {
   const guide = guideWith([programme(1, 'Hard Quiz')])
   const version = guideVersionOf(guide)

@@ -185,12 +185,27 @@ export const resultFingerprintOf = (result) => {
   return hashOf(JSON.stringify(shown))
 }
 
+export const titleAliasesOf = (tags) => {
+  const aliases = new Map()
+  for (const tag of tags) {
+    const mainKey = showKeyOf(tag.name)
+    for (const variant of tag.titleVariants || []) {
+      const variantKey = showKeyOf(variant)
+      if (variantKey !== mainKey && !aliases.has(variantKey)) aliases.set(variantKey, mainKey)
+    }
+  }
+  return aliases
+}
+
 export const forYouSignatureOf = ({ stamps, nowMs }) => JSON.stringify({ ...stamps, bucket: Math.floor(nowMs / BUCKET_MS) })
 
 export const snapshotStampsOf = ({ guide, state, watchlist, events, recordings, guideGenres, embedderId, vectors, pinned, tier, filmRatings = null, seriesRatings = null, otherLanguageFilms = 'few', channelPrefs = null, timeZone = currentZone(), categoriesOff = [], labels = 0 }) => {
   const autorecs = (state?.seriesTags || []).map(({ seriesLinkId, channelId, enabled, match }) => ({ seriesLinkId, channelId, enabled, match }))
+  const enabledTags = (state?.seriesTags || []).filter((tag) => tag.enabled !== false)
+  const titleAliases = titleAliasesOf(enabledTags)
   const ruleKeys = new Set([
-    ...(state?.seriesTags || []).filter((tag) => tag.enabled !== false).map((tag) => showKeyOf(tag.name)),
+    ...enabledTags.map((tag) => showKeyOf(tag.name)),
+    ...titleAliases.keys(),
     ...watchlist.filter((row) => row.mode === 'record').map((row) => showKeyOf(row.title)),
   ])
   const scheduledProgramIds = new Set([
@@ -200,6 +215,7 @@ export const snapshotStampsOf = ({ guide, state, watchlist, events, recordings, 
   ])
   return {
     ruleKeys,
+    titleAliases,
     scheduledProgramIds,
     autorecs,
     channelPrefs,
@@ -535,6 +551,7 @@ const computeForYou = async ({ snapshot, nowMs }) => {
       recordings,
       scheduledProgramIds: snapshot.scheduledProgramIds,
       ruleKeys: snapshot.ruleKeys,
+      titleAliases: snapshot.titleAliases,
       autorecs: snapshot.autorecs,
       channelPrefs: snapshot.channelPrefs,
       genresByKey,
