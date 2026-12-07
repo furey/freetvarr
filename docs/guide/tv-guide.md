@@ -271,6 +271,16 @@ Freetvarr keeps a copy of each photo on the server, so photos still show when TV
 
 Each lookup sends the show title to TVmaze, TMDB, or Wikidata. To turn it off, go to Settings → WATCHING → Film and TV info and turn off **Cast and crew**. Freetvarr keeps each answer for 30 days, or 7 days when there is no match, and keeps showing an old answer while a service is down.
 
+### Trailer
+
+A film or a scripted series can have a trailer. The **Trailer** button is on the picture of the programme sheet, next to the score, and on the page of a recorded film or show. It needs a [TMDB key](#tmdb-key). Without a key, Freetvarr shows no trailer.
+
+Freetvarr asks TMDB for the trailers of the exact film or show that it matched for [Ratings and reviews](#ratings-and-reviews). It never searches by title. It picks an official trailer in English or the original language before a teaser. For a film, it picks the newest trailer. For a series, it picks the oldest trailer, so a trailer for a later season does not give away the plot. When there is no trailer, there is no button.
+
+The trailer plays from [YouTube](https://www.youtube.com) in the YouTube player, with the YouTube controls. **Open in YouTube** opens the same trailer on YouTube, or in the YouTube app on a phone. Some trailers can play only on YouTube itself. For these, Freetvarr shows a message and **Open in YouTube** in place of the player. When the programme has another trailer, **Trailer** then plays that one. A trailer pauses the Miniplayer, and the Miniplayer continues when the trailer closes.
+
+There is no trailer in the [Apple TV app](/guide/tv-apps), or while a programme plays on a TV through Chromecast or AirPlay. Freetvarr keeps each trailer answer for 7 days, or 14 days when there is no trailer. The **Ratings** and **Reviews** switches also control trailers: when both are off, Freetvarr shows no trailer.
+
 ## Caching
 
 Freetvarr keeps a copy of the TV guide for an hour and the recording state for 45 seconds, to limit the requests to TVHeadend. The TV guide fetches them again every 5 minutes while it is open, and when you come back to it after 1 minute or more. If TVHeadend stops answering, the TV guide shows its cached copy with the note `Showing the saved guide. TVHeadend did not answer, so Freetvarr tries again shortly.`, and updates when TVHeadend is back.

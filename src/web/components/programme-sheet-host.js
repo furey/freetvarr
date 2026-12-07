@@ -35,6 +35,7 @@ import { repeatNoticeOf } from '/scheduled-groups.js'
 import { keepFocusInside } from '/components/ui-sheet.js'
 import { useSheetDrag } from '/shared/sheet-drag.js'
 import { useProgrammeRatings } from '/components/programme-ratings.js'
+import { openTrailer, trailerOf } from '/shared/trailer-session.js'
 import { api, fetchSettings, loadedBuild } from '/shared/api.js'
 import { browserStorage } from '/shared/storage.js'
 import { readHomeCache } from '/home-cache.js'
@@ -84,7 +85,8 @@ export const ProgrammeSheetHost = {
             :channel-id="selectedChannelId" :has-logo="hasChannelLogo(selectedChannelId)"
             :title="selected.program.title" />
           <button type="button" class="ui-icon-button programme-sheet-close" aria-label="Close" @click="closeModal"><close-glyph /></button>
-          <programme-art-badges :classification="selected.program.classification" :advice="selected.program.advice || []" :score="ratingScore" :loading="ratingLoading" v-model:open="ratingCardOpen" />
+          <programme-art-badges :classification="selected.program.classification" :advice="selected.program.advice || []" :score="ratingScore" :loading="ratingLoading" v-model:open="ratingCardOpen"
+            :trailer="Boolean(sheetTrailer)" @play-trailer="playSheetTrailer" />
         </div>
         <div class="programme-sheet-heading">
           <h2 id="programme-sheet-title" class="programme-sheet-title">{{ selected.program.title }}</h2>
@@ -234,7 +236,9 @@ export const ProgrammeSheetHost = {
     const sheetProgramme = computed(() => selected.value?.program || null)
     const sheetTaste = shallowRef(null)
     const forYouActions = useForYouActions({ source: 'programme-info' })
-    const { score: ratingScore, review: ratingReview, cardOpen: ratingCardOpen, loading: ratingLoading } = useProgrammeRatings(sheetProgramme)
+    const { score: ratingScore, review: ratingReview, trailers: ratingTrailers, cardOpen: ratingCardOpen, loading: ratingLoading } = useProgrammeRatings(sheetProgramme)
+    const sheetTrailer = computed(() => trailerOf(ratingTrailers.value))
+    const playSheetTrailer = () => openTrailer({ trailers: ratingTrailers.value, title: selected.value?.program.title, year: selected.value?.program.year ?? null })
 
     const nowMs = computed(() => Math.floor(now.value.getTime() / 60_000) * 60_000)
     const fmtClock = fmtClockTz
@@ -919,6 +923,7 @@ export const ProgrammeSheetHost = {
     return {
       pendingActionLabelOf, ANY_CHANNEL_HINT, guideDetailsOf,
       selected, selectedChannelId, sheetEl, closeModal, modalBusy, modalAction,
+      sheetTrailer, playSheetTrailer,
       canWatchLive, watchSelected, fromStartRecording, fromStartLine, watchSelectedFromStart, canShowInGuide, showSelectedInGuide, movieChoiceLabel, movieChoiceIcon, changeSelectedKind, dislikeItems, chooseDislike,
       dislikeSlots, reservedDislikeSlots, moreGroupEl, tasteSettled, tastePlaceholderHidden,
       modalStatusText, modalStatusKind,

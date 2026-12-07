@@ -11,6 +11,7 @@ import {
   shownClassificationOf,
   shownReviewOf,
   shownScoreOf,
+  shownTrailersOf,
 } from '/ratings-display.js'
 import { expiringMap } from '/bounded-cache.js'
 import { remainingHoldMs } from '/pending.js'
@@ -70,7 +71,7 @@ export const useProgrammeRatings = (programme, { lateReviews = false } = {}) => 
     const result = await api('GET', ratingsUrlOf(request)).catch(() => null)
     if (request.token !== token) return
     if (isSettledRatings(result)) {
-      ratingsCache.set(request.key, result)
+      if (!result.trailersPending) ratingsCache.set(request.key, result)
       return settle(result)
     }
     const delay = result?.status === 'pending' ? retryDelayOf(attempt) : null
@@ -97,7 +98,8 @@ export const useProgrammeRatings = (programme, { lateReviews = false } = {}) => 
 
   const score = computed(() => shownScoreOf(ratings.value))
   const review = computed(() => (reviewAllowed.value ? shownReviewOf(ratings.value) : null))
-  return { score, review, cardOpen, loading: dotsShown }
+  const trailers = computed(() => shownTrailersOf(ratings.value))
+  return { score, review, trailers, cardOpen, loading: dotsShown }
 }
 
 export const ProgrammeArtBadges = {
@@ -107,11 +109,13 @@ export const ProgrammeArtBadges = {
     score: { type: Object, default: null },
     open: Boolean,
     loading: Boolean,
+    trailer: Boolean,
   },
-  emits: ['update:open'],
+  emits: ['update:open', 'play-trailer'],
   template: `
-    <transition name="programme-score-loading" :css="!score">
-      <span v-if="loading && !score" class="programme-art-badge programme-score-loading ui-loading-dots" role="status" aria-label="Loading rating">
+    <div class="programme-art-start">
+    <transition name="programme-score-loading" :css="!score && !trailer">
+      <span v-if="loading && !score && !trailer" class="programme-art-badge programme-score-loading ui-loading-dots" role="status" aria-label="Loading rating">
         <i></i><i></i><i></i>
       </span>
     </transition>
@@ -131,6 +135,9 @@ export const ProgrammeArtBadges = {
         </svg>
         <span aria-hidden="true">{{ score.label }}</span>
       </button>
+    </div>
+    <button v-if="trailer" type="button" class="programme-art-badge programme-trailer-badge" aria-label="Play the trailer"
+      @click="$emit('play-trailer')"><trailer-icon /><span>Trailer</span></button>
     </div>
     <div v-if="rated?.adviceLine" ref="classificationWrap" class="programme-classification-wrap"
       @pointerenter="openOnHover('classification', $event)" @pointerleave="closeAfterHover('classification', $event)">

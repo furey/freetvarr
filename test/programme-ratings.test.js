@@ -69,6 +69,7 @@ const ratingsWith = ({
   missesBeforeMs = 0,
   hintsFor = async () => hints,
   unhintedMissTtlMs,
+  trailers = { trailersFor: async () => ({ status: 'ready', trailers: [] }) },
 }) => {
   const client = fakeClient(routes || {})
   const ratings = createProgrammeRatings({
@@ -87,6 +88,7 @@ const ratingsWith = ({
     staleBeforeMs: 0,
     missesBeforeMs,
     ...(unhintedMissTtlMs ? { unhintedMissTtlMs } : {}),
+    trailers,
   })
   return { ratings, client, cache, clock }
 }
@@ -182,7 +184,7 @@ const UTOPIA_ROUTES = {
 test('a film answers pending first, then the TMDB score, votes, and a review snippet', async () => {
   const { ratings, client } = ratingsWith({ routes: HEAT_ROUTES, hints: HEAT_HINTS })
   assert.deepEqual(await ratings.ratingsFor('Heat', { kind: 'movie' }), {
-    status: 'pending', score: null, votes: null, source: null, url: null, reviews: null,
+    status: 'pending', score: null, votes: null, source: null, url: null, reviews: null, trailers: [],
   })
   assert.deepEqual(await settled(ratings, 'Heat', { kind: 'movie' }), {
     status: 'ready',
@@ -195,6 +197,7 @@ test('a film answers pending first, then the TMDB score, votes, and a review sni
       count: 3,
       url: 'https://www.themoviedb.org/movie/949/reviews',
     },
+    trailers: [],
   })
   assert.deepEqual(client.calls.map(({ path }) => path), ['/search/movie', '/movie/949'])
   assert.equal(client.calls[0].params.year, 1995)
@@ -215,6 +218,7 @@ test('a series takes the TVmaze score of the Australian Utopia and TMDB reviews 
       count: 1,
       url: 'https://www.themoviedb.org/tv/61083/reviews',
     },
+    trailers: [],
   })
   assert.deepEqual(client.calls.map(({ path }) => path), ['/search/tv', '/search/shows', '/find/tt3496334', '/tv/61083'])
 })
@@ -482,6 +486,7 @@ const waitingRatings = ({ lookUpMs, waitMs }) => createProgrammeRatings({
   tmdbKey: async () => 'k',
   waitMs,
   linkOf: (url) => url,
+  trailers: { trailersFor: async () => ({ status: 'ready', trailers: [] }) },
 })
 
 test('a lookup that finishes within the wait answers ready on the first request', async () => {
@@ -608,7 +613,7 @@ test('a series with a TMDB key matched on a local guide network takes the TMDB s
   }
   const { ratings, client } = ratingsWith({ routes, hints: FISK_HINTS })
   assert.deepEqual(await settled(ratings, 'Fisk'), {
-    status: 'ready', score: 7.6, votes: 80, source: 'tmdb', url: 'https://www.themoviedb.org/tv/500', reviews: null,
+    status: 'ready', score: 7.6, votes: 80, source: 'tmdb', url: 'https://www.themoviedb.org/tv/500', reviews: null, trailers: [],
   })
   assert.deepEqual(client.calls.map(({ path }) => path), ['/search/tv', '/tv/500'])
 })
@@ -675,6 +680,7 @@ test('a hit saved before the TMDB-first change answers at once and refreshes in 
     now: () => 1000,
     hitTtlMs: 100,
     linkOf: (url) => url,
+    trailers: { trailersFor: async () => ({ status: 'ready', trailers: [] }) },
     staleBeforeMs: 990,
   })
   assert.equal((await ratings.ratingsFor('Film', { kind: 'movie' })).score, 6)
@@ -698,6 +704,7 @@ const recordingRatings = ({ lookUpMs = 5, limiter = createHostLimiter({ concurre
     lookupLimiter: limiter,
     isAllowed,
     linkOf: (url) => url,
+    trailers: { trailersFor: async () => ({ status: 'ready', trailers: [] }) },
   })
   return { ratings, looked }
 }
