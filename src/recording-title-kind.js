@@ -17,6 +17,9 @@ export const createRecordingTitleKinds = async ({
   return (recording) => recordingTitleKindOf({ recording, kinds, movies, oneOffs })
 }
 
+export const withStoredTitleKinds = ({ recordings, kinds = new Map() }) =>
+  recordings.map((recording) => ({ ...recording, kind: kinds.get(showKeyOf(recording.title ?? ''))?.kind ?? null }))
+
 export const recordingTitleKindOf = ({ recording, kinds = new Map(), movies = null, oneOffs = null }) => {
   const stored = kinds.get(showKeyOf(recording.show_title_override ?? recording.title))?.kind
   if (STORED_KINDS.has(stored)) return stored

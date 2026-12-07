@@ -480,7 +480,7 @@ export const HomeView = {
       recording: (slide) => {
         const { recording } = slide.target
         return {
-          groups: recordingNowMenuOf({ channelName: recording.channelName, canStartOver: slide.primary.action === 'from-start', kind: libraryKindOf(showKeyOf(recording.title)) }),
+          groups: recordingNowMenuOf({ channelName: recording.channelName, canStartOver: slide.primary.action === 'from-start', kind: recording.kind ?? libraryKindOf(showKeyOf(recording.title)) }),
           actions: {
             'from-start': () => SLIDE_ACTIONS['from-start'](slide),
             'watch-live': () => SLIDE_ACTIONS['watch-live'](slide),

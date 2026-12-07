@@ -175,6 +175,16 @@
   }
 }
 
+.hero-carousel.is-reduced .hero-slide-backdrop {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide-backdrop {
+    transition: none;
+  }
+}
+
 .hero-slide-body::before {
   content: '';
   position: absolute;

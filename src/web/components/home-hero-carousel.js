@@ -28,6 +28,7 @@ import {
 } from '/hero-transition.js'
 import { boundedMap } from '/bounded-cache.js'
 import { useLongPress } from '/shared/long-press.js'
+import { blockedGateOf, clickOpens, movedGateOf, openGateOf } from '/hero-open.js'
 
 const SWIPE_GAP_PX = 12
 const SWIPE_COMMIT_FRACTION = 0.2
@@ -162,7 +163,7 @@ export const HomeHeroCarousel = {
     let pendingKeys = null
     let pendingChange = null
     let swipeCommitted = false
-    let suppressOpen = false
+    let openGate = null
     let running = null
     let restoringFocus = false
     let stopOverlayWatch = null
@@ -452,10 +453,17 @@ export const HomeHeroCarousel = {
 
     const stageWidth = () => stage.value?.offsetWidth || 1
 
-    const openPress = useLongPress((slide) => emit('menu', slide))
+    const openPress = useLongPress((slide) => {
+      openGate = blockedGateOf(openGate)
+      pointerStart = null
+      drag.value = null
+      emit('menu', slide)
+    })
 
     const onOpenClick = (e, slide) => {
-      if (suppressOpen) {
+      const opens = clickOpens({ gate: openGate, detail: e.detail, changing: Boolean(running) })
+      openGate = null
+      if (!opens) {
         e.preventDefault()
         return
       }
@@ -467,24 +475,21 @@ export const HomeHeroCarousel = {
     const opensElsewhere = (e) => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0
 
     const onPointerDown = (e) => {
-      suppressOpen = false
+      openGate = openGateOf({ event: e, blocked: Boolean(running || drag.value?.settling) })
       if (e.pointerType !== 'touch') return
       dispatch({ type: 'touchStart' })
-      if (drag.value?.settling) {
-        suppressOpen = true
-        return
-      }
+      if (drag.value?.settling) return
       const canSwipe = orderedSlides.value.length > 1
       if (canSwipe) settleRunningChange()
-      pointerStart = { x: e.clientX, y: e.clientY, id: e.pointerId, swiping: false, moved: false, canSwipe }
+      pointerStart = { x: e.clientX, y: e.clientY, id: e.pointerId, swiping: false, canSwipe }
     }
 
     const onPointerMove = (e) => {
       openPress.onPointerMove(e)
+      openGate = movedGateOf({ gate: openGate, event: e })
       if (!pointerStart || e.pointerId !== pointerStart.id) return
       const dx = e.clientX - pointerStart.x
       const dy = e.clientY - pointerStart.y
-      if (Math.hypot(dx, dy) >= SWIPE_INTENT_PX) markMoved()
       if (!pointerStart.swiping) {
         if (!pointerStart.canSwipe || Math.abs(dx) < SWIPE_INTENT_PX || Math.abs(dx) < Math.abs(dy)) return
         pointerStart.swiping = true
@@ -492,11 +497,6 @@ export const HomeHeroCarousel = {
         stage.value?.setPointerCapture?.(e.pointerId)
       }
       drag.value = { dx, settling: false }
-    }
-
-    const markMoved = () => {
-      pointerStart.moved = true
-      suppressOpen = true
     }
 
     const onPointerUp = (e) => {

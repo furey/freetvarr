@@ -218,6 +218,7 @@ test('slide open targets: recordings open their page, guide slides open the prog
   assert.deepEqual(openOf({ movies: [movie()] }), { href: '#/recordings/show/the-long-paddock', label: 'Open movie The Long Paddock' })
   assert.deepEqual(openOf({ inProgress: [episode()] }), { href: '#/recordings/show/the-block', label: 'Open The Block' })
   assert.equal(openOf({ recordingNow: [recording()] }).action, 'programme-info')
+  assert.match(openOf({ recordingNow: [recording({ kind: 'movie' })] }).label, /^Open movie /)
   assert.equal(openOf({ nowEntries: [entry()] }).action, 'guide')
   assert.equal(openOf({ upcoming: [upcomingItem()] }).action, 'upcoming')
   assert.equal(openOf({ watchlist: [watchItem()] }).action, 'guide')

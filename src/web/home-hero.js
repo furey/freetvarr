@@ -282,7 +282,7 @@ const recordingNowSlideOf = ({ recording, channel, nowMs, timeZone, stampUrl }) 
       ? { action: 'from-start', label: 'Watch from the start', icon: 'start-over' }
       : { action: 'watch-live', label: 'Watch live', icon: 'play' },
     secondary: canStartOver ? { action: 'watch-live', label: 'Watch live' } : null,
-    open: { action: 'programme-info', label: openLabelOf({ title: recording.title }) },
+    open: { action: 'programme-info', label: openLabelOf({ title: recording.title, kind: recording.kind }) },
     programId: recording.programId ?? null,
     target: { recording, channel },
     source: { recording, channel },
