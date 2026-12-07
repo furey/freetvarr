@@ -113,6 +113,7 @@ export const buildForYou = ({
   recordings = [],
   scheduledProgramIds = new Set(),
   ruleKeys = new Set(),
+  titleAliases = new Map(),
   genresByKey = new Map(),
   vectorsByHash = null,
   pinnedChannelIds = [],
@@ -138,7 +139,7 @@ export const buildForYou = ({
   const airings = airingCountsOf(upcoming)
   const knownKeys = new Set([...upcoming, ...history].map((programme) => showKeyOf(programme.title)))
   for (const event of events) if (event.series_key) knownKeys.add(event.series_key)
-  const keyOf = createKeyResolver(knownKeys)
+  const keyOf = createKeyResolver(knownKeys, titleAliases)
   const profile = profileOf({ events, recordings, nowMs, keyOf, hourOf })
   const coldStart = engagedShowCountOf(profile) < COLD_START_SHOWS
   const channelNames = new Map(channels.map((channel) => [String(channel.id), channel.name]))

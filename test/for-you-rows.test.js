@@ -217,6 +217,28 @@ test('finish what you started: a show you already record as a series is left out
   assert.equal(sectionOf(result, 'finish-started'), undefined)
 })
 
+test('finish what you started: an airing under an enabled other title of a series recording is left out', () => {
+  const events = engagedEvents()
+  const recordings = [
+    watchedRecording('Big Brother Australia', { season: 17, episode: 35 }),
+    watchedRecording('Big Brother Australia', { season: 17, episode: 36 }),
+  ]
+  const programmes = [airing('Big Brother Australia', { channel_id: ABC, series_no: 17, episode_no: 37 })]
+  assert.deepEqual(titlesIn(run({ programmes, events, recordings }), 'finish-started'), ['Big Brother Australia'])
+  const ruled = run({ programmes, events, recordings, ruleKeys: new Set(['big-brother', 'big-brother-australia']) })
+  assert.equal(allTitles(ruled).includes('Big Brother Australia'), false)
+})
+
+test('a renamed series joins its main title in the profile through the title aliases', () => {
+  const recordings = [
+    ...Array.from({ length: 4 }, (_, index) => watchedRecording('Big Brother', { season: 17, episode: index + 1 })),
+    watchedRecording('Big Brother Australia', { season: 17, episode: 5 }),
+  ]
+  const result = run({ programmes: [airing('Big Brother', { series_no: 17, episode_no: 6 })], events: engagedEvents(), recordings, titleAliases: new Map([['big-brother-australia', 'big-brother']]) })
+  assert.equal(result.taste.showAffinity['big-brother-australia'], undefined)
+  assert.ok(result.taste.showAffinity['big-brother'] > 0)
+})
+
 test('finish what you started: watched recordings that were deleted count as watched episodes', () => {
   const events = [...engagedEvents(), deletedWatched('Utopia', { daysAgo: 5 }), deletedWatched('Utopia', { daysAgo: 4 })]
   const recordings = [watchedRecording('Utopia', { season: 1, episode: 3 })]

@@ -19,8 +19,9 @@ export const decayOf = ({ ts, nowMs, halfLifeDays = HALF_LIFE_DAYS }) => {
   return 0.5 ** (ageDays / halfLifeDays)
 }
 
-export const createKeyResolver = (knownKeys = new Set()) => (title) => {
+export const createKeyResolver = (knownKeys = new Set(), titleAliases = new Map()) => (title) => {
   const key = showKeyOf(title)
+  if (titleAliases.has(key)) return titleAliases.get(key)
   if (knownKeys.has(key)) return key
   const prefix = String(title || '').split(/\s+[-–:]\s+/)[0]
   const prefixKey = showKeyOf(prefix)
