@@ -90,7 +90,7 @@ test('recordings under an other title that is turned on join the series on the s
   const page = await seriesPage('big-brother')
   assert.equal(page.title, BIG_BROTHER)
   assert.deepEqual(page.seasons.flatMap((season) => season.episodes.map((episode) => episode.recordingId)).sort(), ['e33', 'e35', 'e36'])
-  assert.equal(await seriesPage('big-brother-australia'), null)
+  assert.equal((await seriesPage('big-brother-australia')).key, 'big-brother')
   assert.equal(await regroup(), 0)
 })
 
@@ -184,4 +184,13 @@ test('a recording in progress and a scheduled airing under the other title show 
   const upcoming = [{ programId: 9, name: AUSTRALIA, seriesLinkId: 'derived-link', startDate: nowMs + 3_600_000, endDate: nowMs + 7_200_000 }]
   assert.deepEqual([...scheduledByShowKey({ upcoming, groups, nowMs }).keys()], ['big-brother'])
   assert.deepEqual([...scheduledByShowKey({ upcoming, nowMs }).keys()], ['big-brother-australia'])
+})
+
+test('a film recording now under the other title stays apart from the series', async () => {
+  await turnOn([AUSTRALIA])
+  await regroup()
+  const film = { dvrUuid: 'dvr-film', title: AUSTRALIA, genres: [16], start: Date.UTC(2026, 11, 7), stop: Date.UTC(2026, 11, 7, 2) }
+  const shows = (await getLibraryShows({ ...libraryDeps, loadRecordingNow: async () => [film] })).shows
+  assert.deepEqual(shows.map((show) => `${show.key}:${show.counts.total}`).sort(), ['big-brother-australia:1', 'big-brother:3'])
+  assert.equal(shows.find((show) => show.key === 'big-brother').kind, 'show')
 })

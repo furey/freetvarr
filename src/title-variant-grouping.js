@@ -54,7 +54,7 @@ export const loadVariantGroups = async ({ database = db } = {}) => {
 export const groupedTitleOf = ({ title, groups = new Map() }) => groups.get(showKeyOf(title)) ?? null
 
 export const withVariantGroup = ({ row, groups = new Map() }) => {
-  if (row.show_title_override != null) return row
+  if (row.show_title_override != null || isFilmRow({ row, moviesRoot: '' })) return row
   const seriesTitle = groupedTitleOf({ title: row.title, groups })
   return seriesTitle ? { ...row, show_title_override: seriesTitle, show_title_override_auto: true } : row
 }

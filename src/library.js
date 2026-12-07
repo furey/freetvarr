@@ -67,7 +67,7 @@ export const getLibraryShows = async ({
 }
 
 export const getLibraryShow = async ({
-  key,
+  key: requestedKey,
   resolvePlayable = async () => false,
   loadRows = loadLibraryRows,
   loadSeries = getSeries,
@@ -100,6 +100,7 @@ export const getLibraryShow = async ({
     loadGroups().catch(() => new Map()),
   ])
   const rows = withPlexRows({ rows: recordingRows, itemRows })
+  const key = shownKeyOf({ key: requestedKey, rows, groups })
   const scheduled = scheduledByShowKey({ ...upcoming, series: seriesData.series, rows: recordingRows, folders, groups })
   const groupRows = rows.filter((row) => groupKeyOf(row) === key)
   const inProgressRows = groupedInProgressRowsOf({ active, finishing, rows: recordingRows, groups }).filter((row) => groupKeyOf(row) === key)
@@ -641,6 +642,11 @@ const activeKeysOf = ({ active = [], groups = new Map() }) => new Set(active.fil
 const groupedKeyOf = ({ title, groups }) => {
   const seriesTitle = groupedTitleOf({ title, groups })
   return seriesTitle ? showKeyOf(seriesTitle) : null
+}
+
+const shownKeyOf = ({ key, rows, groups }) => {
+  if (rows.some((row) => groupKeyOf(row) === key)) return key
+  return groupedKeyOf({ title: key, groups }) ?? key
 }
 
 const groupedInProgressRowsOf = ({ active, finishing, rows, groups }) => inProgressRowsOf({ active, finishing, rows })

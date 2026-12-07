@@ -122,3 +122,16 @@ test('POST /api/library/recordings/show: skips a recording still in progress and
   assert.deepEqual(await overridesOf(), { a: null, b: 'The Block', c: 'The Block' })
   assert.equal((await move({ ids: ['dvr-live'], title: 'The Block' })).status, 404)
 })
+
+test('POST /api/library/recordings/show: undo of an automatic grouping keeps it automatic', async () => {
+  const { saveTitleVariants } = await import('../src/title-variants.js')
+  const { regroupTitleVariants } = await import('../src/title-variant-grouping.js')
+  await saveTitleVariants({ title: 'The Block', variants: [KIDS_ROOM] })
+  await regroupTitleVariants({ moviesRoot: '' })
+  const { body } = await move({ ids: ['b'], title: 'Renovation Specials' })
+  assert.deepEqual(body.previous, [{ id: 'b', title: 'The Block', automatic: true }])
+  assert.equal((await move({ ids: ['b'], title: 'The Block', automatic: true })).status, 200)
+  await saveTitleVariants({ title: 'The Block', variants: [] })
+  await regroupTitleVariants({ moviesRoot: '' })
+  assert.deepEqual(await overridesOf(), { a: null, b: null, c: null })
+})
