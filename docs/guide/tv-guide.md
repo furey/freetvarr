@@ -52,7 +52,7 @@ Press a programme's cell to open its programme sheet. The top of the sheet shows
 
 Press **More info**, under the synopsis, for the programme's cast, crew, and details: the network or studio, the year it first aired or came out, its genres, its length, and its language. Freetvarr looks these up only when you press **More info**, and the section is closed each time you open a sheet. A row with no value is left out. When the lookup finds nothing, or [Cast and crew](#cast-and-crew) is off, the section shows the genre from the guide, or says that it found nothing.
 
-While **Show For you** is on, the sheet also has **Hide this show** (**Hide this film** for a film) and, for a show with a category, **Hide** with its category, such as **Hide crime drama shows**. They do the same as the For you menu items; see [For you](/guide/for-you#the-for-you-page).
+While **Show For you** is on, the sheet also has **Hide this show** (**Hide this movie** for a movie) and, for a show with a category, **Hide** with its category, such as **Hide crime drama shows**. They do the same as the For you menu items; see [For you](/guide/for-you#the-for-you-page).
 
 <!-- markdownlint-disable MD033 -->
 <BrowserFrame label="http://freetvarr.lan/#/guide">

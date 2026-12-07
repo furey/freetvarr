@@ -39,7 +39,7 @@ The top of Home is a set of up to five slides that take turns. To move between s
 - Swipe on a touch screen.
 - Press a dot to pick a slide.
 
-The buttons on a slide do their own job only; a tap on a button never changes the slide. The pause button keeps the current slide in place. On a touch screen, a tap on the slide away from its buttons also pauses or plays the slides. On a computer, the slides also wait while the pointer is over a slide's buttons or the dots. The slides also wait while a menu or sheet is open.
+The buttons on a slide do their own job only; a tap on a button never changes the slide. The pause button keeps the current slide in place. On a computer, the slides also wait while the pointer is over a slide or the dots. The slides also wait while a menu or sheet is open.
 
 Freetvarr picks the slides from the list below and leaves out any that has nothing to show or no picture. Some kinds can give two slides, for example two recordings in progress or two films you have not watched, but a show never gets more than one slide.
 
@@ -59,7 +59,14 @@ The order changes each hour. **Recording now** and **Live news** or **Live sport
 
 **Details** opens the [programme sheet](/guide/tv-guide#recording-a-programme) over Home, where you can record it.
 
-Each slide also has a **⋯** button. It opens the same actions as the matching row below: the episode menu for a recording, the For you menu for a suggestion, and the live or scheduled menu for a programme. See [More actions](#more-actions).
+Press the slide picture away from the buttons to open what the slide is about:
+
+- **Continue watching**, **New episode**, and **Unwatched movie** open the show page or the movie page in [Recordings](/guide/recordings#show-pages).
+- The other slides open the programme sheet of the programme. **Live news** and **Live sport** open the sheet too, not the live picture; press **Watch live** for that.
+
+A swipe across the picture changes the slide and opens nothing.
+
+Each slide also has a **⋯** button. On a touch screen, you can also press and hold the slide picture for half a second. On a computer, you can right-click it. The menu has the same actions as the matching row below: the episode menu for a recording, the For you menu for a suggestion, and the live or scheduled menu for a programme. See [More actions](#more-actions).
 
 ### Live news and sport
 
@@ -69,7 +76,7 @@ The **Live news** or **Live sport** slide shows one programme that is on now on 
 - A programme counts as sport only when [For you](/guide/for-you#category-rows) files it under a sport, such as **Rugby league** or **Cricket**. A fishing or motoring show that the guide lists as sport does not count.
 - A show you watch or record, or a show in a category you watch or record, comes before the others.
 
-The **⋯** menu of this slide also has **Hide this show** (**Hide this film** for a film) and **Hide** with the category of the show, such as **Hide fishing shows**. Either one takes the slide away at once, and a message with **Undo** says what is hidden for 90 days. The [Hidden shows and categories](/guide/for-you#for-you-settings) list in the For you settings shows what you hid, with **Show again**.
+The **⋯** menu of this slide also has **Hide this show** (**Hide this movie** for a movie) and **Hide** with the category of the show, such as **Hide fishing shows**. Either one takes the slide away at once, and a message with **Undo** says what is hidden for 90 days. The [Hidden shows and categories](/guide/for-you#for-you-settings) list in the For you settings shows what you hid, with **Show again**.
 
 ## Rows
 
@@ -95,10 +102,10 @@ The menu depends on the row:
 
 | Row                   | Menu                                                                                                                                                                                                                                                                    |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **New recordings**    | The episode menu from [Recordings](/guide/recordings#show-pages), with **Episode info** (**Info** for a movie or one-off) and **Go to show**.                                                                                                                           |
+| **New recordings**    | The episode menu from [Recordings](/guide/recordings#show-pages), with **Episode info** (**Info** for a movie or one-off) and **Go to show** (**Go to movie** for a movie).                                                                                             |
 | **For you**           | **Record this episode**, **Record series**, **Programme info**, **More like this**, **Fewer like this**, **Hide this show**, **Hide** with the kind of show, **Not a movie** or **This is a movie**, and **Why this?**. See [For you](/guide/for-you#the-for-you-page). |
 | **On now**            | **Watch live**, **Record this episode**, **Record series**, and **Programme info**.                                                                                                                                                                                     |
-| **Recording tonight** | **Programme info**, **Go to show**, **Recording options** (for a show with a [series rule](/guide/series)), and **Don't record this episode**.                                                                                                                          |
+| **Recording tonight** | **Programme info**, **Go to show** (**Go to movie** for a movie), **Recording options** (for a show with a [series rule](/guide/series)), and **Don't record this episode**.                                                                                            |
 
 For a movie, **Record this episode** reads **Record this movie**, **Don't record this episode** reads **Don't record this movie**, and **Record series** does not show. For a one-off programme they read **Record** and **Don't record this**, and a confirmed one-off has no **Record series**. The [TV guide](/guide/tv-guide#recording-a-programme) says how Freetvarr tells them apart.
 

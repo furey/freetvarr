@@ -84,13 +84,13 @@ test('Fewer like this undo has its own event kind, logged even with history paus
   assert.deepEqual(thumbToggleOf({ current: 'up', direction: 'up' }), { next: null, kind: 'thumb_clear' })
 })
 
-test('programmeKindOfItem: the menu and the toast use the same show or film word', () => {
+test('programmeKindOfItem: the menu and the toast use the same show or movie word', () => {
   const cases = [
-    [{ kind: 'liked', programmeKind: 'movie' }, 'film'],
-    [{ kind: 'movie' }, 'film'],
+    [{ kind: 'liked', programmeKind: 'movie' }, 'movie'],
+    [{ kind: 'movie' }, 'movie'],
     [{ kind: 'new-season', programmeKind: 'series' }, 'show'],
     [{ kind: 'ready' }, 'show'],
-    [{ programmeKind: 'movie', kind: 'series' }, 'film'],
+    [{ programmeKind: 'movie', kind: 'series' }, 'movie'],
   ]
   for (const [item, noun] of cases) {
     const kind = programmeKindOfItem(item)

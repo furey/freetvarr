@@ -52,11 +52,11 @@ Press a card to act on it. What happens depends on the suggestion:
 
 Press **⋯** on a card (or hold the card on a touch screen) for more choices:
 
-- **Play**, **Watch live**, **Record this episode**, **Record series**, **Go to show**, and **Programme info**, where they apply. For a movie, the menu reads **Record this movie** and has no **Record series**. For a one-off programme it reads **Record**, and a [confirmed one-off](/guide/tv-guide#recording-a-programme) has no **Record series**.
+- **Play**, **Watch live**, **Record this episode**, **Record series**, **Go to show**, and **Programme info**, where they apply. For a movie, the menu reads **Record this movie** and **Go to movie**, and has no **Record series**. For a one-off programme it reads **Record**, and a [confirmed one-off](/guide/tv-guide#recording-a-programme) has no **Record series**.
 - **More like this**: tells Freetvarr that you like the show, so shows like it count for more.
 - **Fewer like this**: lowers the show and the shows like it, by kind of show and by how close their descriptions are. The show is not hidden. The effect is strongest at first and halves every 60 days. A message says `You'll see fewer shows like this`; press **Undo** on it, or press **Fewer like this** again on the same card, to take it back.
 - **Hide from Finish what you started**: on **Finish what you started** cards only. It takes the show out of that row until you watch an episode of it again. Only a real watch counts: at least a quarter of an episode. A short look does not bring the show back, and neither does anything you watch while **Pause history** is on. The show stays in the other rows, and Freetvarr does not count this as a dislike. A message says `This show is hidden from Finish what you started until you watch an episode`; press **Undo** on it to take it back.
-- **Hide this show** (**Hide this film** for a film): hides it from For you and the Home highlights for 90 days.
+- **Hide this show** (**Hide this movie** for a movie): hides it from For you and the Home highlights for 90 days.
 - **Hide** with the kind of show, such as **Hide cooking shows** or **Hide Christmas shows**: on cards with a category only. It does the same as **Hide** in the row menu; see [Category rows](#category-rows) and [Seasonal rows](#seasonal-rows).
 - **Not a movie** or **This is a movie**: corrects how Freetvarr lists the programme. See [TV guide](/guide/tv-guide#recording-a-programme).
 - **Why this?**: lists the reasons for the suggestion, such as a genre you watched or a channel you often watch at that time.

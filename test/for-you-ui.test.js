@@ -358,7 +358,7 @@ test('settings copy: level summary, hardware reason, clear-history line, and hid
     assert.match(historyClearCopyOf(count), /hidden shows/i)
   }
   assert.match(programmeHiddenToastOf('series'), /\bshow is hidden\b.*\b90 days\b/i)
-  assert.match(programmeHiddenToastOf('movie'), /\bfilm is hidden\b.*\b90 days\b/i)
+  assert.match(programmeHiddenToastOf('movie'), /\bmovie is hidden\b.*\b90 days\b/i)
 })
 
 test('whyRowsOf: strongest reason first, bars relative to it, and an icon by meaning', () => {
@@ -432,7 +432,14 @@ test('ready to watch cards: episode and length, Play on tap, Play and Go to show
   assert.equal(tapActionOf({ item: readyItem() }), 'play-recording')
   const menu = menuOf({ item: readyItem(), nowMs, timeZone })
   assert.deepEqual(menu.actions.map((entry) => entry.key), ['play-recording', 'show'])
+  assert.equal(menu.actions[1].label, 'Go to show')
   assert.deepEqual(menu.more.map((entry) => entry.key), ['not-interested', 'change-categories', 'why'])
+})
+
+test('ready movie card: the menu says Go to movie and Hide this movie', () => {
+  const menu = menuOf({ item: readyItem({ programmeKind: 'movie' }), nowMs, timeZone })
+  assert.equal(menu.actions.find((entry) => entry.key === 'show').label, 'Go to movie')
+  assert.equal(menu.more.find((entry) => entry.key === 'not-interested').label, 'Hide this movie')
 })
 
 test('new rows: page order, the TVmaze credit link, and recordings kept off the Home row and hero', () => {

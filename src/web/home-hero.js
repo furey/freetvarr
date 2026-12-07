@@ -1,7 +1,7 @@
 import { localDayNumber } from './guide-time.js'
 import { formatClock } from './time-format.js'
 import { canRecordSeriesOf, recordWordingOf } from './record-wording.js'
-import { isSingleTitleKind } from './title-kind.js'
+import { isSingleTitleKind, openLabelOf } from './title-kind.js'
 import { showKeyOf } from './show-key.js'
 import { artworkStamps, showImageUrlOf } from './artwork-stamps.js'
 import { artUrlKeyOf, pickDistinctArt } from './hero-art.js'
@@ -235,6 +235,7 @@ const continueSlideOf = ({ episode, stampUrl }) => ({
   progress: { percent: Math.round(watchedFractionOf(episode) * 100), live: false, label: 'Watched' },
   primary: { action: 'play', label: 'Resume', icon: 'play' },
   secondary: { label: continueLinkLabelOf(episode), href: showHrefOf(episode) },
+  open: { href: showHrefOf(episode), label: openLabelOf({ title: episode.title, kind: episode.kind }) },
   source: { episode },
 })
 
@@ -257,6 +258,7 @@ const newEpisodeSlideOf = ({ episode, nowMs, timeZone, stampUrl }) => {
     progress: null,
     primary: { action: 'play', label: 'Play', icon: 'play' },
     secondary: { label: 'Episodes', href: showHrefOf(episode) },
+    open: { href: showHrefOf(episode), label: openLabelOf({ title: episode.title }) },
     source: { episode },
   }
 }
@@ -280,6 +282,7 @@ const recordingNowSlideOf = ({ recording, channel, nowMs, timeZone, stampUrl }) 
       ? { action: 'from-start', label: 'Watch from the start', icon: 'start-over' }
       : { action: 'watch-live', label: 'Watch live', icon: 'play' },
     secondary: canStartOver ? { action: 'watch-live', label: 'Watch live' } : null,
+    open: { action: 'programme-info', label: openLabelOf({ title: recording.title }) },
     programId: recording.programId ?? null,
     target: { recording, channel },
     source: { recording, channel },
@@ -347,6 +350,7 @@ const onNowEntrySlideOf = ({ channel, program, category = null, nowMs, timeZone,
     art: { image: programmeImageOf({ program, stampUrl }), title: program.title },
     primary: { action: 'watch-live', label: 'Watch live', icon: 'play' },
     secondary: { action: 'record', label: 'Record' },
+    open: { action: 'guide', label: openLabelOf({ title: program.title, kind: program.kind }) },
     programId: program.program_id,
     target: { channel: liveChannelFrom(channel), program: { ...program, channelId: channel.id } },
     source: { channel, program, category },
@@ -377,6 +381,7 @@ const upcomingSlideOf = ({ item, hasRule, nowMs, timeZone, stampUrl }) => {
       ? { action: 'options', label: 'Recording options', icon: null }
       : { action: 'upcoming', label: 'Details', icon: null },
     secondary: { label: 'Scheduled', href: '#/recordings/scheduled' },
+    open: { action: 'upcoming', label: openLabelOf({ title: item.name, kind: item.kind }) },
     programId: item.programId,
     target: { upcoming: item, showKey },
     source: { item, hasRule },
@@ -404,6 +409,7 @@ const watchlistSlideOf = ({ item, nowMs, timeZone, stampUrl }) => {
       ? { action: 'record-series', label: 'Record series', icon: null }
       : { action: 'record', label: 'Record', icon: null },
     secondary: { action: 'guide', label: 'Details' },
+    open: { action: 'guide', label: openLabelOf({ title: item.title, kind: match.kind }) },
     programId: match.program_id ?? null,
     target: { channel: { id: match.channelId }, program: match },
     source: { item },
@@ -421,6 +427,7 @@ const movieSlideOf = ({ movie, nowMs, timeZone, stampUrl }) => {
     progress: null,
     primary: { action: 'play', label: resumes ? 'Resume' : 'Play', icon: 'play' },
     secondary: { label: 'Details', href: showHrefOf(movie) },
+    open: { href: showHrefOf(movie), label: openLabelOf({ title: movie.title, kind: 'movie' }) },
     source: { movie },
   }
 }

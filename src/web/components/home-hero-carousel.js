@@ -27,14 +27,14 @@ import {
   predecode,
 } from '/hero-transition.js'
 import { boundedMap } from '/bounded-cache.js'
+import { useLongPress } from '/shared/long-press.js'
 
 const SWIPE_GAP_PX = 12
 const SWIPE_COMMIT_FRACTION = 0.2
 const SWIPE_INTENT_PX = 8
 const SETTLE_MS = 280
 const DOT_KEY_STEPS = { ArrowRight: 1, ArrowLeft: -1 }
-const PAUSE_ZONE_SELECTOR = '.hero-slide-actions, .hero-carousel-controls'
-const TAP_IGNORE_SELECTOR = 'a, button, input, [role="button"], .hero-carousel-controls'
+const PAUSE_ZONE_SELECTOR = '.hero-slide-open, .hero-slide-actions, .hero-carousel-controls'
 const knownFocus = boundedMap(200)
 const FILL_KEYFRAMES = [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }]
 
@@ -68,7 +68,7 @@ export const HomeHeroCarousel = {
   props: {
     slides: { type: Array, required: true },
   },
-  emits: ['action', 'menu'],
+  emits: ['action', 'menu', 'open'],
   template: `
     <section class="hero-carousel" aria-roledescription="carousel" aria-label="Highlights"
       :class="{ 'is-reduced': rotation.reducedMotion }"
@@ -87,6 +87,10 @@ export const HomeHeroCarousel = {
                 :fetchpriority="i === 0 ? 'high' : null" :loading="isNearActive(i) ? 'eager' : 'lazy'" @error="markArtFailed(slide)" />
             </div>
             <div class="ui-hero-scrim"></div>
+            <component :is="slide.open.href ? 'a' : 'button'" v-if="slide.open" class="hero-slide-open" :href="slide.open.href || null"
+              :type="slide.open.href ? null : 'button'" draggable="false" :aria-label="slide.open.label"
+              @click="onOpenClick($event, slide)" @pointerdown="openPress.onPointerDown($event, slide)"
+              @contextmenu="openPress.onContextMenu($event, slide)"></component>
             <div class="ui-hero-body hero-slide-body">
               <div :class="['ui-hero-kicker', 'hero-slide-eyebrow', { 'is-live': slide.badge, 'has-accent': slide.eyebrowAccent && !slide.badge }]">
                 <span v-if="slide.badge" class="ui-live-badge"><span class="ui-live-dot"></span>{{ slide.badge }}</span>
@@ -158,6 +162,7 @@ export const HomeHeroCarousel = {
     let pendingKeys = null
     let pendingChange = null
     let swipeCommitted = false
+    let suppressOpen = false
     let running = null
     let restoringFocus = false
     let stopOverlayWatch = null
@@ -447,39 +452,62 @@ export const HomeHeroCarousel = {
 
     const stageWidth = () => stage.value?.offsetWidth || 1
 
+    const openPress = useLongPress((slide) => emit('menu', slide))
+
+    const onOpenClick = (e, slide) => {
+      if (suppressOpen) {
+        e.preventDefault()
+        return
+      }
+      if (slide.open.href && opensElsewhere(e)) return
+      e.preventDefault()
+      emit('open', slide)
+    }
+
+    const opensElsewhere = (e) => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0
+
     const onPointerDown = (e) => {
+      suppressOpen = false
       if (e.pointerType !== 'touch') return
       dispatch({ type: 'touchStart' })
-      if (orderedSlides.value.length < 2 || drag.value?.settling) return
-      settleRunningChange()
-      pointerStart = { x: e.clientX, y: e.clientY, id: e.pointerId, at: Date.now(), swiping: false, moved: false }
+      if (drag.value?.settling) {
+        suppressOpen = true
+        return
+      }
+      const canSwipe = orderedSlides.value.length > 1
+      if (canSwipe) settleRunningChange()
+      pointerStart = { x: e.clientX, y: e.clientY, id: e.pointerId, swiping: false, moved: false, canSwipe }
     }
 
     const onPointerMove = (e) => {
+      openPress.onPointerMove(e)
       if (!pointerStart || e.pointerId !== pointerStart.id) return
       const dx = e.clientX - pointerStart.x
       const dy = e.clientY - pointerStart.y
-      if (Math.hypot(dx, dy) >= SWIPE_INTENT_PX) pointerStart.moved = true
+      if (Math.hypot(dx, dy) >= SWIPE_INTENT_PX) markMoved()
       if (!pointerStart.swiping) {
-        if (Math.abs(dx) < SWIPE_INTENT_PX || Math.abs(dx) < Math.abs(dy)) return
+        if (!pointerStart.canSwipe || Math.abs(dx) < SWIPE_INTENT_PX || Math.abs(dx) < Math.abs(dy)) return
         pointerStart.swiping = true
+        openPress.onPointerEnd()
         stage.value?.setPointerCapture?.(e.pointerId)
       }
       drag.value = { dx, settling: false }
     }
 
+    const markMoved = () => {
+      pointerStart.moved = true
+      suppressOpen = true
+    }
+
     const onPointerUp = (e) => {
+      openPress.onPointerEnd()
       if (e.pointerType !== 'touch') return
       dispatch({ type: 'touchEnd' })
-      const tapped = pointerStart && !pointerStart.moved && !e.target.closest?.(TAP_IGNORE_SELECTOR)
       const swiped = pointerStart?.swiping && drag.value
       pointerStart = null
-      if (tapped && e.type === 'pointerup') togglePlaying()
       if (!swiped) return
       settleSwipe(drag.value.dx)
     }
-
-    const togglePlaying = () => dispatch({ type: state.userPaused ? 'play' : 'pause' })
 
     const settleSwipe = (dx) => {
       const width = stageWidth()
@@ -524,7 +552,7 @@ export const HomeHeroCarousel = {
       heroSizes: HERO_SIZES,
       rotation, stage, failedArt, leavingKey, isNearActive, setSlideRef, orderedSlides, advancing, pauseShown, pauseButton, dispatch, goTo, onDotKey,
       onPointerOver, onPointerLeave, onFocusIn, onFocusOut, onPointerDown, onPointerMove, onPointerUp, slideStyle, slideId,
-      setFillRef, setDotRef, emitAction, fallbackStyleOf, artKeyOf, artSrcOf, stampedSrcset, markArtFailed,
+      setFillRef, setDotRef, emitAction, openPress, onOpenClick, fallbackStyleOf, artKeyOf, artSrcOf, stampedSrcset, markArtFailed,
     }
   },
 }
