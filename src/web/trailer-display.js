@@ -35,4 +35,8 @@ export const isUnplayableCode = (code) => UNPLAYABLE_CODES.includes(Number(code)
 
 export const isVideoId = (value) => /^[A-Za-z0-9_-]{11}$/.test(String(value ?? ''))
 
+export const PAGE_ERROR_CODE = 153
+
+export const PAGE_ERROR_TEXT = "Trailers can't play here right now."
+
 export const CANT_PLAY_TEXT = "This trailer can't play here. YouTube only allows it on its own site."

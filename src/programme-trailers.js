@@ -70,7 +70,15 @@ export const createProgrammeTrailers = ({
     return Boolean(row) && row.expiresAt > now()
   }
 
-  const trailersFor = async ({ subject, apiKey, wait = true }) => {
+  const warm = async ({ subject, apiKey }) => {
+    if (!apiKey || !isTrailerSubject(subject)) return
+    const key = trailerCacheKeyOf(subject)
+    const cached = await cache.read(key).catch(() => null)
+    if ((cached && cached.expiresAt > now()) || recentlyFailed(key)) return
+    await startLookup({ key, subject, apiKey, isBackground: true })
+  }
+
+  const trailersFor = async ({ subject, apiKey, wait = true, waitMs: requestWaitMs = waitMs }) => {
     if (!apiKey || !isTrailerSubject(subject)) return NO_TRAILERS
     const key = trailerCacheKeyOf(subject)
     const cached = await cache.read(key).catch(() => null)
@@ -78,8 +86,8 @@ export const createProgrammeTrailers = ({
     if (recentlyFailed(key)) return readyOf(await playableOf(cached?.found))
     const lookup = startLookup({ key, subject, apiKey, isBackground: !wait })
     if (cached) return readyOf(await playableOf(cached.found))
-    if (!wait || waitMs <= 0) return PENDING_TRAILERS
-    const settled = await settledWithin({ promise: lookup, ms: waitMs })
+    if (!wait || !(requestWaitMs > 0)) return PENDING_TRAILERS
+    const settled = await settledWithin({ promise: lookup, ms: requestWaitMs })
     if (!settled.done) return PENDING_TRAILERS
     return readyOf(await playableOf(settled.value))
   }
@@ -91,7 +99,7 @@ export const createProgrammeTrailers = ({
     return true
   }
 
-  return { trailersFor, markUnplayable }
+  return { trailersFor, warm, markUnplayable }
 }
 
 export const trailerCandidatesOf = ({ videos = [], type, originalLanguage = null }) => {
@@ -117,6 +125,10 @@ export const trailerCandidatesOf = ({ videos = [], type, originalLanguage = null
     .map(({ videoId, title, official }) => ({ videoId, title, official }))
 }
 
+export const libraryTrailerProgrammesOf = (shows = []) => (Array.isArray(shows) ? shows : [])
+  .filter((show) => show?.title && !show.trailers?.length)
+  .map((show) => ({ title: show.title, kind: show.kind === 'movie' ? 'movie' : null, year: show.year ?? null }))
+
 export const videoLanguagesOf = (originalLanguage) => [...new Set([languageCodeOf(originalLanguage), 'en'].filter(Boolean)), 'null'].join(',')
 
 export const trailerCacheKeyOf = ({ type, id }) => `tmdb:${type}:${id}`
@@ -140,10 +152,22 @@ export const trailerCacheOf = (table) => ({
     .merge(),
 })
 
-export const knownTrailerVideo = async (videoId, { database = db } = {}) => isVideoId(videoId) && Boolean(await database('programme_trailers')
-  .where('lookup_key', 'like', 'tmdb:%')
-  .where('found_json', 'like', `%"videoId":"${videoId}"%`)
-  .first())
+export const knownTrailerVideo = async (videoId, { database = db } = {}) => {
+  if (!isVideoId(videoId)) return false
+  const rows = await database('programme_trailers')
+    .where('lookup_key', 'like', 'tmdb:%')
+    .where('found_json', 'like', `%${videoId}%`)
+    .select('found_json')
+  return rows.some((row) => candidatesOfJson(row.found_json).some((candidate) => candidate?.videoId === videoId))
+}
+
+const candidatesOfJson = (text) => {
+  try {
+    return JSON.parse(text)?.candidates || []
+  } catch {
+    return []
+  }
+}
 
 const languageCodeOf = (value) => (/^[a-z]{2}$/.test(String(value || '')) ? String(value) : null)
 

@@ -133,7 +133,7 @@ import { createSourceHealthStore } from './guide-source-health.js'
 import { readListingChoice, unmergeTargetOf } from './guide-listings.js'
 import { trustworthyOriginHeaders } from './trustworthy-origin-headers.js'
 import { castableMediaHeaders } from './cast-media.js'
-import { createProgrammeTrailers, isVideoId, knownTrailerVideo } from './programme-trailers.js'
+import { createProgrammeTrailers, isVideoId, knownTrailerVideo, libraryTrailerProgrammesOf } from './programme-trailers.js'
 import { helmetOptions } from './security-headers.js'
 import { createGuideSourceService, createMergedFeedSwitch, mountGuideSourceRoutes } from './guide-source-routes.js'
 import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, rootSettingsProblem } from './path-check.js'
@@ -789,6 +789,7 @@ const guideHints = createGuideHints({ loadGuide: getGuideSnapshot })
 const LOOKUP_WAIT_MS = 1500
 const RATINGS_WARM_DELAY_MS = 2 * 60_000
 const RATINGS_WARM_WINDOW_MS = 24 * 60 * 60_000
+const LIBRARY_TRAILER_WARM_EVERY_MS = 30 * 60_000
 const programmeTrailers = createProgrammeTrailers({ waitMs: LOOKUP_WAIT_MS })
 const programmeRatings = createProgrammeRatings({ hintsFor: guideHints, externalIdsFor: loadExternalIds, waitMs: LOOKUP_WAIT_MS, missesBeforeMs: MISSES_RETRIED_AFTER_MS, trailers: programmeTrailers })
 const programmeCredits = createProgrammeCredits({ hintsFor: guideHints, externalIdsFor: loadExternalIds, waitMs: LOOKUP_WAIT_MS, missesBeforeMs: MISSES_RETRIED_AFTER_MS })
@@ -805,6 +806,12 @@ const warmUpcomingRatings = async () => {
 const warmWeekFilmRatings = async () => {
   const guide = await Promise.resolve().then(getGuideSnapshot).catch(() => null)
   return programmeRatings.warm(upcomingFilmsOf({ guide, nowMs: Date.now() }))
+}
+let libraryTrailersWarmedAt = 0
+const warmLibraryTrailers = (library) => {
+  if (Date.now() - libraryTrailersWarmedAt < LIBRARY_TRAILER_WARM_EVERY_MS) return
+  libraryTrailersWarmedAt = Date.now()
+  programmeRatings.warm(libraryTrailerProgrammesOf(library?.shows))
 }
 const warmUpcomingRatingsTagged = () => measureJob('ratings-warm', warmUpcomingRatings, { kind: 'ratings', trigger: 'schedule' })
 setTimeout(warmUpcomingRatingsTagged, RATINGS_WARM_DELAY_MS).unref?.()
@@ -829,8 +836,13 @@ const trailerReportLimiter = createRateLimiter({ limit: 30 })
 app.post('/api/trailers/unplayable', trailerReportLimiter, doubleCsrfProtection, async (req, res) => {
   const { video_id: videoId, code } = req.body || {}
   if (!isVideoId(videoId) || !Number.isInteger(code)) return res.status(400).json({ error: 'video_id and code are required' })
-  if (!(await knownTrailerVideo(videoId).catch(() => false))) return res.status(404).json({ error: 'not a known trailer' })
-  res.json({ ok: true, recorded: await programmeTrailers.markUnplayable({ videoId, code }) })
+  try {
+    if (!(await knownTrailerVideo(videoId))) return res.status(404).json({ error: 'not a known trailer' })
+    res.json({ ok: true, recorded: await programmeTrailers.markUnplayable({ videoId, code }) })
+  } catch (err) {
+    console.warn(`[trailers] could not record an unplayable trailer: ${err.message}`)
+    res.status(500).json({ error: 'could not record the trailer' })
+  }
 })
 
 app.get('/api/epg/programme-credits', ratingsLimiter, async (req, res) => {
@@ -1359,6 +1371,8 @@ mountLibraryRoutes({
   forgetLookups: (title) => Promise.all([programmeRatings.forget(title), programmeCredits.forget(title)]),
   trailersOfShow: (show) => programmeRatings.showTrailersFor(show.title, { kind: show.kind, year: show.year ?? null }),
   knownTrailersOfShow: (show) => programmeRatings.knownTrailersOf({ title: show.title, kind: show.kind, year: show.year ?? null }),
+  trailersEnabled: programmeRatings.trailersAvailable,
+  onLibraryListed: warmLibraryTrailers,
   onWatchChange: plexWatchSync.noteWatchChange,
   onLibraryOpened: plexWatchSync.libraryOpened,
 })

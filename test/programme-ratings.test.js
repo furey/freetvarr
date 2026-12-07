@@ -89,7 +89,6 @@ const ratingsWith = ({
     missesBeforeMs,
     ...(unhintedMissTtlMs ? { unhintedMissTtlMs } : {}),
     trailers,
-    knownReference,
   })
   return { ratings, client, cache, clock }
 }
@@ -488,7 +487,6 @@ const waitingRatings = ({ lookUpMs, waitMs }) => createProgrammeRatings({
   waitMs,
   linkOf: (url) => url,
   trailers: { trailersFor: async () => ({ status: 'ready', trailers: [] }) },
-  knownReference: async () => null,
 })
 
 test('a lookup that finishes within the wait answers ready on the first request', async () => {
@@ -683,7 +681,6 @@ test('a hit saved before the TMDB-first change answers at once and refreshes in 
     hitTtlMs: 100,
     linkOf: (url) => url,
     trailers: { trailersFor: async () => ({ status: 'ready', trailers: [] }) },
-    knownReference: async () => null,
     staleBeforeMs: 990,
   })
   assert.equal((await ratings.ratingsFor('Film', { kind: 'movie' })).score, 6)
@@ -708,7 +705,6 @@ const recordingRatings = ({ lookUpMs = 5, limiter = createHostLimiter({ concurre
     isAllowed,
     linkOf: (url) => url,
     trailers: { trailersFor: async () => ({ status: 'ready', trailers: [] }) },
-    knownReference: async () => null,
   })
   return { ratings, looked }
 }

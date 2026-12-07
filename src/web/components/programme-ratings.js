@@ -71,7 +71,7 @@ export const useProgrammeRatings = (programme, { lateReviews = false } = {}) => 
     const result = await api('GET', ratingsUrlOf(request)).catch(() => null)
     if (request.token !== token) return
     if (isSettledRatings(result)) {
-      ratingsCache.set(request.key, result)
+      if (!result.trailersPending) ratingsCache.set(request.key, result)
       return settle(result)
     }
     const delay = result?.status === 'pending' ? retryDelayOf(attempt) : null
@@ -114,8 +114,8 @@ export const ProgrammeArtBadges = {
   emits: ['update:open', 'play-trailer'],
   template: `
     <div class="programme-art-start">
-    <transition name="programme-score-loading" :css="!score">
-      <span v-if="loading && !score" class="programme-art-badge programme-score-loading ui-loading-dots" role="status" aria-label="Loading rating">
+    <transition name="programme-score-loading" :css="!score && !trailer">
+      <span v-if="loading && !score && !trailer" class="programme-art-badge programme-score-loading ui-loading-dots" role="status" aria-label="Loading rating">
         <i></i><i></i><i></i>
       </span>
     </transition>

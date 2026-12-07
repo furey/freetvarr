@@ -5,6 +5,7 @@ import helmet from 'helmet'
 
 import {
   createProgrammeTrailers,
+  libraryTrailerProgrammesOf,
   trailerCandidatesOf,
   unplayableTtlOf,
   videoLanguagesOf,
@@ -156,11 +157,11 @@ test('an unplayable video is skipped next time, and page errors get no long entr
   assert.ok(unplayableTtlOf(101) > unplayableTtlOf(5))
 })
 
-const ratingsWith = ({ found, missReason = null, kind = 'movie', apiKey = 'k', trailers, knownReference = async () => null }) => createProgrammeRatings({
-  lookUp: async () => (found || { missReason }),
+const ratingsWith = ({ found, missReason = null, kind = 'movie', apiKey = 'k', trailers, lookUp, ratingsOn = true }) => createProgrammeRatings({
+  lookUp: lookUp || (async () => (found || { missReason })),
   cache: memoryCache(),
-  ratingsEnabled: async () => true,
-  reviewsEnabled: async () => true,
+  ratingsEnabled: async () => ratingsOn,
+  reviewsEnabled: async () => ratingsOn,
   tmdbKey: async () => apiKey,
   hintsFor: async () => ({ kind }),
   waitMs: 500,
@@ -168,7 +169,6 @@ const ratingsWith = ({ found, missReason = null, kind = 'movie', apiKey = 'k', t
   staleBeforeMs: 0,
   isAllowed: async () => true,
   trailers,
-  knownReference,
 })
 
 const HEAT_FOUND = { score: 7.9, votes: 7400, source: 'tmdb', url: 'https://www.themoviedb.org/movie/949', reviews: null, originalLanguage: 'en', tmdbReference: 'tmdb:movie:949' }
@@ -192,10 +192,10 @@ test('known trailers are kept per release year, so a remake never seeds the othe
   assert.equal(ratings.knownTrailersOf({ title: 'Dune', kind: 'movie' }), null)
 })
 
-test('a film the ratings could not match makes no trailer request, even with a stored picture match', async () => {
+test('a film the ratings could not match makes no trailer request', async () => {
   let asked = 0
   const trailers = { trailersFor: async ({ subject }) => { if (subject) asked += 1; return { status: 'ready', trailers: [] } } }
-  const answer = await ratingsWith({ missReason: 'no-match', trailers, knownReference: async () => ({ type: 'movie', id: '438631' }) })
+  const answer = await ratingsWith({ missReason: 'no-match', trailers })
     .ratingsFor('Dune', { kind: 'movie', year: 1984 })
   assert.deepEqual(answer.trailers, [])
   assert.equal(asked, 0)
@@ -213,9 +213,8 @@ test('a film with no score keeps its TMDB id, so the trailer still shows', async
 test('a reality series or an unmatched series gets no trailer and no trailer request', async () => {
   let asked = 0
   const trailers = { trailersFor: async () => { asked += 1; return { status: 'ready', trailers: [{ videoId: 'AAAAAAAAAAA' }] } } }
-  const knownReference = async () => ({ type: 'tv', id: '5' })
   for (const missReason of ['not-story:Reality', 'no-match']) {
-    const answer = await ratingsWith({ missReason, kind: null, trailers, knownReference }).ratingsFor('MasterChef Australia')
+    const answer = await ratingsWith({ missReason, kind: null, trailers }).ratingsFor('MasterChef Australia')
     assert.equal(answer.status, 'none')
     assert.deepEqual(answer.trailers, [])
   }
@@ -224,12 +223,12 @@ test('a reality series or an unmatched series gets no trailer and no trailer req
   assert.equal(mayHaveTrailer({ kind: null, found: null, missReason: 'no-score:tmdb:tv:5' }), true)
 })
 
-test('a TVmaze-scored series without a TMDB id falls back to the stored TMDB reference', async () => {
-  let subject = null
-  const trailers = { trailersFor: async (request) => { subject = request.subject; return { status: 'ready', trailers: [] } } }
+test('a TVmaze-scored series without an exact TMDB id gets no trailer request', async () => {
+  const { trailers, client } = trailersWith()
   const found = { score: 7.2, votes: null, source: 'tvmaze', url: 'https://www.tvmaze.com/shows/2994/utopia', reviews: null }
-  await ratingsWith({ found, kind: null, trailers, knownReference: async () => ({ type: 'tv', id: '61083' }) }).ratingsFor('Utopia')
-  assert.deepEqual(subject, { type: 'tv', id: '61083', originalLanguage: null })
+  const answer = await ratingsWith({ found, kind: null, trailers }).ratingsFor('Utopia')
+  assert.deepEqual(answer.trailers, [])
+  assert.equal(client.calls.length, 0)
 })
 
 test('trailerSubjectOf reads new records, old TMDB links, and no-score misses, and never crosses film and series', () => {
@@ -240,9 +239,54 @@ test('trailerSubjectOf reads new records, old TMDB links, and no-score misses, a
   assert.equal(trailerSubjectOf({ found: { url: 'https://www.tvmaze.com/shows/1' }, kind: null }), null)
 })
 
-test('a slow trailer lookup keeps the ratings answer pending so the pill arrives with the score', async () => {
+test('a slow trailer lookup never holds a ready score; the answer says the trailers are still coming', async () => {
   const trailers = { trailersFor: async () => ({ status: 'pending', trailers: [] }) }
-  assert.equal((await ratingsWith({ found: HEAT_FOUND, trailers }).ratingsFor('Heat', { kind: 'movie' })).status, 'pending')
+  const answer = await ratingsWith({ found: HEAT_FOUND, trailers }).ratingsFor('Heat', { kind: 'movie' })
+  assert.equal(answer.status, 'ready')
+  assert.equal(answer.score, 7.9)
+  assert.deepEqual(answer.trailers, [])
+  assert.equal(answer.trailersPending, true)
+  const nothingYet = await ratingsWith({ missReason: 'no-score:tmdb:movie:77', trailers }).ratingsFor('Obscure', { kind: 'movie' })
+  assert.equal(nothingYet.status, 'pending')
+})
+
+test('ratings and trailers share one wait, so the trailer gets only the time the ratings left', async () => {
+  const waits = []
+  const trailers = { trailersFor: async ({ waitMs }) => { waits.push(waitMs); return { status: 'ready', trailers: [] } } }
+  const lookUp = () => new Promise((resolve) => setTimeout(() => resolve(HEAT_FOUND), 120))
+  await ratingsWith({ lookUp, trailers }).ratingsFor('Heat', { kind: 'movie' })
+  assert.ok(waits[0] <= 500 - 100, `trailer wait ${waits[0]}`)
+})
+
+test('the trailer lookup starts as soon as the ratings lookup finds the TMDB id', async () => {
+  const warmed = []
+  const trailers = { trailersFor: async () => ({ status: 'pending', trailers: [] }), warm: async ({ subject }) => { warmed.push(subject) } }
+  await ratingsWith({ found: HEAT_FOUND, trailers }).ratingsFor('Heat', { kind: 'movie' })
+  assert.deepEqual(warmed, [{ type: 'movie', id: '949', originalLanguage: 'en' }])
+})
+
+test('warm fetches trailers for cached films with their year, and forget clears the known trailers', async () => {
+  const { trailers, client } = trailersWith()
+  const years = []
+  const lookUp = async ({ year }) => { years.push(year); return HEAT_FOUND }
+  const ratings = ratingsWith({ lookUp, trailers })
+  await ratings.warm([{ title: 'Heat', kind: 'movie', year: 1995 }])
+  assert.deepEqual(years, [1995])
+  assert.equal(client.calls.filter((call) => call.path === '/movie/949/videos').length, 1)
+  assert.equal(ratings.knownTrailersOf({ title: 'Heat', kind: 'movie', year: 1995 }).length, 1)
+  await ratings.forget('Heat')
+  assert.equal(ratings.knownTrailersOf({ title: 'Heat', kind: 'movie', year: 1995 }), null)
+})
+
+test('trailers are available only with a TMDB key and a ratings or reviews switch on', async () => {
+  assert.equal(await ratingsWith({ found: HEAT_FOUND }).trailersAvailable(), true)
+  assert.equal(await ratingsWith({ found: HEAT_FOUND, apiKey: null }).trailersAvailable(), false)
+  assert.equal(await ratingsWith({ found: HEAT_FOUND, ratingsOn: false }).trailersAvailable(), false)
+})
+
+test('library programmes to warm: every titled show without a known trailer, films with their year', () => {
+  const shows = [{ title: 'Heat', kind: 'movie', year: 1995 }, { title: 'Vera', kind: 'show' }, { title: 'Known', kind: 'movie', trailers: [{}] }, {}]
+  assert.deepEqual(libraryTrailerProgrammesOf(shows), [{ title: 'Heat', kind: 'movie', year: 1995 }, { title: 'Vera', kind: null, year: null }])
 })
 
 test('the show page reads only cached answers and never waits on TMDB', async () => {
@@ -327,4 +371,14 @@ test('views render the Trailer control only from a known trailer, with the play 
   assert.equal((show.match(/<button v-if="heroTrailer" [^>]*show-trailer-button[^>]*><play-glyph \/> Trailer<\/button>/g) || []).length, 2)
   assert.match(badges, /<button v-if="trailer" [^>]*programme-trailer-badge[^>]*\n[^<]*><play-glyph \/><span>Trailer<\/span><\/button>/)
   assert.match(sheet, /:trailer="Boolean\(sheetTrailer\)"/)
+  assert.match(badges, /<transition name="programme-score-loading" :css="!score && !trailer">/)
+  assert.match(badges, /if \(!result\.trailersPending\) ratingsCache\.set/)
+})
+
+test('the player listens through the nocookie host, and error 153 keeps the video while showing a general message', () => {
+  const player = readFileSync(new URL('../src/web/components/trailer-player.js', import.meta.url), 'utf8')
+  const session = readFileSync(new URL('../src/web/shared/trailer-session.js', import.meta.url), 'utf8')
+  assert.match(player, /new YT\.Player\(element, \{ host: YOUTUBE_EMBED_ORIGIN,/)
+  assert.match(session, /if \(Number\(code\) === PAGE_ERROR_CODE\) \{\n    trailerPlayer\.pageError = true\n    return\n  \}\n  failedTrailerIds\.add/)
+  assert.match(session, /if \(trailerOnTv\.value\) return pausedByTrailer\.clear\(\)/)
 })

@@ -4,7 +4,9 @@ import { ArrowLeftIcon } from '/components/icons.js'
 import { closeTrailer, reportUnplayable, trailerOnTv, trailerPlayer } from '/shared/trailer-session.js'
 import {
   CANT_PLAY_TEXT,
+  PAGE_ERROR_TEXT,
   TRAILER_REFERRER_POLICY,
+  YOUTUBE_EMBED_ORIGIN,
   YOUTUBE_IFRAME_API_URL,
   isUnplayableCode,
   trailerEmbedUrlOf,
@@ -33,7 +35,7 @@ export const TrailerPlayer = {
           <a class="trailer-open-link" :href="watchUrl" target="_blank" rel="noopener noreferrer">Open in YouTube <external-link-icon /></a>
         </div>
         <div v-else class="pl-ended trailer-cant-play" role="alert">
-          <p class="pl-ended-message">{{ cantPlayText }}</p>
+          <p class="pl-ended-message">{{ trailerPlayer.pageError ? pageErrorText : cantPlayText }}</p>
           <div class="pl-ended-actions">
             <a class="ui-button ui-button-primary" :href="watchUrl" target="_blank" rel="noopener noreferrer"><external-link-icon /> Open in YouTube</a>
             <button type="button" class="ui-button ui-button-secondary" @click="closeTrailer">Close</button>
@@ -68,7 +70,7 @@ export const TrailerPlayer = {
       const element = iframeEl.value
       const YT = await loadIframeApi().catch(() => null)
       if (!YT?.Player || !element?.isConnected || element !== iframeEl.value) return
-      player = new YT.Player(element, { events: { onError: onPlayerError } })
+      player = new YT.Player(element, { host: YOUTUBE_EMBED_ORIGIN, events: { onError: onPlayerError } })
     }
 
     const detachPlayer = () => {
@@ -112,6 +114,7 @@ export const TrailerPlayer = {
       trailerPlayer, iframeEl, closeButton, zIndex, embedUrl, watchUrl, closeTrailer,
       referrerPolicy: TRAILER_REFERRER_POLICY,
       cantPlayText: CANT_PLAY_TEXT,
+      pageErrorText: PAGE_ERROR_TEXT,
     }
   },
 }

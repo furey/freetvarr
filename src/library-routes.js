@@ -27,11 +27,13 @@ export const withKnownTrailers = ({ library, knownTrailersOfShow }) => ({
   }),
 })
 
-export const mountLibraryRoutes = ({ app, csrf, ruleLimiter, watchedLimiter, playbackSourceResolver, forgetLookups = async () => {}, trailersOfShow = async () => [], knownTrailersOfShow = () => null, loadInProgressIds, onWatchChange = () => {}, onLibraryOpened = () => {} }) => {
+export const mountLibraryRoutes = ({ app, csrf, ruleLimiter, watchedLimiter, playbackSourceResolver, forgetLookups = async () => {}, trailersOfShow = async () => [], knownTrailersOfShow = () => null, trailersEnabled = async () => false, onLibraryListed = () => {}, loadInProgressIds, onWatchChange = () => {}, onLibraryOpened = () => {} }) => {
   app.get('/api/library/shows', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     onLibraryOpened()
-    res.json(withKnownTrailers({ library: await getLibraryShows(), knownTrailersOfShow }))
+    const [library, withTrailers] = await Promise.all([getLibraryShows(), trailersEnabled().catch(() => false)])
+    if (withTrailers) onLibraryListed(library)
+    res.json(withTrailers ? withKnownTrailers({ library, knownTrailersOfShow }) : library)
   })
 
   app.get('/api/library/shows/:key', async (req, res) => {

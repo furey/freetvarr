@@ -4,9 +4,9 @@ import { cast } from '/shared/cast-session.js'
 import { live, playback } from '/shared/player-shared.js'
 import { liveVideo } from '/shared/live-session.js'
 import { playVideo } from '/shared/playback-session.js'
-import { isOnTvOf, shownTrailerOf, trailerHeadingOf, trailerOfferedOf } from '/trailer-display.js'
+import { PAGE_ERROR_CODE, isOnTvOf, shownTrailerOf, trailerHeadingOf, trailerOfferedOf } from '/trailer-display.js'
 
-export const trailerPlayer = reactive({ open: false, videoId: '', heading: '', failed: false, autoplay: false })
+export const trailerPlayer = reactive({ open: false, videoId: '', heading: '', failed: false, pageError: false, autoplay: false })
 
 export const failedTrailerIds = reactive(new Set())
 
@@ -25,19 +25,24 @@ export const openTrailer = ({ trailers, title, year = null }) => {
     videoId: trailer.videoId,
     heading: trailerHeadingOf({ title, year }),
     failed: false,
+    pageError: false,
     autoplay: true,
   })
 }
 
 export const closeTrailer = () => {
   if (!trailerPlayer.open) return
-  Object.assign(trailerPlayer, { open: false, videoId: '', failed: false, autoplay: false })
+  Object.assign(trailerPlayer, { open: false, videoId: '', failed: false, pageError: false, autoplay: false })
   resumeOtherPlayers()
 }
 
 export const reportUnplayable = ({ videoId, code }) => {
-  failedTrailerIds.add(videoId)
   trailerPlayer.failed = true
+  if (Number(code) === PAGE_ERROR_CODE) {
+    trailerPlayer.pageError = true
+    return
+  }
+  failedTrailerIds.add(videoId)
   api('POST', '/api/trailers/unplayable', { video_id: videoId, code: Number(code) }).catch(() => {})
 }
 
@@ -52,6 +57,7 @@ const pauseOtherPlayers = () => {
 }
 
 const resumeOtherPlayers = () => {
+  if (trailerOnTv.value) return pausedByTrailer.clear()
   for (const video of pausedByTrailer) {
     if (video.isConnected && video.paused) video.play()?.catch(() => {})
   }
