@@ -27,8 +27,8 @@ export const TrailerPlayer = {
         </header>
         <div v-if="!trailerPlayer.failed" class="trailer-stage">
           <div class="trailer-screen">
-            <iframe ref="iframeEl" :key="trailerPlayer.videoId" class="trailer-iframe" :src="embedUrl" :title="trailerPlayer.heading"
-              :referrerpolicy="referrerPolicy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+            <iframe ref="iframeEl" :key="trailerPlayer.videoId" class="trailer-iframe" :referrerpolicy="referrerPolicy" :src="embedUrl"
+              :title="trailerPlayer.heading" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
           </div>
           <a class="trailer-open-link" :href="watchUrl" target="_blank" rel="noopener noreferrer">Open in YouTube <external-link-icon /></a>
         </div>

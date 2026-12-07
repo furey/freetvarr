@@ -266,7 +266,7 @@ test('page headers allow the youtube-nocookie embed and the IFrame API, and noth
 test('the trailer iframe sends its origin as the referrer, so YouTube does not refuse it with error 153', () => {
   const player = readFileSync(new URL('../src/web/components/trailer-player.js', import.meta.url), 'utf8')
   const display = readFileSync(new URL('../src/web/trailer-display.js', import.meta.url), 'utf8')
-  assert.match(player, /<iframe [^>]*:referrerpolicy="referrerPolicy"/)
+  assert.match(player, /<iframe [^>]*:referrerpolicy="referrerPolicy" :src="embedUrl"/)
   assert.match(display, /TRAILER_REFERRER_POLICY = 'strict-origin-when-cross-origin'/)
   assert.doesNotMatch(player, /pl-centre|pl-scrub|pl-bottom/)
 })
