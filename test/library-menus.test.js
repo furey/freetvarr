@@ -235,6 +235,13 @@ test('move copy and undo: a short subtitle, the toast text, and one undo request
   ])
 })
 
+test('undoMovesOf keeps automatic grouping apart from a manual merge to the same show', () => {
+  assert.deepEqual(undoMovesOf([{ id: 'a', title: 'Big Brother', automatic: true }, { id: 'b', title: 'Big Brother' }]), [
+    { ids: ['a'], title: 'Big Brother', automatic: true },
+    { ids: ['b'], title: 'Big Brother' },
+  ])
+})
+
 test('unmarkedText names how many episodes failed', () => {
   assert.equal(unmarkedText({ failed: 1, total: 1 }), 'Could not mark the episode')
   assert.equal(unmarkedText({ failed: 2, total: 5 }), 'Could not mark 2 of 5 episodes')

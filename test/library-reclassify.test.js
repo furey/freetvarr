@@ -280,3 +280,17 @@ test('moveFile across mounts leaves no partial file at the target when the copy 
   await assert.rejects(fs.access(from))
   assert.deepEqual(await fs.readdir(path.dirname(to)), ['target.ts'])
 })
+
+test('planReclassification: an automatic other-title grouping never moves a file, and a manual merge still does', () => {
+  const variant = (overrides) => row({
+    title: 'Big Brother Australia',
+    season: null,
+    episode: null,
+    show_title_override: 'Big Brother',
+    file_path: path.join(roots.oneOffRoot, 'Big Brother Australia', 'Big Brother Australia - 2026-10-28 1930.ts'),
+    ...overrides,
+  })
+  const ruleKeys = new Set(['big-brother'])
+  assert.deepEqual(planReclassification({ rows: [variant({ show_title_override_auto: 1 })], ruleKeys, roots }), [])
+  assert.equal(planReclassification({ rows: [variant({ show_title_override_auto: 0 })], ruleKeys, roots }).length, 1)
+})

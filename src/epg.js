@@ -103,6 +103,7 @@ import { dvrAiringMatchOf, dvrAiringsOf } from './repeat-match.js'
 import { measureJob } from './event-loop-lag.js'
 import { loadExternalIds } from './external-ids-store.js'
 import { isOfferedTitle, loadVariantCandidates, nextVariantsOf, saveTitleVariants, variantsForTitle } from './title-variants.js'
+import { regroupTitleVariantsQuietly } from './title-variant-grouping.js'
 
 export const seedFreeviewWindow = (window) => freeviewAu.seedWindow(window)
 
@@ -776,6 +777,7 @@ export const setSeriesTitleVariant = async ({
   writeRule = setSeriesTitleVariants,
   saveVariants = saveTitleVariants,
   loadCandidates = loadVariantCandidates,
+  regroup = regroupTitleVariantsQuietly,
 }) => {
   const rules = await loadRules({ seriesLinkIds })
   const title = rules[0].name
@@ -787,6 +789,7 @@ export const setSeriesTitleVariant = async ({
   const variants = nextVariantsOf({ current, variant: chosen ?? variant, enabled })
   await writeRule({ seriesLinkIds, variants })
   await saveVariants({ title, variants })
+  await regroup()
   invalidateRecordingState()
   return { ok: true, title, variants }
 }

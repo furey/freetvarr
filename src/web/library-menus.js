@@ -381,12 +381,13 @@ export const newShowTitleOf = ({ shows = [], query = '' }) => {
 export const movedText = (title) => `Moved to ${title}`
 
 export const undoMovesOf = (previous = []) => {
-  const byTitle = new Map()
-  for (const { id, title } of previous) {
-    if (!byTitle.has(title)) byTitle.set(title, [])
-    byTitle.get(title).push(id)
+  const moves = new Map()
+  for (const { id, title, automatic = false } of previous) {
+    const key = JSON.stringify([title, automatic])
+    if (!moves.has(key)) moves.set(key, { ids: [], title, ...(automatic ? { automatic } : {}) })
+    moves.get(key).ids.push(id)
   }
-  return [...byTitle.entries()].map(([title, ids]) => ({ ids, title }))
+  return [...moves.values()]
 }
 
 const moveMetaOf = (show) => {

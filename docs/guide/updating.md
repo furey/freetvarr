@@ -187,6 +187,12 @@ Watchtower updates without reading the [version notes](#version-notes). Freetvar
 
 These releases change something on your install when you update to them. Read each one between your version and the newest. Other releases need nothing beyond the update; [Releases on GitHub](https://github.com/furey/freetvarr/releases) lists what each release changes.
 
+### 3.11.0
+
+[Release notes for `3.11.0`](https://github.com/furey/freetvarr/releases/tag/3.11.0)
+
+- **Database**: the first start adds one database change (database change `0060`). `0060` adds a mark to each recording that shows with a series because of an [other title](/guide/series#other-titles-in-the-guide) that is on, and keeps the series name with each other title. At the first start, the recordings under each other title that is on show with their series. A version that is older than `0060` cannot open the database; to go back without a backup, see [Go back without a backup](#go-back-without-a-backup).
+
 ### 3.9.0
 
 [Release notes for `3.9.0`](https://github.com/furey/freetvarr/releases/tag/3.9.0)
@@ -433,6 +439,7 @@ Use this when you updated, did not make a backup, and want the older version. Th
 Run these steps on the version you want to leave, before you change the image. If you already changed the image and Freetvarr keeps restarting, change the image back to the newer version first.
 
 1. Find the database changes to undo. Each [version note](#version-notes) names the database change that its release adds:
+   - To go back from `3.11.0` to `3.9.0` or newer (up to `3.10.x`), undo `0060`. The recordings that show with a series because of an other title show under their own title again. Merges you made yourself stay.
    - To go back from `3.9.0` to `3.8.0` or newer (up to `3.8.x`), undo `0059`. Nothing is lost: `0059` only removes the saved trailer answers, and Freetvarr asks TMDB again when you update again.
    - To go back from `3.8.0` to `3.6.0` or newer (up to `3.7.x`), undo `0058`. The titles you turned off and the marks for titles that Freetvarr turned on itself are lost. The titles that are on stay on.
    - To go back from `3.6.0` to `3.2.0` or newer (up to `3.5.x`), undo `0057`, then `0056`. The data error counts are lost. Recordings saved as MKV stay as `.mkv` files. An original kept from before an ad cut of an MKV recording stays on disk, but **Put the original back** no longer finds it; delete it by hand.
