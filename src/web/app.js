@@ -52,6 +52,7 @@ import {
   TrashIcon,
   AdScanIcon,
   ExternalLinkIcon,
+  TrailerIcon,
   CopyIcon,
   InfoIcon,
   CaptionsIcon,
@@ -363,6 +364,7 @@ app.component('ad-scan-icon', AdScanIcon)
 app.component('confirm-dialog', ConfirmDialog)
 app.component('rich-text', RichText)
 app.component('external-link-icon', ExternalLinkIcon)
+app.component('trailer-icon', TrailerIcon)
 document.addEventListener('touchstart', () => {}, { passive: true })
 const PAGE_ZOOM_GESTURES = ['gesturestart', 'gesturechange']
 const stopPageZoom = (event) => event.preventDefault()

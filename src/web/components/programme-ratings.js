@@ -137,7 +137,7 @@ export const ProgrammeArtBadges = {
       </button>
     </div>
     <button v-if="trailer" type="button" class="programme-art-badge programme-trailer-badge" aria-label="Play the trailer"
-      @click="$emit('play-trailer')"><play-glyph /><span>Trailer</span></button>
+      @click="$emit('play-trailer')"><trailer-icon /><span>Trailer</span></button>
     </div>
     <div v-if="rated?.adviceLine" ref="classificationWrap" class="programme-classification-wrap"
       @pointerenter="openOnHover('classification', $event)" @pointerleave="closeAfterHover('classification', $event)">

@@ -364,12 +364,12 @@ test('the Trailer control hides with no trailer, after every trailer failed, and
   assert.deepEqual(shownTrailersOf({ status: 'ready', trailers }), trailers)
 })
 
-test('views render the Trailer control only from a known trailer, with the play glyph', () => {
+test('views render the Trailer control only from a known trailer, with the trailer icon', () => {
   const show = readFileSync(new URL('../src/web/views/show-view.js', import.meta.url), 'utf8')
   const badges = readFileSync(new URL('../src/web/components/programme-ratings.js', import.meta.url), 'utf8')
   const sheet = readFileSync(new URL('../src/web/components/programme-sheet-host.js', import.meta.url), 'utf8')
-  assert.equal((show.match(/<button v-if="heroTrailer" [^>]*show-trailer-button[^>]*><play-glyph \/> Trailer<\/button>/g) || []).length, 2)
-  assert.match(badges, /<button v-if="trailer" [^>]*programme-trailer-badge[^>]*\n[^<]*><play-glyph \/><span>Trailer<\/span><\/button>/)
+  assert.equal((show.match(/<button v-if="heroTrailer" [^>]*show-trailer-button[^>]*><trailer-icon \/> Trailer<\/button>/g) || []).length, 2)
+  assert.match(badges, /<button v-if="trailer" [^>]*programme-trailer-badge[^>]*\n[^<]*><trailer-icon \/><span>Trailer<\/span><\/button>/)
   assert.match(sheet, /:trailer="Boolean\(sheetTrailer\)"/)
   assert.match(badges, /<transition name="programme-score-loading" :css="!score && !trailer">/)
   assert.match(badges, /if \(!result\.trailersPending\) ratingsCache\.set/)
