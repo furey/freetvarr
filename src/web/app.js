@@ -52,6 +52,7 @@ import {
   TrashIcon,
   AdScanIcon,
   ExternalLinkIcon,
+  TrailerIcon,
   CopyIcon,
   InfoIcon,
   CaptionsIcon,
@@ -81,6 +82,7 @@ import { PaddingRows } from '/components/padding-rows.js'
 import { PlayerInfoPanel } from '/components/player-parts.js'
 import { ProgrammeArtBadges, ProgrammeReviewCard } from '/components/programme-ratings.js'
 import { ProgrammeSheetHost } from '/components/programme-sheet-host.js'
+import { TrailerPlayer } from '/components/trailer-player.js'
 import { ProgressBlock } from '/components/progress-block.js'
 import { RecordingPlayer } from '/components/recording-player.js'
 import { prepareCast } from '/shared/cast-session.js'
@@ -206,6 +208,7 @@ const App = {
       <live-player />
       <recording-player />
       <programme-sheet-host />
+      <trailer-player />
       <watch-for-sheet />
       <categories-sheet />
       <toast-region />
@@ -300,6 +303,7 @@ app.component('sort-arrow', SortArrow)
 app.component('list-skeleton', ListSkeleton)
 app.component('live-player', LivePlayer)
 app.component('programme-sheet-host', ProgrammeSheetHost)
+app.component('trailer-player', TrailerPlayer)
 app.component('programme-art-badges', ProgrammeArtBadges)
 app.component('programme-review-card', ProgrammeReviewCard)
 app.component('watch-for-sheet', WatchForSheet)
@@ -360,6 +364,7 @@ app.component('ad-scan-icon', AdScanIcon)
 app.component('confirm-dialog', ConfirmDialog)
 app.component('rich-text', RichText)
 app.component('external-link-icon', ExternalLinkIcon)
+app.component('trailer-icon', TrailerIcon)
 document.addEventListener('touchstart', () => {}, { passive: true })
 const PAGE_ZOOM_GESTURES = ['gesturestart', 'gesturechange']
 const stopPageZoom = (event) => event.preventDefault()

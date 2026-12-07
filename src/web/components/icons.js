@@ -361,6 +361,19 @@ export const ExternalLinkIcon = {
   `,
 }
 
+export const TrailerIcon = {
+  template: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/>
+      <circle cx="12" cy="7.5" r="1.5"/>
+      <circle cx="16.5" cy="12" r="1.5"/>
+      <circle cx="12" cy="16.5" r="1.5"/>
+      <circle cx="7.5" cy="12" r="1.5"/>
+      <path d="M12 21h9"/>
+    </svg>
+  `,
+}
+
 export const CopyIcon = {
   template: `
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

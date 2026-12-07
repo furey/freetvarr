@@ -78,6 +78,8 @@ export const shownScoreOf = (ratings) => {
   }
 }
 
+export const shownTrailersOf = (ratings) => (ratings?.status === 'ready' && Array.isArray(ratings.trailers) ? ratings.trailers : [])
+
 export const shownReviewOf = (ratings) => {
   if (ratings?.status !== 'ready') return null
   const reviews = ratings.reviews

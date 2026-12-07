@@ -226,6 +226,24 @@
   flex-basis: 100%;
 }
 
+.show-actions.ui-only-phone:has(> .show-trailer-button) > .show-play-next {
+  flex: 1 1 40%;
+}
+
+.show-trailer-button {
+  min-height: 48px;
+  font-size: 16px;
+  text-wrap: balance;
+}
+
+.show-actions.ui-only-phone > .show-trailer-button {
+  flex: 1 1 30%;
+}
+
+.show-actions.ui-only-phone:has(> .show-options-button) > .show-trailer-button {
+  flex: 0 1 auto;
+}
+
 .show-recording > .ui-button {
   flex: none;
 }
@@ -317,6 +335,7 @@
 
 .show-rule-headline {
   display: block;
+  text-wrap: balance;
   font-size: 15px;
   line-height: 20px;
   font-weight: 700;
@@ -327,6 +346,7 @@
   font-size: 13px;
   line-height: 18px;
   color: var(--color-text-2);
+  text-wrap: pretty;
 }
 
 .show-episodes-header {
@@ -1735,6 +1755,10 @@ body.library-selecting .ui-toast-region {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.show-hero-badges .programme-art-start {
+  display: contents;
 }
 
 .show-hero-badges .programme-score,

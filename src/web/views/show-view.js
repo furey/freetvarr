@@ -36,6 +36,7 @@ import { RecordingOptionsSheet } from '/components/recording-options-sheet.js'
 import { MoveToShowSheet } from '/components/move-to-show-sheet.js'
 import { ArtworkPicker } from '/components/artwork-picker.js'
 import { ProgrammeReviewCard, useProgrammeRatings } from '/components/programme-ratings.js'
+import { openTrailer, trailerOf } from '/shared/trailer-session.js'
 import { ShowAbout, ShowCast, useProgrammeCredits } from '/components/show-credits.js'
 import { crewLinesOf, newestSynopsisOf, overviewOf, shownCastOf } from '/credits-display.js'
 import { api, loadedBuild } from '/shared/api.js'
@@ -97,6 +98,7 @@ export const ShowView = {
           </div>
           <div v-else-if="show && hasShowActions" class="show-actions ui-only-wide">
             <button v-if="playLabel" type="button" class="ui-button ui-button-primary" @click="playNext"><play-glyph /> {{ playLabel }}</button>
+            <button v-if="heroTrailer" type="button" class="ui-button ui-button-secondary show-trailer-button" @click="playHeroTrailer"><trailer-icon /> Trailer</button>
             <button v-if="show.rule" type="button" class="ui-button ui-button-secondary show-options-button" @click="optionsOpen = true"><sliders-icon /> Recording options</button>
             <button type="button" class="ui-icon-button show-more-button" :aria-label="'More actions for ' + title" aria-haspopup="dialog" @click="openShowMenu"><more-glyph /></button>
           </div>
@@ -152,6 +154,7 @@ export const ShowView = {
         </div>
         <div v-else-if="hasShowActions" class="show-actions ui-only-phone">
           <button v-if="playLabel" type="button" class="ui-button ui-button-primary show-play-next" @click="playNext"><play-glyph /> {{ playLabel }}</button>
+          <button v-if="heroTrailer" type="button" class="ui-button ui-button-secondary show-trailer-button" @click="playHeroTrailer"><trailer-icon /> Trailer</button>
           <button v-if="show.rule" type="button" class="ui-button ui-button-secondary show-options-button" @click="optionsOpen = true"><sliders-icon /> Recording options</button>
           <button type="button" class="ui-icon-button show-more-button" :aria-label="'More actions for ' + title" aria-haspopup="dialog" @click="openShowMenu"><more-glyph /></button>
         </div>
@@ -396,6 +399,16 @@ export const ShowView = {
       : null))
     const { score: ratingScore, review: ratingReview, cardOpen: ratingCardOpen, loading: ratingLoading } = useProgrammeRatings(programmeInfo, { lateReviews: true })
     const { credits, settled: creditsSettled } = useProgrammeCredits(programmeInfo)
+    const heroTrailers = ref([])
+    let trailersDecidedFor = null
+    const decideHeroTrailers = () => {
+      if (!settled.value || !show.value || trailersDecidedFor === key.value) return
+      trailersDecidedFor = key.value
+      heroTrailers.value = heroTrailersOf(show.value)
+    }
+    watch([settled, show], decideHeroTrailers, { immediate: true })
+    const heroTrailer = computed(() => trailerOf(heroTrailers.value))
+    const playHeroTrailer = () => openTrailer({ trailers: heroTrailers.value, title: show.value?.title, year: show.value?.year ?? null })
     const castList = computed(() => shownCastOf(credits.value))
     const crewLines = computed(() => crewLinesOf(credits.value))
     const lateWaitOver = ref(false)
@@ -532,6 +545,8 @@ export const ShowView = {
       failedImages.value = {}
     })
     watch(key, () => {
+      heroTrailers.value = []
+      trailersDecidedFor = null
       openingSummary.value = librarySummaryOf(key.value)
       show.value = openingDetailFor(key.value)
       loaded.value = Boolean(show.value)
@@ -570,6 +585,7 @@ export const ShowView = {
       playNext: whenLoaded(playNow), openShowMenu: whenLoaded(actions.openShowMenu),
       startSelecting, stopSelecting, toggleEpisode, selectSeason, markSelected, deleteSelected, onDeletedHere,
       episodePress, isLocked, checkLabel, isRecordingNow, selectionTitle,
+      heroTrailer, playHeroTrailer,
       episodeHeading, seasonLabel, ratingScore, ratingReview, ratingCardOpen, ratingLoading, aboutSynopsis, castList, crewLines,
       episodeMeta: (episode) => (episode.inProgress
         ? inProgressEpisodeMetaOf({ episode, item: itemOf(episode), nowMs: nowMs.value, timeZone: tz.value })
@@ -582,6 +598,8 @@ export const ShowView = {
     }
   },
 }
+
+const heroTrailersOf = (detail) => (Array.isArray(detail?.trailers) ? detail.trailers : [])
 
 const heroProgressOf = (item) => (item && !item.inProgress && !item.watched && item.watchedPercent > 0 ? item.watchedPercent : null)
 
