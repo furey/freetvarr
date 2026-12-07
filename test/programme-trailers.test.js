@@ -183,6 +183,24 @@ test('the ratings answer carries the trailers of the exact TMDB film', async () 
   assert.deepEqual(ratings.knownTrailersOf({ title: 'Heat', kind: 'movie' }), answer.trailers)
 })
 
+test('known trailers are kept per release year, so a remake never seeds the other film', async () => {
+  const { trailers } = trailersWith()
+  const ratings = ratingsWith({ found: HEAT_FOUND, trailers })
+  await ratings.ratingsFor('Dune', { kind: 'movie', year: 2021 })
+  assert.equal(ratings.knownTrailersOf({ title: 'Dune', kind: 'movie', year: 2021 }).length, 1)
+  assert.equal(ratings.knownTrailersOf({ title: 'Dune', kind: 'movie', year: 1984 }), null)
+  assert.equal(ratings.knownTrailersOf({ title: 'Dune', kind: 'movie' }), null)
+})
+
+test('a film the ratings could not match makes no trailer request, even with a stored picture match', async () => {
+  let asked = 0
+  const trailers = { trailersFor: async ({ subject }) => { if (subject) asked += 1; return { status: 'ready', trailers: [] } } }
+  const answer = await ratingsWith({ missReason: 'no-match', trailers, knownReference: async () => ({ type: 'movie', id: '438631' }) })
+    .ratingsFor('Dune', { kind: 'movie', year: 1984 })
+  assert.deepEqual(answer.trailers, [])
+  assert.equal(asked, 0)
+})
+
 test('a film with no score keeps its TMDB id, so the trailer still shows', async () => {
   const { trailers } = trailersWith()
   const ratings = ratingsWith({ missReason: 'no-score:tmdb:movie:77:fr', trailers })

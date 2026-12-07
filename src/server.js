@@ -1358,7 +1358,7 @@ mountLibraryRoutes({
   playbackSourceResolver,
   forgetLookups: (title) => Promise.all([programmeRatings.forget(title), programmeCredits.forget(title)]),
   trailersOfShow: (show) => programmeRatings.showTrailersFor(show.title, { kind: show.kind, year: show.year ?? null }),
-  knownTrailersOfShow: (show) => programmeRatings.knownTrailersOf({ title: show.title, kind: show.kind }),
+  knownTrailersOfShow: (show) => programmeRatings.knownTrailersOf({ title: show.title, kind: show.kind, year: show.year ?? null }),
   onWatchChange: plexWatchSync.noteWatchChange,
   onLibraryOpened: plexWatchSync.libraryOpened,
 })

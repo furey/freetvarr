@@ -81,19 +81,22 @@ export const createProgrammeRatings = ({
 
   const knownTrailers = new Map()
 
-  const rememberTrailers = ({ title, kind, list }) => {
-    const key = knownTrailerKeyOf({ title, kind })
+  const rememberTrailers = ({ title, kind, year, list }) => {
+    const key = knownTrailerKeyOf({ title, kind, year })
     knownTrailers.delete(key)
     knownTrailers.set(key, list)
     while (knownTrailers.size > MAX_KNOWN_TRAILERS) knownTrailers.delete(knownTrailers.keys().next().value)
   }
 
-  const trailersOf = async ({ title, settings, found, missReason, wait }) => {
+  const storedSeriesSubject = async ({ title, settings, found }) => (!settings.kind && found
+    ? storedSubjectOf({ reference: await knownReference({ title, kind: null }).catch(() => null), kind: null })
+    : null)
+
+  const trailersOf = async ({ title, year, settings, found, missReason, wait }) => {
     if (!settings.apiKey || !mayHaveTrailer({ kind: settings.kind, found, missReason })) return NO_TRAILERS
-    const subject = trailerSubjectOf({ found, missReason, kind: settings.kind })
-      || storedSubjectOf({ reference: await knownReference({ title, kind: settings.kind }).catch(() => null), kind: settings.kind })
+    const subject = trailerSubjectOf({ found, missReason, kind: settings.kind }) || await storedSeriesSubject({ title, settings, found })
     const answer = await trailers.trailersFor({ subject, apiKey: settings.apiKey, wait })
-    if (answer.status === 'ready') rememberTrailers({ title, kind: settings.kind, list: answer.trailers })
+    if (answer.status === 'ready') rememberTrailers({ title, kind: settings.kind, year, list: answer.trailers })
     return answer
   }
 
@@ -103,7 +106,7 @@ export const createProgrammeRatings = ({
     const { status, found, missReason } = await lookups.foundFor({ title, ...settings, wait })
     if (status === 'pending') return PENDING_RATINGS
     if (status !== 'ready') return NO_RATINGS
-    const trailerAnswer = await trailersOf({ title, settings, found, missReason, wait })
+    const trailerAnswer = await trailersOf({ title, year: requestedYearOf(year), settings, found, missReason, wait })
     if (trailerAnswer.status === 'pending') return PENDING_RATINGS
     return ratingsResponseOf({ found: withLiveLinksOf({ found, linkOf }), ...settings, trailers: trailerAnswer.trailers })
   }
@@ -113,11 +116,12 @@ export const createProgrammeRatings = ({
     if (!settings) return []
     const cached = await lookups.peek(settings.cacheKey)
     if (!cached) return []
-    const answer = await trailersOf({ title, settings, found: cached.found, missReason: cached.missReason, wait: false })
+    const answer = await trailersOf({ title, year: requestedYearOf(year), settings, found: cached.found, missReason: cached.missReason, wait: false })
     return answer.trailers
   }
 
-  const knownTrailersOf = ({ title, kind = null }) => knownTrailers.get(knownTrailerKeyOf({ title, kind: artworkKindOf(kind) })) ?? null
+  const knownTrailersOf = ({ title, kind = null, year = null }) => knownTrailers
+    .get(knownTrailerKeyOf({ title, kind: artworkKindOf(kind), year: requestedYearOf(year) })) ?? null
 
   const forget = async (title) => {
     const key = showTitleKey(title)
@@ -294,7 +298,7 @@ export const storedSubjectOf = ({ reference, kind }) => (reference?.type === tra
 
 const trailerTypeOf = (kind) => (artworkKindOf(kind) ? 'movie' : 'tv')
 
-const knownTrailerKeyOf = ({ title, kind }) => `${kind || ''}|${showTitleKey(title)}`
+const knownTrailerKeyOf = ({ title, kind, year }) => `${kind || ''}|${showTitleKey(title)}|${year ?? ''}`
 
 const tmdbReferenceTextOf = ({ type, details }) => `tmdb:${type}:${details.id}${/^[a-z]{2}$/.test(details.original_language || '') ? `:${details.original_language}` : ''}`
 
