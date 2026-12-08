@@ -48,7 +48,7 @@ Freetvarr removes a recording only after it imports the file, and only when thes
 
 A remove that Freetvarr skipped, or that TVHeadend refused, runs again at each sync until it works, while **Remove after import** stays on for that series. Episodes imported before you turned the switch on stay in TVHeadend.
 
-Removed recordings stay in the [recording log](/guide/recordings#not-in-tvheadend), marked `NOT IN TVHEADEND`, until you clear them.
+Removed recordings stay in the [recording log](/guide/recordings#not-in-tvheadend) until you clear them. The **TVHeadend** filter set to **Not in TVHeadend** lists them.
 
 **Delete** in [Recordings](/guide/recordings#delete-episodes) uses the same calls when it removes a recording from TVHeadend, so a deleted episode does not record again either.
 

@@ -311,29 +311,18 @@ table.deck-table tbody tr.active {
   .pill { display: inline-block; text-box: trim-both cap alphabetic; padding-block: 0.424rem; }
 }
 
-.pill.not-in-tvh-chip {
+.recording-state {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
   color: var(--color-text-2);
-  border-style: dashed;
 }
 
-.pill-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.pill-group.stacked {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.pill-group.end {
-  justify-content: flex-end;
-  flex-shrink: 0;
-  max-width: 60%;
-}
+.recording-state.importing,
+.recording-state.pending { color: var(--color-info); }
+.recording-state.partial { color: var(--color-warning); }
+.recording-state.failed,
+.recording-state.not_in_library { color: var(--color-live-text); }
 
 .pill.done       { color: var(--color-success); }
 .pill.importing { color: var(--color-info); }
@@ -2872,17 +2861,17 @@ table.recordings-table tbody td {
 .toggle-card .drawer-card { cursor: auto; }
 
 .sync-detail { display: grid; gap: 0.75rem; animation: view-reveal 0.2s ease-out; }
-.sync-detail-meta { font-family: var(--font-sans); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-2); }
+.sync-detail-meta { font-family: var(--font-sans); font-size: 13px; color: var(--color-text-2); }
 .sync-items { display: grid; gap: 0.6rem; }
 .sync-item { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.75rem; align-items: start; }
 .sync-item .pill { justify-self: start; }
 .sync-item-title { font-family: var(--font-sans); font-variant-numeric: tabular-nums slashed-zero; font-size: 0.85rem; color: var(--color-text-1); overflow-wrap: anywhere; }
 .sync-item-episode { color: var(--color-text-2); }
 .sync-item-meta { font-family: var(--font-sans); font-variant-numeric: tabular-nums slashed-zero; font-size: 0.72rem; color: var(--color-text-2); }
-.sync-item-error, .sync-errors li, .sync-fact-err { font-family: var(--font-mono); font-size: 0.72rem; color: var(--color-live-text); }
+.sync-errors li, .sync-fact-err { font-family: var(--font-mono); font-size: 0.72rem; color: var(--color-live-text); }
 .sync-errors { display: grid; gap: 0.25rem; }
 .sync-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 1.25rem; font-family: var(--font-sans); font-variant-numeric: tabular-nums slashed-zero; font-size: 0.72rem; }
-.sync-facts dt { font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-3); align-self: center; }
+.sync-facts dt { font-size: 12px; color: var(--color-text-3); align-self: center; }
 .sync-facts dd { color: var(--color-text-2); }
 
 @media (max-width: 767px), (max-height: 500px) {

@@ -1,3 +1,5 @@
+import { errorHeadlineOf } from './recording-error.js'
+
 export const syncOutcome = (sync) => {
   if (sync.status === 'running') return 'running'
   if (sync.status === 'ok') return 'ok'
@@ -21,7 +23,7 @@ export const syncResult = (sync) => {
   return [{ tone: 'quiet', text: 'nothing new' }]
 }
 
-export const firstSyncError = (sync) => sync.summary?.errors?.[0] ?? ''
+export const firstSyncError = (sync) => errorHeadlineOf(sync.summary?.errors?.[0] ?? '')
 
 export const ranAgainText = ({ sync, clockOf }) => {
   const at = sync.status === 'stopped' ? sync.summary?.ranAgainAt : null

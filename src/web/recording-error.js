@@ -7,6 +7,15 @@ export const diagnoseRecordingError = (error = '') => {
   return { error: text, ...FALLBACK }
 }
 
+export const errorHeadlineOf = (error = '') => {
+  const text = String(error)
+  for (const rule of RULES) {
+    const match = text.match(rule.pattern)
+    if (match) return `${text.slice(0, match.index)}${rule.explain(match).title}`
+  }
+  return text
+}
+
 const formatGb = (bytes) => `${(Number(bytes) / 1e9).toFixed(2)} GB`
 
 const DOCTOR_STEP = 'Open Settings → SYSTEM → Health and press Run checks. It checks every folder and connection Freetvarr needs.'
@@ -84,7 +93,7 @@ const RULES = [
       meaning: `The imported file is ${formatGb(actual)}, but the TVHeadend recording file is ${formatGb(expected)}.`,
       steps: [
         'Wait for the next sync. It imports the file again.',
-        'If the recording stays PARTIAL, the copy keeps failing. Check that the disk with your media library has free space, and that Freetvarr can write to the media library folder.',
+        'If the recording stays Partial, the copy keeps failing. Check that the disk with your media library has free space, and that Freetvarr can write to the media library folder.',
         DOCTOR_STEP,
       ],
       doc: 'guide/troubleshooting#partial-recordings',
