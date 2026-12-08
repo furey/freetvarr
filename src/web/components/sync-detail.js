@@ -18,7 +18,7 @@ export const SyncDetail = {
             <div class="min-w-0">
               <p class="sync-item-title">{{ item.title }}<span v-if="item.episode" class="sync-item-episode"> · {{ item.episode }}</span></p>
               <p class="sync-item-meta">{{ itemMeta(item) }}</p>
-              <p v-if="item.error" class="sync-item-error">{{ item.error }}</p>
+              <error-diagnosis v-if="item.error" class="sync-item-diagnosis" :error="item.error" />
             </div>
           </li>
         </ul>

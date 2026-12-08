@@ -31,6 +31,7 @@ test('syncResult: an errored sync with no counts says failed', () => {
 test('firstSyncError: returns the first error or an empty string', () => {
   assert.equal(firstSyncError(sync({ errors: ['a', 'b'] })), 'a')
   assert.equal(firstSyncError({ id: 1, status: 'running', summary: null }), '')
+  assert.equal(firstSyncError(sync({ errors: ['NCIS: short copy: on-disk 1 bytes vs source 2 bytes (Δ 1)'] })), 'NCIS: Import came up short')
 })
 
 test('groupSyncsByDay: groups neighbouring syncs that share a day', () => {

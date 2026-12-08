@@ -184,7 +184,7 @@ TVHeadend's first-run wizard opens on every page load. The `wizard` value in **C
 TVHeadend finished a recording, but nothing appears in Recordings or in your media library.
 
 - **No series folder matches it, and Import every recording is off.** With **Import every recording** off (Settings → RECORDING → Media library), Freetvarr imports only recordings whose title contains the title of a series folder ([Series rules](/guide/series)), and recordings made with **Add to library** on. Pick **Every episode** and press **Record series** in the TV guide, use **Add title** in Settings → RECORDING → [Title matches](/guide/series#title-matches), or turn on **Import every recording**. The [recording log](/guide/recordings#recording-log) row says `No series folder for this title, and Import every recording is off`.
-- **It was recorded with Add to library off.** The recording log row shows **NOT IMPORTED** and says `Recorded with Add to library off`. Press **Import** on the row to import it.
+- **It was recorded with Add to library off.** The recording log row shows **Not imported** and says `Recorded with Add to library off`. Press **Import** on the row to import it.
 - **The Sync button on its row is dimmed.** The series folder or title match is switched off, and syncs skip it. Freetvarr's pages have no switch for this. Freetvarr switches off a title match that it made by itself when the title moves to One-offs ([Library](/guide/recordings#library)); otherwise only a call to Freetvarr's API turns a folder off. Open the row in Settings → RECORDING → [Series rules](/guide/series) or Title matches and press **Save**; saving switches it back on.
 - **The sync hasn't run yet.** Freetvarr syncs about a minute after a recording finishes, and on the **Sync schedule** in Settings → SYSTEM → Schedule (default `Every 30 minutes`). To run one at once, open the **Syncs** tab in Settings → SYSTEM → [Activity](/guide/syncs) and press **Sync now**.
 - **It came in as SKIPPED or PARTIAL.** See the next two sections.
@@ -201,7 +201,7 @@ The row's error in the [recording log](/guide/recordings#recording-log) says whi
 
 ## Empty library folder
 
-The [Library folders](/guide/doctor#paths-mounted) health check warns, or new recordings show as **SKIPPED** with `is empty, but imported recordings point into it`. The usual cause is a media share on a NAS that was not mounted when the Docker container started. The container then sees an empty folder where the share should be.
+The [Library folders](/guide/doctor#paths-mounted) health check warns, or new recordings show as **Skipped** with `is empty, but imported recordings point into it`. The usual cause is a media share on a NAS that was not mounted when the Docker container started. The container then sees an empty folder where the share should be.
 
 While a library folder is empty and Freetvarr's imported recordings point into it, Freetvarr does not import into it, does not remove those recordings from TVHeadend, and keeps your shows in Recordings as they were. **Import again** refuses with a note.
 
@@ -213,7 +213,7 @@ If you emptied the folder yourself, or moved the media root without moving the f
 
 ## Partial recordings
 
-- The imported file came up more than `1MB` short of the TVHeadend recording file. The next sync imports the file again. A **PARTIAL** row keeps its library file while the TVHeadend file is missing. If it stays **PARTIAL**, the copy keeps failing. Check that the disk with your media library has free space and that Freetvarr can write to the media library folder, then run the checks in Settings → SYSTEM → Health.
+- The imported file came up more than `1MB` short of the TVHeadend recording file. The next sync imports the file again. A **Partial** row keeps its library file while the TVHeadend file is missing. If it stays **Partial**, the copy keeps failing. Check that the disk with your media library has free space and that Freetvarr can write to the media library folder, then run the checks in Settings → SYSTEM → Health.
 
 ## Replaced recordings
 
@@ -255,7 +255,7 @@ TVHeadend stops with a segfault (signal `11`) just after it logs `Purging obsole
 
 An import fails with a permission error, or the TVHeadend file won't delete.
 
-- The recording log row shows **FAILED** with the error, and the next sync tries the import again.
+- The recording log row shows **Failed** with the error, and the next sync tries the import again.
 - Set `PUID`/`PGID` to match the owner of the bind-mounted host folders, and use the same pair for both Docker containers. Freetvarr hardlinks and deletes files that TVHeadend created, so a mismatch fails at those steps.
 
 ## Plex not refreshing

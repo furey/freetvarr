@@ -203,7 +203,9 @@ test('runDoctor: a 403 on status/inputs alone fails the rights check naming Admi
   assert.equal(checks['tvh.rights'].status, 'fail')
   assert.match(checks['tvh.rights'].fix, /tick Admin/)
   assert.doesNotMatch(checks['tvh.rights'].fix, /Video recorder/)
+  assert.equal(checks['tvh.rights'].detail, 'TVHeadend refused the Admin right.')
   assert.equal(checks['tvh.tuners'].status, 'skip')
+  assert.equal(checks['tvh.tuners'].detail, 'TVHeadend refused this request. Fix the user rights first.')
 })
 
 test('runDoctor: the open default access entry warns that anyone can change TVHeadend', async () => {

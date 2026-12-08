@@ -22,7 +22,7 @@ The **Activity** row on [Health](/guide/doctor) opens the **Syncs** tab.
 
 ## Now
 
-The line above the jobs on **Now** shows how long the server has run, how often it paused for more than `100 ms`, and how many tuners are in use.
+The line above the jobs on **Now** shows how many tuners are in use.
 
 **Now** has these groups:
 
@@ -47,8 +47,8 @@ Press the row to see the show, the episode and its title, when it aired, the cha
 - **Sync**, with an **Import** row for each recording it copies. An import shows its steps (copy from TVHeadend, then check the file), and an **Ad removal** row under it when the show removes ads ([Ad removal](/guide/ad-removal)). When another file already has the episode's file name, the import saves under a new name and its log says so.
 - **Ad removal**, for an import or for a scan you start from a recording.
 - **Library folders**, when Freetvarr moves recorded files between the one-off and TV folders ([Recordings](/guide/recordings)).
-- **Plex watched sync** (the [watched state check](/guide/plex#watched-state)), **TV guide refresh**, **Viewing history upkeep**, **For you rebuild**, **Home hero rebuild**, **Picture focus**, and **Ratings warm-up**. These run often, so **Now** keeps only the latest finished run of each.
-- **Cache prune** and **Health checks**. A health run lists each check and its result.
+- **Plex watched sync** (the [watched state check](/guide/plex#watched-state)), **TV guide refresh**, **Viewing history upkeep**, **For you rebuild**, **Home hero rebuild**, **Picture framing**, **Picture download**, and **Ratings lookup**. These run often, so **Now** keeps only the latest finished run of each.
+- **Show info cleanup** and **Health checks**. **Show info cleanup** deletes old saved ratings, cast, trailers, and pictures. A health run lists each check and its result.
 
 **Now** only shows what runs. To start a sync, use **Sync now** on the **Syncs** tab.
 
@@ -96,9 +96,9 @@ Activity groups syncs under a heading for each day: `Today`, `Yesterday`, or a d
 - the result in words, such as `2 imported`, `1 failed`, `1 removed`, `nothing new`, or `stopped by a restart`;
 - how long the sync took.
 
-A failed sync also shows its first error under the row. A sync that a restart stopped shows when Freetvarr ran it again, such as `Ran again at 9:05am`. On a wider screen, a **Details** column shows whether the schedule or you started the sync, how many recordings it skipped, and the Plex result.
+A failed sync also shows its first error under the row, as the name of the problem, such as `NCIS: Import came up short`. A sync that a restart stopped shows when Freetvarr ran it again, such as `Ran again at 9:05am`. On a wider screen, a **Details** column shows whether the schedule or you started the sync, how many recordings it skipped, and the Plex result.
 
-A sync is marked **OK** unless something failed. A short import (a **PARTIAL** recording, whose file came up more than `1MB` short of the TVHeadend recording file) counts as a failure, not a skip. A sync that runs past midnight sits under the day it started, such as `11:58pm – 12:04am`.
+A sync is marked **OK** unless something failed. A short import (a **Partial** recording, whose file came up more than `1MB` short of the TVHeadend recording file) counts as a failure, not a skip. A sync that runs past midnight sits under the day it started, such as `11:58pm – 12:04am`.
 
 ## Sync details
 
@@ -109,7 +109,7 @@ Press a sync to open its details, and press it again to close them. The details 
 - the channel, when it aired, and how long the programme ran;
 - the file size, ad removal results, and how long the import took;
 - **removed from TVHeadend**, when [Remove after import](/guide/remove-from-tvheadend) deleted the TVHeadend copy;
-- the error, when the import failed.
+- the error, when the import failed: the name of the problem, what it means, the steps to fix it, and the full error text.
 
 Under the recordings, each step of the sync shows its result and how long it took: reading TVHeadend, importing files, refreshing each Plex library, removing recordings from TVHeadend, and checking the library.
 

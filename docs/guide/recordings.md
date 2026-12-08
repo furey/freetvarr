@@ -375,20 +375,21 @@ The buttons under the facts depend on the recording: **Play**, **Import** or **I
 
 ### Statuses
 
-- **IMPORTED**: the file on disk matches the size TVHeadend reported.
-- **PARTIAL**: the imported file came up more than `1MB` short. The next sync imports it again.
-- **SKIPPED**: there was nothing to import, or nowhere to put it. TVHeadend has no file for the entry yet (it's still recording, or the recording failed), the path it reported sits outside the [recordings folder](/guide/configuration#the-two-recordings-paths) Freetvarr can see, or the library folder is missing or [empty](/guide/troubleshooting#empty-library-folder). The row's error says which.
-- **FAILED**: the import hit an error, such as a full disk or a folder Freetvarr cannot write to. The next sync tries again.
-- **NOT IMPORTED**: Freetvarr left the recording in TVHeadend. You recorded it with **Add to library** off (a switch in the [programme sheet](/guide/tv-guide#recording-a-programme)), or it matches no series folder and **Import every recording** is off in Settings → RECORDING → Media library. Press **Import** to add it to the library at once.
-- **REPLACED**: Freetvarr imported the recording, but its library file is gone, and the folder has another file for the same episode. Another app, such as Sonarr, replaced it. See [Replaced recordings](/guide/troubleshooting#replaced-recordings).
-- **NOT IN LIBRARY**: Freetvarr imported the recording, but its library file is gone and no other copy of the episode is in the folder. The episode leaves your library shelves, show pages, and counts, and stays in this log. An episode you delete while TVHeadend is down also shows this, because TVHeadend still has its copy. Press **Import again** on its row to import the TVHeadend copy again, while TVHeadend still has it.
+An imported recording shows no status: the file on disk matches the size TVHeadend reported. Other rows show one of these statuses:
 
-An error shows under the status, cut to two lines. Press the row to see the full error, what it means, and steps to fix it, with a link to the matching section of [Troubleshooting](/guide/troubleshooting).
+- **Partial**: the imported file came up more than `1MB` short. The next sync imports it again.
+- **Skipped**: there was nothing to import, or nowhere to put it. TVHeadend has no file for the entry yet (it's still recording, or the recording failed), the path it reported sits outside the [recordings folder](/guide/configuration#the-two-recordings-paths) Freetvarr can see, or the library folder is missing or [empty](/guide/troubleshooting#empty-library-folder). The row's error says which.
+- **Failed**: the import hit an error, such as a full disk or a folder Freetvarr cannot write to. The next sync tries again.
+- **Not imported**: Freetvarr left the recording in TVHeadend. You recorded it with **Add to library** off (a switch in the [programme sheet](/guide/tv-guide#recording-a-programme)), or it matches no series folder and **Import every recording** is off in Settings → RECORDING → Media library. Press **Import** to add it to the library at once.
+- **Replaced**: Freetvarr imported the recording, but its library file is gone, and the folder has another file for the same episode. Another app, such as Sonarr, replaced it. See [Replaced recordings](/guide/troubleshooting#replaced-recordings).
+- **Not in library**: Freetvarr imported the recording, but its library file is gone and no other copy of the episode is in the folder. The episode leaves your library shelves, show pages, and counts, and stays in this log. An episode you delete while TVHeadend is down also shows this, because TVHeadend still has its copy. Press **Import again** on its row to import the TVHeadend copy again, while TVHeadend still has it.
+
+An error shows under the status as the name of the problem, such as `Import came up short`. Press the row to see what the error means, the steps to fix it, and the full error text, with a link to the matching section of [Troubleshooting](/guide/troubleshooting).
 
 With ad removal on, an ad status also appears: **SCANNING**, **DETECTED**, **NO BREAKS**, **CUT**, **DETECT FAILED**, or **CUT FAILED**. See [Ad removal](/guide/ad-removal).
 
 > [!NOTE]<br>
-> A recording still in progress shows as **SKIPPED**. Freetvarr syncs about a minute after TVHeadend finishes the recording, up to ten minutes after the programme ends because of the padding, and that sync imports it.
+> A recording still in progress shows as **Skipped**. Freetvarr syncs about a minute after TVHeadend finishes the recording, up to ten minutes after the programme ends because of the padding, and that sync imports it.
 
 ### Live progress
 
@@ -412,13 +413,13 @@ Press an imported recording that TVHeadend still has, then **Remove from TVHeade
 
 ### Not in TVHeadend
 
-A recording that TVHeadend has deleted shows a **NOT IN TVHEADEND** marker next to its status. Hover over the marker to see when TVHeadend deleted it. The episode is still in your library, so you can play it, scan it for ads, or cut it again.
+To list the recordings that TVHeadend has deleted, set the **TVHeadend** filter to **Not in TVHeadend**. Press a row to see when TVHeadend deleted it, in the **TVHeadend** fact. The episode is still in your library, so you can play it, scan it for ads, or cut it again.
 
-An imported row stays in the list until you clear it. A row that was never imported, such as a **FAILED** or **SKIPPED** row, leaves the list 30 days after the removal. To clear rows, press **Clear N not in TVHeadend** in the toolbar (N is the number of rows), then **Clear from list** in the dialog. The button shows only while some rows are not in TVHeadend. The dialog states the number of rows it clears, across every page and filter. To clear one row, press it, then **Clear from list**, then **Clear from list** in the dialog. Both remove rows from the list only. The episodes stay in Recordings, and the files stay in your library. To remove an episode from Recordings, delete it from its library page. For 10 seconds after a clear, **Undo** puts the rows back.
+An imported row stays in the list until you clear it. A row that was never imported, such as a **Failed** or **Skipped** row, leaves the list 30 days after the removal. To clear rows, press **Clear N not in TVHeadend** in the toolbar (N is the number of rows), then **Clear from list** in the dialog. The button shows only while some rows are not in TVHeadend. The dialog states the number of rows it clears, across every page and filter. To clear one row, press it, then **Clear from list**, then **Clear from list** in the dialog. Both remove rows from the list only. The episodes stay in Recordings, and the files stay in your library. To remove an episode from Recordings, delete it from its library page. For 10 seconds after a clear, **Undo** puts the rows back.
 
 ### Failed rows
 
-To clear a **FAILED**, **SKIPPED**, or **NOT IMPORTED** row, press it, then **Clear from list**, then **Clear from list** in the dialog. TVHeadend keeps the recording. While TVHeadend has it, the next sync adds the row back and decides again whether to import it.
+To clear a **Failed**, **Skipped**, or **Not imported** row, press it, then **Clear from list**, then **Clear from list** in the dialog. TVHeadend keeps the recording. While TVHeadend has it, the next sync adds the row back and decides again whether to import it.
 
 ### Filters and time
 

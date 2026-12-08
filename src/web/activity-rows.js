@@ -87,14 +87,8 @@ export const subjectLinkOf = (subject) => {
 }
 
 export const serverLineOf = (server = {}) => {
-  const parts = []
-  if (Number.isFinite(server.uptimeSeconds)) parts.push({ before: 'Server up ', value: uptimeText(server.uptimeSeconds), after: '' })
-  if (Number.isFinite(server.stalls)) {
-    const worst = server.stalls ? `, worst ${secondsText(server.worstStallMs)}` : ''
-    parts.push({ before: '', value: String(server.stalls), after: ` pause${server.stalls === 1 ? '' : 's'} over ${server.thresholdMs ?? 100} ms${worst}` })
-  }
-  if (server.tuners?.total) parts.push({ before: 'Tuners ', value: `${server.tuners.inUse} of ${server.tuners.total}`, after: ' in use' })
-  return parts
+  if (!server.tuners?.total) return []
+  return [{ before: '', value: `${server.tuners.inUse} of ${server.tuners.total}`, after: ' tuners in use' }]
 }
 
 export const clientLabelOf = (userAgent) => {
@@ -111,14 +105,6 @@ export const durationText = (ms) => {
   const minutes = Math.round(ms / 60_000)
   if (minutes < 60) return `${minutes}m`
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
-}
-
-export const uptimeText = (seconds) => {
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes} m`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 48) return `${hours} h ${minutes % 60} m`
-  return `${Math.floor(hours / 24)} days`
 }
 
 export const triggerText = (trigger) => TRIGGERS[trigger] ?? null
@@ -193,8 +179,6 @@ const laterText = ({ ms, nowMs, timeZone }) => {
 }
 
 const soonText = (ms) => (ms < 60_000 ? 'in under 1m' : `in ${Math.round(ms / 60_000)}m`)
-
-const secondsText = (ms) => `${(Math.round(ms / 100) / 10).toString()} s`
 
 const capitalise = (text) => (text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : '')
 

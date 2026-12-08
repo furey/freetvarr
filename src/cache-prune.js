@@ -3,16 +3,16 @@ import { measureJob } from './event-loop-lag.js'
 import { activity, currentJob } from './activity.js'
 
 export const LOOKUP_CACHE_TABLES = [
-  { table: 'programme_ratings', key: 'lookup_key' },
-  { table: 'programme_credits', key: 'lookup_key' },
-  { table: 'programme_trailers', key: 'lookup_key' },
-  { table: 'artwork_lookups', key: 'lookup_key' },
-  { table: 'show_artwork', key: 'title_key' },
-  { table: 'art_pools', key: 'pool_key' },
-  { table: 'title_genres', key: 'title_key' },
-  { table: 'title_known_as', key: 'title_key' },
-  { table: 'art_resolutions', key: 'resolution_key', expiresColumn: 'resolved_at' },
-  { table: 'programme_picture_stamps', key: 'show_key', expiresColumn: 'changed_at' },
+  { table: 'programme_ratings', key: 'lookup_key', label: 'Ratings' },
+  { table: 'programme_credits', key: 'lookup_key', label: 'Cast and crew' },
+  { table: 'programme_trailers', key: 'lookup_key', label: 'Trailers' },
+  { table: 'artwork_lookups', key: 'lookup_key', label: 'Picture searches' },
+  { table: 'show_artwork', key: 'title_key', label: 'Show pictures' },
+  { table: 'art_pools', key: 'pool_key', label: 'Home pictures' },
+  { table: 'title_genres', key: 'title_key', label: 'Genres' },
+  { table: 'title_known_as', key: 'title_key', label: 'Other titles' },
+  { table: 'art_resolutions', key: 'resolution_key', expiresColumn: 'resolved_at', label: 'Picture choices' },
+  { table: 'programme_picture_stamps', key: 'show_key', expiresColumn: 'changed_at', label: 'Picture changes' },
 ]
 
 export const CACHE_PRUNE_GRACE_MS = 90 * 24 * 60 * 60 * 1000
@@ -26,8 +26,8 @@ export const pruneLookupCaches = async ({
   tables = LOOKUP_CACHE_TABLES,
 } = {}) => {
   const removed = {}
-  for (const { table, key, expiresColumn = 'expires_at' } of tables) {
-    currentJob()?.step(table)
+  for (const { table, key, label = table, expiresColumn = 'expires_at' } of tables) {
+    currentJob()?.step(label)
     removed[table] = await pruneTable({ database, table, key, expiresColumn, before: nowMs - graceMs, maxRows }).catch(() => 0)
   }
   return removed

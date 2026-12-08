@@ -4,6 +4,7 @@ import { fmtBytes } from '/shared/format.js'
 import { fmtTime } from '/shared/time.js'
 import { sentenceCase } from '/sentence-case.js'
 import { RECEPTION_DOC_URL, RECEPTION_LINK_TEXT, RECEPTION_TEXT, receptionOfRow } from '/reception.js'
+import { errorHeadlineOf } from '/recording-error.js'
 
 export const RecordingStatus = {
   props: {
@@ -12,18 +13,23 @@ export const RecordingStatus = {
     inline: Boolean,
   },
   template: `
-    <div :class="['recording-status', { 'recording-status-inline': inline }]">
-      <span :class="['pill-group', inline ? '' : 'stacked']">
-        <span :class="['pill', ctx.libraryStatusOf(recording)]">{{ ctx.statusLabel(ctx.libraryStatusOf(recording)) }}</span>
-        <span v-if="recording.deleted_from_tvh_at" class="pill not-in-tvh-chip">NOT IN TVHEADEND</span>
-      </span>
-      <span v-if="recording.error" class="error-details error-details-text recording-status-error">{{ recording.error }}</span>
+    <div v-if="hasContent" :class="['recording-status', { 'recording-status-inline': inline }]">
+      <span v-if="showsStatus" :class="['recording-state', status]">{{ statusText }}</span>
+      <span v-if="recording.error" class="error-details error-details-text recording-status-error">{{ errorHeadlineOf(recording.error) }}</span>
       <progress-block v-if="ctx.progressPhase(recording) === 'importing'"
         :progress="recording.progress" :caption="ctx.progressCaption(recording)" :bar="true"/>
       <progress-block v-if="ctx.isAdProgress(recording)"
         :progress="recording.progress" :caption="ctx.progressCaption(recording)" :bar="ctx.hasBar(recording)"/>
     </div>
   `,
+  setup(props) {
+    const status = computed(() => props.ctx.libraryStatusOf(props.recording))
+    const showsStatus = computed(() => status.value !== 'done')
+    const statusText = computed(() => sentenceCase(props.ctx.statusLabel(status.value)))
+    const hasContent = computed(() => showsStatus.value || Boolean(props.recording.error)
+      || props.ctx.progressPhase(props.recording) === 'importing' || props.ctx.isAdProgress(props.recording))
+    return { status, showsStatus, statusText, hasContent, errorHeadlineOf }
+  },
 }
 
 export const RecordingDrawer = {
