@@ -187,7 +187,7 @@ TVHeadend finished a recording, but nothing appears in Recordings or in your med
 - **It was recorded with Add to library off.** The recording log row shows **Not imported** and says `Recorded with Add to library off`. Press **Import** on the row to import it.
 - **The Sync button on its row is dimmed.** The series folder or title match is switched off, and syncs skip it. Freetvarr's pages have no switch for this. Freetvarr switches off a title match that it made by itself when the title moves to One-offs ([Library](/guide/recordings#library)); otherwise only a call to Freetvarr's API turns a folder off. Open the row in Settings → RECORDING → [Series rules](/guide/series) or Title matches and press **Save**; saving switches it back on.
 - **The sync hasn't run yet.** Freetvarr syncs about a minute after a recording finishes, and on the **Sync schedule** in Settings → SYSTEM → Schedule (default `Every 30 minutes`). To run one at once, open the **Syncs** tab in Settings → SYSTEM → [Activity](/guide/syncs) and press **Sync now**.
-- **It came in as SKIPPED or PARTIAL.** See the next two sections.
+- **It came in as Skipped or Partial.** See the next two sections.
 
 ## Skipped recordings
 
@@ -217,13 +217,13 @@ If you emptied the folder yourself, or moved the media root without moving the f
 
 ## Replaced recordings
 
-A recording shows `REPLACED` in the recording log when its library file is gone and another file for the same episode is in its place. Freetvarr checks this at every sync and each time Recordings loads.
+A recording shows **Replaced** in the recording log when its library file is gone and another file for the same episode is in its place. Freetvarr checks this at every sync and each time Recordings loads.
 
 The usual cause is [Sonarr](https://sonarr.tv/), an app that downloads TV episodes. When Sonarr and Freetvarr save to the same TV library folder, Sonarr counts Freetvarr's recording as its own file for that episode. When Sonarr downloads a copy its quality profile rates higher, it moves Freetvarr's file to its recycle bin and keeps the download. The INFO panel of the recording names the file that replaced it.
 
 Freetvarr leaves the replacement in place. To keep Freetvarr's recordings, open the series in Sonarr and turn off monitoring for the episodes Freetvarr records. With Sonarr connected ([Sonarr and Radarr](/guide/sonarr-radarr)), the delete dialog in Freetvarr can also delete the downloaded copy through Sonarr.
 
-A recording shows `NOT IN LIBRARY` in the recording log when its file is gone and nothing replaced it. The episode disappears from Recordings, and a show with no episodes left disappears too. Press **Import again** on its recording log row to import the TVHeadend copy again.
+A recording shows **Not in library** in the recording log when its file is gone and nothing replaced it. The episode disappears from Recordings, and a show with no episodes left disappears too. Press **Import again** on its recording log row to import the TVHeadend copy again.
 
 ## Copy files in the library
 

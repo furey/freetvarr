@@ -318,7 +318,8 @@ table.deck-table tbody tr.active {
   color: var(--color-text-2);
 }
 
-.recording-state.importing { color: var(--color-info); }
+.recording-state.importing,
+.recording-state.pending { color: var(--color-info); }
 .recording-state.partial { color: var(--color-warning); }
 .recording-state.failed,
 .recording-state.not_in_library { color: var(--color-live-text); }

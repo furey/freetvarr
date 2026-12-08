@@ -751,9 +751,9 @@ const demoActivity = ({ simNow, active, picks }) => {
     done({ id: 'plex-watch-demo-1', kind: 'plex-watch', title: 'Plex watched sync', minutesAgo: 6, seconds: 1, outcome: 'No changes', trigger: 'library-open' }),
     done({ id: 'for-you-demo-1', kind: 'for-you', title: 'For you rebuild', minutesAgo: LAST_SYNC_AGO_MIN - 2, seconds: 1 }),
     done({ id: 'hero-demo-1', kind: 'hero', title: 'Home hero rebuild', minutesAgo: LAST_SYNC_AGO_MIN - 2, seconds: 1 }),
-    done({ id: 'focus-demo-1', kind: 'focus', title: 'Picture focus', minutesAgo: LAST_SYNC_AGO_MIN - 3, seconds: 2, progress: { done: 6, total: 6, unit: 'pictures' } }),
+    done({ id: 'focus-demo-1', kind: 'focus', title: 'Picture framing', minutesAgo: LAST_SYNC_AGO_MIN - 3, seconds: 2, progress: { done: 6, total: 6, unit: 'pictures' } }),
     done({ id: 'health-demo-1', kind: 'health', title: 'Health checks', minutesAgo: 120, seconds: 2, outcome: '20 passed' }),
-    done({ id: 'ratings-demo-1', kind: 'ratings', title: 'Ratings warm-up', minutesAgo: 45, seconds: 3, trigger: 'schedule' }),
+    done({ id: 'ratings-demo-1', kind: 'ratings', title: 'Ratings lookup', minutesAgo: 45, seconds: 3, trigger: 'schedule' }),
   ]
   const liveChannel = (picks.guide.channels || []).find((c) => c.name === LIVE_DEMO_CHANNEL_NAME) ?? picks.programme.channel
   const liveSession = {
@@ -771,9 +771,9 @@ const demoActivity = ({ simNow, active, picks }) => {
     running: [],
     upNext: [
       { kind: 'sync', title: 'Sync and TV guide refresh', every: 'every 30 minutes', nextAt: at(LAST_SYNC_AGO_MIN - SYNC_INTERVAL_MIN) },
-      { kind: 'ratings', title: 'Ratings warm-up', every: 'every hour', nextAt: at(-15) },
+      { kind: 'ratings', title: 'Ratings lookup', every: 'every hour', nextAt: at(-15) },
       { kind: 'health', title: 'Health checks', every: 'every 3 hours', nextAt: at(-60) },
-      { kind: 'prune', title: 'Cache prune', every: 'every day', nextAt: at(-6 * 60 - 15) },
+      { kind: 'prune', title: 'Show info cleanup', every: 'every day', nextAt: at(-6 * 60 - 15) },
     ],
     recent,
     runningCount: 0,
