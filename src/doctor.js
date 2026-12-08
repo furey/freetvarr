@@ -210,7 +210,7 @@ const LATER_CHECKS = [
       }
       return {
         status: 'fail',
-        detail: `TVHeadend refused ${joinAnd(refused.map((p) => p.path))} (HTTP 403).`,
+        detail: `TVHeadend refused the ${joinAnd(refused.map((p) => p.right))} ${refused.length === 1 ? 'right' : 'rights'}.`,
         fix: `In TVHeadend, open Configuration → Users → Access Entries, edit ${entry}, and tick ${joinAnd(refused.map((p) => p.right))}.`,
       }
     },
@@ -1184,7 +1184,7 @@ const failureFrom = (err) => {
   if (err?.code === 'auth' && err.status === 403) {
     return {
       status: 'skip',
-      detail: `TVHeadend refused ${err.stage} (HTTP 403). Fix the user rights first.`,
+      detail: 'TVHeadend refused this request. Fix the user rights first.',
       doc: RIGHTS_DOC,
     }
   }

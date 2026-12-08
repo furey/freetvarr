@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { diagnoseRecordingError } from '../src/web/recording-error.js'
+import { diagnoseRecordingError, errorHeadlineOf } from '../src/web/recording-error.js'
 
 test('diagnoseRecordingError: names the missing file path', () => {
   const d = diagnoseRecordingError('file not found at /data/rec/Quiz.ts; check the recordings mount')
@@ -53,4 +53,10 @@ test('diagnoseRecordingError: falls back to general steps', () => {
   const d = diagnoseRecordingError('something odd')
   assert.equal(d.title, 'Import error')
   assert.equal(d.error, 'something odd')
+})
+
+test('errorHeadlineOf: keeps the title before a known error and swaps the raw text for its plain title', () => {
+  assert.equal(errorHeadlineOf('NCIS: short copy: on-disk 1200000000 bytes vs TVHeadend 2100000000 bytes (Δ 900000000)'), 'NCIS: Import came up short')
+  assert.equal(errorHeadlineOf('TVHeadend did not answer'), 'TVHeadend did not answer')
+  assert.equal(errorHeadlineOf(), '')
 })

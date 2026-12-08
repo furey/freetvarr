@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   clientLabelOf, durationText, startedByText, jobRowOf, recordingRowOf, serverLineOf, sessionRowOf, subjectFactsOf, subjectLineOf, subjectLinkOf,
-  triggerText, upNextRowOf, uptimeText,
+  triggerText, upNextRowOf,
 } from '../src/web/activity-rows.js'
 
 const timeZone = 'Australia/Sydney'
@@ -98,24 +98,22 @@ test('up next shows minutes when soon and a clock time otherwise', () => {
   const soon = upNextRowOf({ plan: { kind: 'hero', title: 'Home hero rebuild', every: 'every 5 minutes', nextAt: at('21:44') }, nowMs: at('21:41'), timeZone })
   assert.equal(soon.side, 'in 3m')
   assert.equal(soon.sub, 'Every 5 minutes')
-  const later = upNextRowOf({ plan: { kind: 'prune', title: 'Cache prune', every: 'every day', nextAt: at('23:58') + 14 * 60_000 }, nowMs: at('21:41'), timeZone })
+  const later = upNextRowOf({ plan: { kind: 'prune', title: 'Show info cleanup', every: 'every day', nextAt: at('23:58') + 14 * 60_000 }, nowMs: at('21:41'), timeZone })
   assert.equal(later.side, 'tomorrow 12:12am')
-  const tonight = upNextRowOf({ plan: { kind: 'prune', title: 'Cache prune', every: 'every day', nextAt: at('23:30') }, nowMs: at('21:41'), timeZone })
+  const tonight = upNextRowOf({ plan: { kind: 'prune', title: 'Show info cleanup', every: 'every day', nextAt: at('23:30') }, nowMs: at('21:41'), timeZone })
   assert.equal(tonight.side, '11:30pm')
 })
 
-test('the server line reads uptime, pauses, and tuners', () => {
-  const parts = serverLineOf({ uptimeSeconds: 6 * 3600 + 8 * 60, stalls: 66, worstStallMs: 8100, thresholdMs: 100, tuners: { inUse: 2, total: 2 } })
-  assert.equal(parts.map((part) => `${part.before}${part.value}${part.after}`).join(' · '),
-    'Server up 6 h 8 m · 66 pauses over 100 ms, worst 8.1 s · Tuners 2 of 2 in use')
+test('the server line shows only the tuners in use', () => {
+  const parts = serverLineOf({ uptimeSeconds: 6 * 3600 + 8 * 60, stalls: 66, worstStallMs: 8100, thresholdMs: 100, tuners: { inUse: 2, total: 4 } })
+  assert.equal(parts.map((part) => `${part.before}${part.value}${part.after}`).join(' · '), '2 of 4 tuners in use')
   assert.deepEqual(serverLineOf({}), [])
-  assert.equal(serverLineOf({ stalls: 0, thresholdMs: 100 })[0].after, ' pauses over 100 ms')
+  assert.deepEqual(serverLineOf({ uptimeSeconds: 60, stalls: 3 }), [])
 })
 
 test('small formatters', () => {
   assert.equal(durationText(30_000), 'under 1m')
   assert.equal(durationText(70 * 60_000), '1h 10m')
-  assert.equal(uptimeText(3 * 86400), '3 days')
   assert.equal(triggerText('recording-finished'), 'after a recording')
   assert.equal(triggerText(null), null)
   assert.equal(triggerText('cron'), null)
