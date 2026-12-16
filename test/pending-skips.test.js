@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { entriesToSkip, matchesPendingSkip, splitPendingSkips } from '../src/pending-skips.js'
+import { entriesToSkip, matchesPendingSkip, skipsAwaitingEntry, splitPendingSkips } from '../src/pending-skips.js'
 
 const START = Date.UTC(2026, 9, 28, 1, 0, 0)
 
@@ -58,4 +58,22 @@ test('splitPendingSkips: moves a skipped expected episode out of upcoming', () =
   const { upcoming, skipped } = splitPendingSkips({ upcoming: [timer, expected], pendingSkips: [skip] })
   assert.deepEqual(upcoming, [timer])
   assert.deepEqual(skipped, [{ ...expected, skipped: true }])
+})
+
+const episodeSkip = { ...skip, season: 2, episode: 9, episodeTitle: 'Thanksgiving' }
+
+test('matchesPendingSkip: the same episode matches after the guide gives it a new id and moves it', () => {
+  const moved = (extra) => entry({ programId: '999', startDate: START + 25 * 60_000, ...extra })
+  assert.equal(matchesPendingSkip({ skip: episodeSkip, entry: moved({ season: 2, episode: 9 }) }), true)
+  assert.equal(matchesPendingSkip({ skip: episodeSkip, entry: moved({ episodeTitle: 'thanksgiving' }) }), true)
+  assert.equal(matchesPendingSkip({ skip: episodeSkip, entry: moved({ season: 2, episode: 10 }) }), false)
+  assert.equal(matchesPendingSkip({ skip: episodeSkip, entry: moved({}) }), false)
+  assert.equal(matchesPendingSkip({ skip: episodeSkip, entry: moved({ season: 2, episode: 9, channelId: 'seven' }) }), false)
+  assert.equal(matchesPendingSkip({ skip: episodeSkip, entry: entry({ programId: '999', startDate: START + 13 * 3_600_000, season: 2, episode: 9 }) }), false)
+})
+
+test('skipsAwaitingEntry: drops skips that a disabled TVHeadend entry already holds', () => {
+  const other = { ...skip, programId: '2', startDate: START + 7_200_000 }
+  const entries = [entry({ enabled: false }), entry({ uuid: 'u2', programId: '2', startDate: START + 7_200_000 })]
+  assert.deepEqual(skipsAwaitingEntry({ pendingSkips: [skip, other], entries }), [other])
 })

@@ -15,6 +15,24 @@ export const addPendingSkip = (entry) =>
 export const removePendingSkip = async (programId) =>
   (await db('pending_skips').where({ program_id: String(programId) }).delete()) > 0
 
+export const removePendingSkipsFor = async ({ programId, entry = null, nowMs = Date.now() }) => {
+  const ids = (await listPendingSkips({ nowMs }))
+    .filter((skip) => String(skip.programId) === String(programId) || (entry && matchesPendingSkip({ skip, entry })))
+    .map((skip) => skip.programId)
+  if (ids.length === 0) return false
+  await db('pending_skips').whereIn('program_id', ids).delete()
+  return true
+}
+
+export const rekeyPendingSkip = ({ skip, entry }) => db.transaction(async (trx) => {
+  await trx('pending_skips').where({ program_id: String(skip.programId) }).delete()
+  await trx('pending_skips').insert(rowOfEntry({ ...entry, ...episodeOf(skip), ...withoutBlanks(episodeOf(entry)) }))
+    .onConflict('program_id').merge()
+})
+
+export const skipsAwaitingEntry = ({ pendingSkips = [], entries = [] }) => pendingSkips
+  .filter((skip) => !entries.some((entry) => entry.enabled === false && matchesPendingSkip({ skip, entry })))
+
 export const matchesPendingSkip = ({ skip, entry }) =>
   isSameEvent({ skip, entry }) || isSameAiring({ skip, entry })
 
@@ -55,7 +73,30 @@ const isSameEvent = ({ skip, entry }) =>
 const isSameAiring = ({ skip, entry }) =>
   String(skip.channelId) === String(entry.channelId)
   && titleKey(skip.name) === titleKey(entry.name)
-  && startGap({ skip, entry }) <= SIMULCAST_START_TOLERANCE_MS
+  && startGap({ skip, entry }) <= (isSameEpisode({ skip, entry }) ? MOVED_EPISODE_WINDOW_MS : SIMULCAST_START_TOLERANCE_MS)
+
+const MOVED_EPISODE_WINDOW_MS = 12 * 60 * 60 * 1000
+
+const isSameEpisode = ({ skip, entry }) => {
+  const a = episodeOf(skip)
+  const b = episodeOf(entry)
+  if (a.episodeUri && b.episodeUri) return a.episodeUri === b.episodeUri
+  if (hasNumbers(a) && hasNumbers(b)) return a.season === b.season && a.episode === b.episode
+  return Boolean(a.episodeTitle) && titleKey(a.episodeTitle) === titleKey(b.episodeTitle)
+}
+
+const hasNumbers = ({ season, episode }) => season != null && episode != null
+
+const episodeOf = (item) => ({
+  season: numberOrNull(item?.season),
+  episode: numberOrNull(item?.episode ?? item?.episodeNo),
+  episodeTitle: item?.episodeTitle || null,
+  episodeUri: item?.episodeUri || null,
+})
+
+const withoutBlanks = (fields) => Object.fromEntries(Object.entries(fields).filter(([, value]) => value != null))
+
+const numberOrNull = (value) => (value == null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value))
 
 const startGap = ({ skip, entry }) => Math.abs(Number(skip.startDate) - Number(entry.startDate))
 
@@ -68,6 +109,10 @@ const rowOfEntry = (entry) => ({
   start_ms: Number(entry.startDate),
   end_ms: Number(entry.endDate),
   created_at: Date.now(),
+  season: numberOrNull(entry.season),
+  episode: numberOrNull(entry.episode ?? entry.episodeNo),
+  episode_title: entry.episodeTitle || null,
+  episode_uri: entry.episodeUri || null,
 })
 
 const pendingSkipOfRow = (row) => ({
@@ -76,4 +121,8 @@ const pendingSkipOfRow = (row) => ({
   name: row.title,
   startDate: Number(row.start_ms),
   endDate: Number(row.end_ms),
+  season: numberOrNull(row.season),
+  episode: numberOrNull(row.episode),
+  episodeTitle: row.episode_title || null,
+  episodeUri: row.episode_uri || null,
 })

@@ -1,4 +1,4 @@
-import { test, after } from 'node:test'
+import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -9,6 +9,9 @@ process.env.DB_PATH = path.join(tmpDir, 'state.db')
 
 const { db } = await import('../src/db.js')
 const { withPendingSkipsApplied } = await import('../src/epg.js')
+const { addPendingSkip, listPendingSkips, rekeyPendingSkip, removePendingSkipsFor } = await import('../src/pending-skips.js')
+
+before(() => db.migrate.latest())
 
 after(async () => {
   await db.destroy()
@@ -33,7 +36,7 @@ test('withPendingSkipsApplied: one failed save keeps that skip and still applies
   const failing = skipOf('1', START)
   const working = skipOf('2', START + 3_600_000)
   const state = { futureRecordings: [entryOf('u1', failing), entryOf('u2', working)], repeatRecordings: [] }
-  const forgotten = []
+  const kept = []
   const reloaded = { futureRecordings: [], repeatRecordings: [], reloaded: true }
   const result = await withPendingSkipsApplied({
     state,
@@ -41,12 +44,12 @@ test('withPendingSkipsApplied: one failed save keeps that skip and still applies
     skipEntry: async ({ uuid }) => {
       if (uuid === 'u1') throw new Error('idnode/save failed')
     },
-    forgetSkip: async (programId) => { forgotten.push(programId) },
+    keepSkip: async ({ skip }) => { kept.push(skip.programId) },
     reloadState: async () => reloaded,
   })
   assert.equal(result.state, reloaded)
   assert.deepEqual(result.pendingSkips, [failing])
-  assert.deepEqual(forgotten, ['2'])
+  assert.deepEqual(kept, ['2'])
 })
 
 test('withPendingSkipsApplied: when every save fails, the loaded state comes back unchanged', async () => {
@@ -56,9 +59,48 @@ test('withPendingSkipsApplied: when every save fails, the loaded state comes bac
     state,
     pendingSkips: [failing],
     skipEntry: async () => { throw new Error('offline') },
-    forgetSkip: async () => assert.fail('a failed skip is kept'),
+    keepSkip: async () => assert.fail('a failed skip is not moved'),
     reloadState: async () => assert.fail('no reload when nothing changed'),
   })
   assert.equal(result.state, state)
   assert.deepEqual(result.pendingSkips, [failing])
+})
+
+const episodeSkipOf = (programId, startDate) => ({ ...skipOf(programId, startDate), name: 'Bull', season: 2, episode: 9, episodeTitle: 'Thanksgiving' })
+
+test('withPendingSkipsApplied: re-skips an entry that TVHeadend re-created with a new id and a moved start', async () => {
+  const skip = episodeSkipOf('old', START)
+  const recreated = { ...entryOf('u-new', skip), programId: 'new', startDate: START + 10 * 60_000, season: 2, episode: 9 }
+  const skipped = []
+  const moved = []
+  await withPendingSkipsApplied({
+    state: { futureRecordings: [recreated], repeatRecordings: [] },
+    pendingSkips: [skip],
+    skipEntry: async ({ uuid }) => { skipped.push(uuid) },
+    keepSkip: async ({ skip: s, entry }) => { moved.push([s.programId, entry.programId]) },
+    reloadState: async () => ({ futureRecordings: [], repeatRecordings: [] }),
+  })
+  assert.deepEqual(skipped, ['u-new'])
+  assert.deepEqual(moved, [['old', 'new']])
+})
+
+test('rekeyPendingSkip: moves the stored skip to the new entry and keeps its episode', async () => {
+  const skip = episodeSkipOf('r-old', START)
+  await addPendingSkip(skip)
+  const entry = { programId: 'r-new', channelId: 'nine', name: 'Bull', startDate: START + 600_000, endDate: START + 4_200_000 }
+  await rekeyPendingSkip({ skip, entry })
+  const stored = (await listPendingSkips({ nowMs: START - 1 })).filter((s) => s.programId.startsWith('r-'))
+  assert.deepEqual(stored.map((s) => [s.programId, s.startDate, s.endDate, s.season, s.episode, s.episodeTitle]), [
+    ['r-new', START + 600_000, START + 4_200_000, 2, 9, 'Thanksgiving'],
+  ])
+})
+
+test('removePendingSkipsFor: record again clears a skip stored under an older id', async () => {
+  const skip = episodeSkipOf('x-old', START)
+  await addPendingSkip(skip)
+  const entry = { programId: 'x-new', channelId: 'nine', name: 'Bull', startDate: START + 20 * 60_000, season: 2, episode: 9, enabled: false }
+  assert.equal(await removePendingSkipsFor({ programId: 'x-new', entry, nowMs: START - 1 }), true)
+  const left = (await listPendingSkips({ nowMs: START - 1 })).filter((s) => s.programId.startsWith('x-'))
+  assert.deepEqual(left, [])
+  assert.equal(await removePendingSkipsFor({ programId: 'x-new', entry, nowMs: START - 1 }), false)
 })
