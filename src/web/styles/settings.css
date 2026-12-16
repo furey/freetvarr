@@ -258,6 +258,23 @@
   }
 }
 
+@media (max-width: 767px) {
+  .settings-nav-group,
+  .settings-search-empty,
+  .settings-content :is(.settings-group-head, .settings-note, .health-progress, .health-checks-summary, .guide-settings-lead, .suggestions-subgroup) {
+    margin-inline: 0;
+  }
+
+  .settings-content .sync-list,
+  .settings-content .list-row.sync-card .drawer-card {
+    margin-inline: 0;
+  }
+
+  .settings-content .sync-list .sync-line {
+    padding-inline: 0;
+  }
+}
+
 @media (min-width: 768px) and (min-height: 501px) {
   .settings-shell {
     display: grid;
@@ -1531,6 +1548,12 @@ a.settings-row-link:hover {
   cursor: default;
 }
 
+@media (max-width: 767px) {
+  .settings-content .activity-row .drawer-card.activity-drawer {
+    background: transparent;
+  }
+}
+
 .activity-detail-label {
   margin: 0 0 8px;
   color: var(--color-text-3);
@@ -1618,7 +1641,7 @@ a.settings-row-link:hover {
 @media (max-width: 767px) {
   .activity-row {
     align-items: start;
-    padding: 12px 14px;
+    padding: 12px var(--gutter);
   }
 
   .activity-row > .activity-icon {

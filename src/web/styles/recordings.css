@@ -287,6 +287,12 @@
   cursor: default;
 }
 
+@media (max-width: 767px) {
+  .app-content .show-rule {
+    width: calc(100% + var(--gutter) * 2);
+  }
+}
+
 @media (hover: hover) {
   button.show-rule:hover {
     background: var(--color-surface-2);

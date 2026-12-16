@@ -46,6 +46,17 @@
   padding: 12px;
 }
 
+@media (max-width: 767px) {
+  .app-content .scheduled-card.is-top,
+  .app-content .scheduled-row {
+    padding-inline: var(--gutter);
+  }
+
+  .app-content .scheduled-meta {
+    text-wrap: pretty;
+  }
+}
+
 .scheduled-card-head {
   display: flex;
   align-items: baseline;
