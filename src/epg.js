@@ -100,6 +100,8 @@ import {
   removePendingSkipsFor,
   rekeyPendingSkip,
   skipsAwaitingEntry,
+  skipsHeldByEntries,
+  isStaleSkip,
   splitPendingSkips,
 } from './pending-skips.js'
 import { dvrAiringMatchOf, dvrAiringsOf } from './repeat-match.js'
@@ -634,11 +636,30 @@ export const invalidateRecordingState = () => {
 export const recordProgram = async (args) => {
   try {
     const skippedEntry = await findSkippedEntry(args.programId).catch(() => null)
-    const skipRemoved = await removePendingSkipsFor({ programId: args.programId, entry: skippedEntry })
+    const matchEntry = skippedEntry || (await guideEntryOf(args).catch(() => null))
+    const skipRemoved = await removePendingSkipsFor({ programId: args.programId, entry: matchEntry })
     if (skipRemoved && !skippedEntry) return { ok: true, programId: args.programId, pendingSkipRemoved: true }
     return await scheduleRecording(args)
   } finally {
     invalidateRecordingState()
+  }
+}
+
+const guideEntryOf = async ({ programId, channelId }) => {
+  const guide = await getCachedGuide()
+  const programme = (guide?.programsByChannel?.[String(channelId)] || [])
+    .find((p) => String(p.program_id) === String(programId))
+  if (!programme) return null
+  return {
+    programId: programme.program_id,
+    channelId,
+    name: programme.title,
+    startDate: programme.start,
+    endDate: programme.end,
+    season: programme.series_no ?? null,
+    episodeNo: programme.episode_no ?? null,
+    episodeTitle: programme.episode_title || null,
+    episodeUri: programme.episode_uri || null,
   }
 }
 
@@ -681,7 +702,10 @@ export const withPendingSkipsApplied = async ({
   keepSkip = rekeyPendingSkip,
   reloadState = getState,
 }) => {
-  const due = entriesToSkip({ entries: [...state.futureRecordings, ...state.repeatRecordings], pendingSkips })
+  const upcomingEntries = state.upcomingEntries || []
+  await refreshHeldSkips({ pendingSkips, entries: upcomingEntries, keepSkip })
+  const waiting = skipsAwaitingEntry({ pendingSkips, entries: upcomingEntries })
+  const due = entriesToSkip({ entries: [...state.futureRecordings, ...state.repeatRecordings], pendingSkips: waiting })
   if (due.length === 0) return { state, pendingSkips }
   const appliedIds = new Set()
   for (const { entry, skip } of due) {
@@ -711,6 +735,13 @@ const skippedRepeat = async ({ entry, skipEntry }) => {
   }
   console.log(`[epg] skipped a repeat of "${entry.name}" at ${new Date(entry.startDate).toISOString()}`)
   return true
+}
+
+const refreshHeldSkips = async ({ pendingSkips, entries, keepSkip }) => {
+  const stale = skipsHeldByEntries({ pendingSkips, entries }).filter(isStaleSkip)
+  for (const held of stale) {
+    await keepSkip(held).catch((err) => console.warn(`[epg] saved skip not moved to the new entry: ${err.message}`))
+  }
 }
 
 const appliedSkip = async ({ entry, skip, skipEntry, keepSkip }) => {

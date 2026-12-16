@@ -15,6 +15,7 @@ const entry = (extra = {}) => ({
   startDate: START,
   enabled: true,
   schedStatus: 'scheduled',
+  autorecId: 'rule-1',
   ...extra,
 })
 
@@ -47,6 +48,7 @@ test('entriesToSkip: picks only enabled entries still waiting to record', () => 
     entry({ uuid: 'u2', enabled: false }),
     entry({ uuid: 'u3', schedStatus: 'recording' }),
     entry({ uuid: 'u4', channelId: 'seven' }),
+    entry({ uuid: 'u5', autorecId: null }),
   ]
   assert.deepEqual(entriesToSkip({ entries, pendingSkips: [skip] }).map(({ entry: e }) => e.uuid), ['u1'])
   assert.deepEqual(entriesToSkip({ entries, pendingSkips: [] }), [])
@@ -76,4 +78,11 @@ test('skipsAwaitingEntry: drops skips that a disabled TVHeadend entry already ho
   const other = { ...skip, programId: '2', startDate: START + 7_200_000 }
   const entries = [entry({ enabled: false }), entry({ uuid: 'u2', programId: '2', startDate: START + 7_200_000 })]
   assert.deepEqual(skipsAwaitingEntry({ pendingSkips: [skip, other], entries }), [other])
+})
+
+test('entriesToSkip: a skip that a disabled entry holds leaves a later airing of the same episode alone', () => {
+  const original = entry({ uuid: 'u1', enabled: false, season: 2, episode: 9 })
+  const encore = entry({ uuid: 'u2', programId: '777', startDate: START + 3 * 3_600_000, season: 2, episode: 9 })
+  const waiting = skipsAwaitingEntry({ pendingSkips: [episodeSkip], entries: [original, encore] })
+  assert.deepEqual(entriesToSkip({ entries: [original, encore], pendingSkips: waiting }), [])
 })

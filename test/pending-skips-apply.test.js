@@ -30,6 +30,7 @@ const entryOf = (uuid, skip) => ({
   startDate: skip.startDate,
   enabled: true,
   schedStatus: 'scheduled',
+  autorecId: 'rule-1',
 })
 
 test('withPendingSkipsApplied: one failed save keeps that skip and still applies the others', async () => {
@@ -103,4 +104,18 @@ test('removePendingSkipsFor: record again clears a skip stored under an older id
   const left = (await listPendingSkips({ nowMs: START - 1 })).filter((s) => s.programId.startsWith('x-'))
   assert.deepEqual(left, [])
   assert.equal(await removePendingSkipsFor({ programId: 'x-new', entry, nowMs: START - 1 }), false)
+})
+
+test('withPendingSkipsApplied: moves a held skip to its entry when the guide moved it in place', async () => {
+  const skip = episodeSkipOf('h-old', START)
+  const held = { ...entryOf('u-held', skip), programId: 'h-new', startDate: START + 15 * 60_000, endDate: START + 75 * 60_000, enabled: false, season: 2, episode: 9 }
+  const moved = []
+  await withPendingSkipsApplied({
+    state: { futureRecordings: [], repeatRecordings: [], upcomingEntries: [held] },
+    pendingSkips: [skip],
+    skipEntry: async () => assert.fail('a held skip needs no new save'),
+    keepSkip: async ({ skip: s, entry }) => { moved.push([s.programId, entry.programId]) },
+    reloadState: async () => assert.fail('no reload when nothing was skipped'),
+  })
+  assert.deepEqual(moved, [['h-old', 'h-new']])
 })

@@ -30,8 +30,22 @@ export const rekeyPendingSkip = ({ skip, entry }) => db.transaction(async (trx) 
     .onConflict('program_id').merge()
 })
 
-export const skipsAwaitingEntry = ({ pendingSkips = [], entries = [] }) => pendingSkips
-  .filter((skip) => !entries.some((entry) => entry.enabled === false && matchesPendingSkip({ skip, entry })))
+export const skipsAwaitingEntry = ({ pendingSkips = [], entries = [] }) => {
+  const held = new Set(skipsHeldByEntries({ pendingSkips, entries }).map(({ skip }) => skip))
+  return pendingSkips.filter((skip) => !held.has(skip))
+}
+
+export const skipsHeldByEntries = ({ pendingSkips = [], entries = [] }) => {
+  const disabled = entries.filter((entry) => entry.enabled === false)
+  return pendingSkips
+    .map((skip) => ({ skip, entry: disabled.find((e) => isSameEvent({ skip, entry: e })) || nearestAiringOf({ skip, entries: disabled }) }))
+    .filter(({ entry }) => entry)
+}
+
+export const isStaleSkip = ({ skip, entry }) =>
+  String(skip.programId) !== String(entry.programId)
+  || Number(skip.startDate) !== Number(entry.startDate)
+  || Number(skip.endDate) !== Number(entry.endDate)
 
 export const matchesPendingSkip = ({ skip, entry }) =>
   isSameEvent({ skip, entry }) || isSameAiring({ skip, entry })
@@ -49,7 +63,7 @@ export const splitPendingSkips = ({ upcoming = [], pendingSkips = [] }) => {
 }
 
 export const entriesToSkip = ({ entries = [], pendingSkips = [] }) => {
-  const waiting = entries.filter((entry) => entry.enabled !== false && entry.schedStatus === 'scheduled')
+  const waiting = entries.filter((entry) => entry.enabled !== false && entry.schedStatus === 'scheduled' && entry.autorecId)
   const held = skipsByEntry({ entries: waiting, pendingSkips })
   return waiting.filter((entry) => held.has(entry)).map((entry) => ({ entry, skip: held.get(entry) }))
 }
