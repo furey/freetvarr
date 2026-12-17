@@ -93,7 +93,7 @@ The facts below come from Fetch's [levy FAQ](https://main.fetchtv.com.au/gen-3-e
 - **Credit if you upgrade**: if you buy a new Fetch box or start an eligible subscription within 30 days of the levy charge, Fetch credits the full levy to your account. There is no credit after 30 days, or while the account is suspended.
 - **What it buys**: service until at least `30 June 2028`. Fetch makes no promise after that. Members report that some Fetch support replies give "at least 31 October 2027" instead, so check the date in your own Fetch email or account.
 - **Free trials**: levy payers can claim one month of the Ultimate Pack and Movie Box at `$0`. Each trial continues at the full monthly price unless you cancel it before the month ends.
-- **If you did nothing**: Fetch suspends the box from `1 December 2026`. A box is also suspended when you opted in but the levy payment failed; Fetch emails how to update your card or pay through a link. If you still take no action, Fetch deactivates the box permanently; Fetch gives no date for this. A deactivated Mighty loses its recordings for good.
+- **If you did nothing**: Fetch suspends the box from `1 December 2026`. A box is also suspended when you opted in but the levy payment failed; Fetch emails how to update your card or pay through a link. If you still take no action, Fetch deactivates the box permanently; Fetch gives no date for this. A deactivated box no longer lists its recordings in the Fetch software ([Switching over](#switching-over) has what the author found on a cancelled Mighty).
 - **Restoring a suspended box**: Fetch's [Account Suspended page](https://main.fetchtv.com.au/fetch-extended-service-levy-account-suspended) gives two ways back, and the FAQ says recordings come back with the account:
   - Opt in to the levy with the same [opt-in form](https://main.fetchtv.com.au/extended-service-levy-opt-in). Fetch emails a secure payment link for the `$29.99`, and service comes back on its own once you pay.
   - Or take a new Fetch box (with a loyalty discount) or an eligible subscription from `$3.99` a month. Fetch says this way can take some time.
@@ -113,7 +113,7 @@ Fetch's own offer is a new Fetch box, which needs a Fetch Access subscription at
 </div>
 
 > [!WARNING]<br>
-> Save your recordings before you cancel. If Fetch has suspended the box and it lists no recordings, recover the account first, then save them before Fetch deactivates the box. Once you cancel, they are out of reach for good, even though they stay on the drive. [Saving your Fetch recordings](#saving-your-fetch-recordings) takes an afternoon; do it before you cancel.
+> Save your recordings before you cancel. If Fetch has suspended the box and it lists no recordings, recover the account first, then save them before Fetch deactivates the box. Once you cancel, the Fetch software no longer lists them, although they stay on the drive. On a Mighty, [Freetvbox](#keep-your-fetch-box-install-freetvbox) can still bring free-to-air recordings across after you cancel; on other boxes, the author knows of no way to reach them. [Saving your Fetch recordings](#saving-your-fetch-recordings) takes an afternoon; do it before you cancel.
 
 <a id="two-paths"></a>
 
@@ -232,7 +232,7 @@ An hour of HD free-to-air takes about `3–6GB` on disk, and SD about half that.
 
 With [Freetvbox](#keep-your-fetch-box-install-freetvbox), your recordings stay on the box: its installer offers to bring them in. The steps below are for people who leave the box behind.
 
-Save your recordings before you cancel. After that, you cannot reach them; see [Switching over](#switching-over) for what the author tested on a cancelled Mighty. If Fetch has suspended the box and the steps below find no recordings, recover the account first ([The levy](#the-levy)).
+Save your recordings before you cancel. After that, the Fetch software no longer lists them; see [Switching over](#switching-over) for what the author tested on a cancelled Mighty. If Fetch has suspended the box and the steps below find no recordings, recover the account first ([The levy](#the-levy)).
 
 <!-- markdownlint-disable-next-line MD033 -->
 <YouTubeVideo id="cCP5A1czJes" title="Fetch My Recordings: Save your Fetch TV recordings from your Fetch TV box" duration="2:40" />
@@ -560,13 +560,13 @@ For Path 1 or Path 2, do these in order. The times are for someone doing it the 
 
 After you cancel, signing in to the Fetch account shows "User is disabled". The box itself restarts at Fetch's setup screen ("System is ready. Please continue to setup your Fetch Box.") and lists no recordings on the network, so Fetch My Recordings and `fetchtv` find none. **Continue** leads to "Enter your Activation Code", which a cancelled account cannot supply.
 
-Cancelling does not wipe a Mighty. On the author's cancelled Mighty, the hard drive still held all 241 recordings, but they are out of reach. The box encrypts each recording on its drive, free-to-air included. It decrypts a recording only while it plays it or sends it over the network.
+Cancelling does not wipe a Mighty. On the author's cancelled Mighty, the hard drive still held all 241 recordings. The Fetch software does not list them, but the free-to-air recordings on the drive are not encrypted: they are ordinary MPEG transport stream files (H.264 video, AC-3 audio). Recordings of Fetch subscription channels were not tested and may be encrypted.
 
 Some advice online says to take the drive out and copy the recordings off it. That does not work for a Mighty: the files copy, but the author's free-to-air copies showed only green blocks in a player.
 
-The author also tested the box with no internet connection, so it could not check with Fetch, and with its drive back in place. It still listed no recordings. The author's cancelled Mighty now runs [Freetvbox](#keep-your-fetch-box-install-freetvbox), which replaces the Fetch software, so the box works again as a free-to-air TV box and recorder.
+The author also tested the box with no internet connection, so it could not check with Fetch, and with its drive back in place. It still listed no recordings. The author's cancelled Mighty now runs [Freetvbox](#keep-your-fetch-box-install-freetvbox), which replaces the Fetch software, so the box works again as a free-to-air TV box and recorder. Its installer brought the free-to-air recordings across with their titles, episode numbers, and dates, and they play. The box needed no active Fetch subscription for this.
 
-If Fetch has only suspended your box, ask Fetch to restore it, then save your recordings straight away. After you cancel, the author knows of no supported way to get them back, so do not open the box expecting to.
+If Fetch has only suspended your box, ask Fetch to restore it, then save your recordings straight away. After you cancel, Freetvbox is the only way the author knows to get them back, and it runs only on a Mighty. Do not factory reset the box first: Fetch's manual says a factory reset deletes the recordings.
 
 The cancelled box also keeps your Wi-Fi network name and password, and joins your Wi-Fi each time it starts. Its drive also holds your recording history. If the box leaves your home, change your Wi-Fi password, and keep or destroy the Mighty's hard drive.
 
