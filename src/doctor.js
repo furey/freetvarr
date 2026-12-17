@@ -90,10 +90,11 @@ export const runDoctor = async ({ now = Date.now(), timeoutMs = DEFAULT_TIMEOUT_
   const merged = { ...defaultDeps(), ...deps }
   const ctx = { deps: merged, now, timeoutMs, settings: await merged.settings() }
   ctx.read = memoiseReads({ read: merged.tvhRead, conn: () => ctx.conn })
+  const boxProbe = merged.connection().then(merged.freetvbox).catch(() => NO_BOX)
   const reach = await runCheck({ spec: TVH_REACH, ctx })
   const auth = ctx.tvhAnswered ? await runCheck({ spec: TVH_AUTH, ctx }) : skipped(TVH_AUTH)
   ctx.tvhReady = isHealthy(reach) && isHealthy(auth)
-  ctx.box = ctx.tvhAnswered ? await merged.freetvbox(ctx.conn).catch(() => NO_BOX) : NO_BOX
+  ctx.box = ctx.tvhAnswered ? await boxProbe : NO_BOX
   const rest = await Promise.all(LATER_CHECKS.map((spec) => laterCheck({ spec, ctx })))
   const checks = [reach, auth, ...rest].filter((check) => check.status !== HIDDEN)
   return {

@@ -13,11 +13,12 @@ import { sameOrigin } from './url-binding.js'
 import { sourceImageTypeOf } from './raster-type.js'
 import {
   boxInputsOf,
-  boxMuxIdentitiesOf,
   boxServicesOf,
   boxSubscriptionsOf,
   freetvboxViewOf,
+  FREETVBOX_UNAVAILABLE,
   isFreetvbox,
+  peekFreetvbox,
   readBoxServices,
   readBoxTuners,
   readFreetvbox,
@@ -35,8 +36,7 @@ export class TvheadendError extends Error {
 
 export const testConnection = async ({ url, username, password, persist = true } = {}) => {
   const conn = await resolveConnection({ url, username, password })
-  const info = await apiGet('serverinfo', {}, conn)
-  const box = await readFreetvbox(conn, { fresh: true })
+  const [info, box] = await Promise.all([apiGet('serverinfo', {}, conn), readFreetvbox(conn, { fresh: true })])
   const [channels, inputs, services] = await Promise.all([
     listChannels(conn),
     listInputs(conn).catch(() => []),
@@ -708,10 +708,16 @@ export const listChannelTriplets = async ({ channels = [], conn } = {}) => {
   return new Map(channels.map((channel) => [String(channel.id), [...new Set((channel.serviceIds || [])
     .map((id) => services.get(id))
     .filter((service) => service && service.enabled !== false)
-    .map((service) => dvbTripletOf({ ...muxes.get(service.muxId), sid: service.sid }))
+    .map((service) => dvbTripletOf(serviceIdentityOf({ service, mux: muxes.get(service.muxId) })))
     .filter(Boolean)
     .flatMap(withServiceKey))]]))
 }
+
+const serviceIdentityOf = ({ service, mux }) => ({
+  onid: service.onid ?? mux?.onid,
+  tsid: service.tsid ?? mux?.tsid,
+  sid: service.sid,
+})
 
 export const serviceKeyOf = (triplet) => {
   const [onid, , sid] = String(triplet).split(':')
@@ -766,8 +772,7 @@ const listMuxKinds = async (conn) => {
 const AERIAL_MUX = { iptv: false }
 
 const listMuxIdentities = async (conn) => {
-  const box = await readBoxServices(conn)
-  if (box) return boxMuxIdentitiesOf(box)
+  if (await readBoxServices(conn)) return new Map()
   const body = await apiGet('mpegts/mux/grid', { limit: 10000 }, conn)
   return new Map((body?.entries || []).map((m) => [m.uuid, { onid: m.onid, tsid: m.tsid }]))
 }
@@ -777,10 +782,13 @@ export const muxDisplayName = ({ multiplex, network }) =>
 
 export const getChannelServiceInfo = async ({ serviceId, conn } = {}) => {
   const c = conn || (await resolveConnection())
-  const muxes = await listServiceMuxes(c)
+  const [muxes, body] = await Promise.all([
+    listServiceMuxes(c),
+    peekFreetvbox(c)?.box ? null : apiGet('service/streams', { uuid: serviceId }, c).catch((failed) => ({ failed })),
+  ])
   const boxStreams = muxes.get(serviceId)?.streams
   if (boxStreams) return { serviceId, ...muxes.get(serviceId), streams: boxStreams }
-  const body = await apiGet('service/streams', { uuid: serviceId }, c)
+  if (!body || body.failed) throw body?.failed ?? new TvheadendError('TVHeadend did not list the streams.', { stage: 'service/streams' })
   return {
     serviceId,
     ...(muxes.get(serviceId) || { muxId: null, muxName: null }),
@@ -800,10 +808,13 @@ export const normaliseServiceStreams = (streams = []) =>
     }))
 
 export const getDefaultLanguages = async (conn) => {
+  if (languagesCache) return languagesCache
   const c = conn || (await resolveConnection())
   const box = await readBoxServices(c)
-  if (box) return box.languages || []
-  if (languagesCache) return languagesCache
+  if (box) {
+    languagesCache = box.languages || []
+    return languagesCache
+  }
   const body = await apiGet('config/load', {}, c)
   const param = (body?.entries?.[0]?.params || []).find((p) => p.id === 'language')
   languagesCache = Array.isArray(param?.value) ? param.value : []
@@ -1170,6 +1181,7 @@ const channelNumber = (raw) => {
 }
 
 export const quietOnBox = ({ conn, fallback }) => async (err) => {
+  if (err?.code === FREETVBOX_UNAVAILABLE) throw err
   if (conn && (await isFreetvbox(conn))) return fallback
   throw err
 }

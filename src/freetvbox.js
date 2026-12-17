@@ -2,51 +2,108 @@ import axios from 'axios'
 
 import { FREETVBOX_PROBLEMS, freetvboxTunersText } from './web/freetvbox-text.js'
 
-export const createFreetvboxClient = ({ get = axios.get, now = Date.now, port = BOX_APPS_PORT } = {}) => {
-  const entries = new Map()
+export const createFreetvboxClient = ({
+  get = axios.get,
+  now = Date.now,
+  port = BOX_APPS_PORT,
+  seenStore = createSeenStore(),
+  maxHosts = MAX_HOSTS,
+} = {}) => {
+  const entries = createLruMap(maxHosts)
+  const proofs = createLruMap(maxHosts)
+  const proof = (conn) => ({
+    fresh: () => now() - (proofs.get(hostOf(conn.url)) ?? -Infinity) < REALM_PROOF_MS,
+    note: () => proofs.set(hostOf(conn.url), now()),
+  })
   const refresh = (conn) => {
     const key = keyOf(conn)
     const entry = entries.get(key) || { failures: 0, box: false }
-    entry.pending ||= askBox({ get, conn, port, signIn: entry.box })
-      .then((result) => remember({ entry, result, at: now() }))
+    entry.pending ||= askBox({ get, conn, port, proof: proof(conn) })
+      .then((result) => remember({ entry, result, at: now(), conn, seenStore }))
       .finally(() => { entry.pending = null })
     entries.set(key, entry)
     return entry.pending
   }
-  const read = async (conn, { fresh = false } = {}) => {
+  const read = async (conn, { fresh = false, wait = false } = {}) => {
     if (!conn?.url) return ABSENT
     const entry = entries.get(keyOf(conn))
-    if (!entry?.result || fresh) return refresh(conn)
-    if (entry.expiresAt > now()) return entry.result
-    if (entry.result.state === 'ok') return refresh(conn)
-    refresh(conn).catch(() => {})
+    if (fresh) return refresh(conn)
+    if (!entry?.result) {
+      const pending = refresh(conn)
+      return wait ? pending : UNKNOWN
+    }
+    if (entry.expiresAt <= now()) refresh(conn).catch(() => {})
     return entry.result
+  }
+  const knownBox = async (conn) => Boolean(entries.get(keyOf(conn))?.box) || seenStore.seen(originOf(conn.url))
+  const isBox = async (conn, { wait = false } = {}) => {
+    if (!conn?.url) return false
+    const result = await read(conn, { wait })
+    if (result.box) return true
+    if (result.state === 'absent') return false
+    return seenStore.seen(originOf(conn.url))
+  }
+  const lastGoodWithin = ({ conn, ms }) => {
+    const lastGood = entries.get(keyOf(conn))?.lastGood
+    return lastGood && now() - lastGood.at <= ms ? lastGood.reply : null
+  }
+  const boxReply = async ({ conn, keepMs }) => {
+    if (!conn?.url) return { reply: null, known: false }
+    const known = await knownBox(conn)
+    const result = await read(conn, { wait: known })
+    if (result.state === 'ok') return { reply: result.reply, known: true }
+    return { reply: lastGoodWithin({ conn, ms: keepMs }), known: known || result.box === true }
   }
   return {
     read,
+    isBox,
+    peek: (conn) => (conn?.url ? entries.peek(keyOf(conn))?.result ?? null : null),
     tuners: async (conn) => {
-      const result = await read(conn)
-      return result.state === 'ok' ? result.reply : null
+      const { reply, known } = await boxReply({ conn, keepMs: BOX_TUNERS_KEEP_MS })
+      if (reply) return reply
+      if (known) throw new FreetvboxUnavailableError()
+      return null
     },
-    services: async (conn) => {
-      const result = await read(conn)
-      if (result.state === 'ok') return result.reply
-      const lastGood = entries.get(keyOf(conn))?.lastGood
-      return lastGood && now() - lastGood.at < BOX_SERVICES_KEEP_MS ? lastGood.reply : null
+    services: async (conn) => (await boxReply({ conn, keepMs: BOX_SERVICES_KEEP_MS })).reply,
+    forget: () => {
+      entries.clear()
+      proofs.clear()
     },
-    isBox: async (conn) => (await read(conn)).box === true,
-    forget: () => entries.clear(),
   }
 }
 
-export const boxAppsUrlOf = ({ url, port = BOX_APPS_PORT }) => {
-  const target = new URL(url)
-  return `http://${target.host.replace(/:\d+$/, '')}:${port}${BOX_APPS_PATH}`
+export class FreetvboxUnavailableError extends Error {
+  constructor() {
+    super('The Freetvbox box did not say which tuners are in use.')
+    this.name = 'FreetvboxUnavailableError'
+    this.code = FREETVBOX_UNAVAILABLE
+  }
 }
+
+export const FREETVBOX_UNAVAILABLE = 'freetvbox-unavailable'
+
+export const createSeenStore = ({ load = loadSeenOrigin, save = saveSeenOrigin } = {}) => {
+  let loaded = null
+  const current = () => {
+    loaded ||= load().catch(() => null)
+    return loaded
+  }
+  const set = (origin) => {
+    loaded = Promise.resolve(origin)
+    return save(origin).catch(() => {})
+  }
+  return {
+    seen: async (origin) => (await current()) === origin,
+    remember: async (origin) => ((await current()) === origin ? null : set(origin)),
+    forget: async (origin) => ((await current()) === origin ? set(null) : null),
+  }
+}
+
+export const boxAppsUrlOf = ({ url, port = BOX_APPS_PORT }) => `http://${hostOf(url)}:${port}${BOX_APPS_PATH}`
 
 export const classifyBoxReply = ({ status, data, headers = {} }) => {
   if (status === 200 && data?.product === BOX_PRODUCT) return { state: 'ok', box: true, reply: data }
-  if (status === 401 && /freetvbox/i.test(headers['www-authenticate'] || '')) return { state: 'login-refused', box: true }
+  if (status === 401 && headers['www-authenticate'] === BOX_REALM) return { state: 'login-refused', box: true }
   if (status === 403 && data?.error === APPS_OFF_ERROR) return { state: 'apps-off', box: true, message: data.error }
   if (status === 403 && data?.error === NOT_HOME_ERROR) return { state: 'not-home', box: true, message: data.error }
   if (status === 503) return { state: 'unavailable', box: false }
@@ -69,12 +126,13 @@ export const boxTunersText = (reply) => freetvboxTunersText(reply.tunerCount)
 export const boxMuxNameOf = ({ reply, mux }) => (mux ? `${mux} in ${reply.network}` : null)
 
 export const boxServicesOf = (reply) => {
-  if (!servicesByReply.has(reply)) servicesByReply.set(reply, new Map(reply.services.map((s) => [s.uuid, boxServiceOf({ reply, service: s })])))
+  if (!servicesByReply.has(reply)) servicesByReply.set(reply, new Map(reply.services.map((s) => [s.uuid, serviceOf({ reply, service: s })])))
   return servicesByReply.get(reply)
 }
 
-export const boxMuxIdentitiesOf = (reply) =>
-  new Map(reply.services.map((s) => [boxMuxNameOf({ reply, mux: s.mux }), { onid: s.onid, tsid: s.tsid }]))
+export const isBoxNetworkService = ({ reply, service }) => (service.network
+  ? service.network === reply.network
+  : BOX_MUX_NAME.test(service.mux || ''))
 
 export const boxInputsOf = (reply) => reply.tuners
   .filter((tuner) => tuner.state !== 'idle' && tuner.mux)
@@ -123,11 +181,13 @@ export const boxStreamsOf = (streams = []) => streams.map((s) => ({
 
 export const readFreetvbox = (conn, options) => sharedClient().read(conn, options)
 
+export const peekFreetvbox = (conn) => sharedClient().peek(conn)
+
 export const readBoxTuners = (conn) => sharedClient().tuners(conn)
 
 export const readBoxServices = (conn) => sharedClient().services(conn)
 
-export const isFreetvbox = (conn) => sharedClient().isBox(conn)
+export const isFreetvbox = (conn, options) => sharedClient().isBox(conn, options)
 
 export const useFreetvboxClient = (client) => {
   shared = client
@@ -137,49 +197,104 @@ export const APPS_OFF_ERROR = 'Other apps are turned off on the box'
 
 const NOT_HOME_ERROR = 'Ask from the home network'
 
-const askBox = async ({ get, conn, port, signIn }) => {
+const askBox = async ({ get, conn, port, proof }) => {
+  const mayLogIn = Boolean(conn.username) && isPlainHttp(conn.url)
+  const ask = (withLogin) => get(boxAppsUrlOf({ url: conn.url, port }), {
+    ...(withLogin && { auth: { username: conn.username, password: conn.password || '' } }),
+    timeout: BOX_TIMEOUT_MS,
+    maxRedirects: 0,
+    maxContentLength: BOX_MAX_BYTES,
+    validateStatus: () => true,
+  })
   try {
-    const ask = (auth) => get(boxAppsUrlOf({ url: conn.url, port }), {
-      ...(auth && { auth: { username: conn.username || '', password: conn.password || '' } }),
-      timeout: BOX_TIMEOUT_MS,
-      maxRedirects: 0,
-      maxContentLength: BOX_MAX_BYTES,
-      validateStatus: () => true,
-    })
-    const first = classifyBoxReply(await ask(signIn))
-    if (signIn || first.state !== 'login-refused' || !conn.username) return first
+    if (mayLogIn && proof.fresh()) return classifyBoxReply(await ask(true))
+    const first = classifyBoxReply(await ask(false))
+    if (first.state !== 'login-refused' || !mayLogIn) return first
+    proof.note()
     return classifyBoxReply(await ask(true))
   } catch (err) {
-    return { state: err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT' ? 'timeout' : 'absent', box: false }
+    return { state: TIMEOUT_CODES.has(err.code) ? 'timeout' : 'unreachable', box: false }
   }
 }
 
-const remember = ({ entry, result, at }) => {
-  entry.box = entry.box || result.box
+const remember = ({ entry, result, at, conn, seenStore }) => {
+  entry.box = result.state === 'absent' ? false : entry.box || result.box
   entry.failures = result.state === 'ok' ? 0 : entry.failures + 1
   entry.result = { ...result, box: entry.box }
   if (result.state === 'ok') entry.lastGood = { reply: result.reply, at }
   entry.expiresAt = at + (result.state === 'ok' ? BOX_CACHE_MS : boxRetryMs(entry.failures))
+  if (result.state === 'ok') seenStore.remember(originOf(conn.url))
+  if (result.state === 'absent') seenStore.forget(originOf(conn.url))
   return entry.result
 }
+
+const serviceOf = ({ reply, service }) => (isBoxNetworkService({ reply, service })
+  ? boxServiceOf({ reply, service })
+  : otherIptvServiceOf(service))
 
 const boxServiceOf = ({ reply, service }) => ({
   muxId: boxMuxNameOf({ reply, mux: service.mux }),
   muxName: boxMuxNameOf({ reply, mux: service.mux }),
-  enabled: service.enabled !== false,
-  serviceType: service.serviceType,
-  sid: service.sid ?? null,
-  iptv: true,
+  ...serviceFactsOf(service),
   network: reply.network,
   streamLimit: reply.tunerCount,
   boxTuner: true,
   networkId: reply.network,
+})
+
+const otherIptvServiceOf = (service) => ({
+  muxId: service.mux,
+  muxName: service.network ? `${service.mux} in ${service.network}` : service.mux,
+  ...serviceFactsOf(service),
+  network: service.network || null,
+  streamLimit: 0,
+})
+
+const serviceFactsOf = (service) => ({
+  enabled: service.enabled !== false,
+  serviceType: service.serviceType,
+  sid: service.sid ?? null,
+  iptv: true,
   hd: service.hd === true,
   radio: service.radio === true,
   onid: service.onid ?? null,
   tsid: service.tsid ?? null,
   streams: boxStreamsOf(service.streams),
 })
+
+const createLruMap = (limit) => {
+  const map = new Map()
+  return {
+    get: (key) => {
+      if (!map.has(key)) return undefined
+      const value = map.get(key)
+      map.delete(key)
+      map.set(key, value)
+      return value
+    },
+    peek: (key) => map.get(key),
+    set: (key, value) => {
+      map.delete(key)
+      map.set(key, value)
+      if (map.size > limit) map.delete(map.keys().next().value)
+    },
+    clear: () => map.clear(),
+    size: () => map.size,
+  }
+}
+
+const loadSeenOrigin = async () => (await import('./db.js')).getSetting(SEEN_ORIGIN_KEY)
+
+const saveSeenOrigin = async (origin) => {
+  const { deleteSetting, setSetting } = await import('./db.js')
+  return origin ? setSetting(SEEN_ORIGIN_KEY, origin) : deleteSetting(SEEN_ORIGIN_KEY)
+}
+
+const hostOf = (url) => new URL(url).host.replace(/:\d+$/, '')
+
+const originOf = (url) => new URL(url).origin
+
+const isPlainHttp = (url) => new URL(url).protocol === 'http:'
 
 const boxTunerNameOf = (tuner) => `Tuner ${tuner.tuner}`
 
@@ -199,6 +314,10 @@ let shared = null
 const keyOf = (conn) => `${conn.url}|${conn.username || ''}|${conn.password || ''}`
 
 const ABSENT = { state: 'absent', box: false }
+const UNKNOWN = { state: 'unknown', box: false }
+const TIMEOUT_CODES = new Set(['ECONNABORTED', 'ETIMEDOUT'])
+const BOX_REALM = 'Basic realm="Freetvbox"'
+const BOX_MUX_NAME = /^\d+\.\d{3} MHz$/
 const BOX_PRODUCT = 'freetvboxd'
 const BOX_APPS_PORT = 9990
 const BOX_APPS_PATH = '/apps/tuners'
@@ -206,5 +325,9 @@ const BOX_TIMEOUT_MS = 3000
 const BOX_CACHE_MS = 2000
 const BOX_RETRY_FIRST_MS = 5000
 const BOX_RETRY_MAX_MS = 30_000
+const BOX_TUNERS_KEEP_MS = 2 * 60 * 1000
 const BOX_SERVICES_KEEP_MS = 10 * 60 * 1000
 const BOX_MAX_BYTES = 4 * 1024 * 1024
+const REALM_PROOF_MS = 60_000
+const MAX_HOSTS = 16
+const SEEN_ORIGIN_KEY = 'freetvbox_origin'

@@ -1958,13 +1958,15 @@ const currentRootSettings = async () => ({
   tvh_recordings_path: await getTvhRecordingsPath(),
 })
 
+const settledBox = (conn) => isFreetvbox(conn, { wait: true })
+
 mountSetupWriteGuard({
   app,
-  isBox: isFreetvbox,
+  isBox: settledBox,
   connectionOf: setupConnectionOf({ resolveConnection, bootstrapUrlOf: (raw) => bootstrapUrlFrom(raw) }),
 })
 
-const setupWrite = guardedWrite({ write: tvhWrite, isBox: isFreetvbox, resolveConnection: () => resolveConnection() })
+const setupWrite = guardedWrite({ write: tvhWrite, isBox: settledBox, resolveConnection: () => resolveConnection() })
 
 app.get('/api/freetvbox', setupCheckLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
@@ -2028,7 +2030,7 @@ app.get('/api/tvh-bootstrap/status', bootstrapStatusLimiter, async (req, res) =>
   const url = await bootstrapUrlFrom(req.query.url)
   if (!url) return res.status(400).json({ ok: false, error: 'Enter the TVHeadend URL first, like http://192.168.1.10:9981.' })
   const suggestedPrefixes = suggestLanPrefixes()
-  if (await isFreetvbox(await resolveConnection({ url }))) {
+  if (await settledBox(await resolveConnection({ url }))) {
     return res.json({ ok: true, url, fresh: false, freetvbox: true, reason: 'freetvbox', accessEntries: [], suggestedPrefixes, steps: [], undoAvailable: false })
   }
   try {
@@ -2176,7 +2178,7 @@ const bootstrapFailure = ({ failedStep, code, rolledBack, error: raw }) => {
 
 const setupHttp = { get: tvhRead, post: setupWrite }
 
-const onFreetvbox = () => resolveConnection().then(isFreetvbox).catch(() => false)
+const onFreetvbox = () => resolveConnection().then(settledBox).catch(() => false)
 
 const freetvboxStatus = async () => {
   const grid = await tvhRead('channel/grid', { limit: 1 }).catch(() => null)
@@ -2801,7 +2803,7 @@ const server = app.listen(PORT, async () => {
   watchGuidePictures()
   await fs.mkdir(GUIDE_DIR, { recursive: true }).catch((err) => console.warn(`[guide-merge] cannot make ${GUIDE_DIR}: ${err.message}`))
   guideMerge.start()
-  unlessFreetvbox({ isBox: isFreetvbox, resolveConnection: () => resolveConnection(), run: () => guideSourceService.recover() })
+  unlessFreetvbox({ isBox: settledBox, resolveConnection: () => resolveConnection(), run: () => guideSourceService.recover() })
     .then((run) => { if (run) console.warn(`[guide-sources] put back the guide change that a restart stopped: ${run.result.error}`) })
     .catch((err) => console.warn(`[guide-sources] could not check for a stopped guide change: ${err.message}`))
   homeHero.start()
