@@ -7,7 +7,7 @@ description: >-
 
 # From Fetcharr
 
-If you ran [Fetcharr](https://github.com/furey/fetcharr) (the earlier tool that copied recordings from a [Fetch TV](https://www.fetchtv.com.au/) box into Plex), the notes below cover the move. If you never used Fetcharr, read [Leaving Fetch TV](/guide/leaving-fetch) instead. That page covers the levy, saving your recordings, the tuner, and cancelling.
+If you ran [Fetcharr](https://github.com/furey/fetcharr) (the earlier tool that copied recordings from a [Fetch TV](https://www.fetchtv.com.au/) box into Plex), the notes below cover the move. If you never used Fetcharr, read [Leaving Fetch TV](/guide/leaving-fetch) instead. That page covers the levy, Freetvbox for a Fetch Mighty, saving your recordings, the tuner, and cancelling.
 
 Freetvarr is Fetcharr with the recorder swapped out. The series folders, the filing of episodes into your media library, and the ad removal work the same way. [TVHeadend](https://tvheadend.org/) (free recording software that runs on a home computer) and a TVHeadend-compatible tuner replace the Fetch box.
 

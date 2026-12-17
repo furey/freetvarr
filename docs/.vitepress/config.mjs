@@ -145,7 +145,8 @@ export default withMermaid(defineConfig({
           { text: 'TV apps', link: '/guide/tv-apps' },
           { text: 'Custom channels', link: '/guide/custom-channels' },
           { text: 'Remove from TVHeadend', link: '/guide/remove-from-tvheadend' },
-          { text: 'TVHeadend by hand', link: '/guide/tvheadend-by-hand' }
+          { text: 'TVHeadend by hand', link: '/guide/tvheadend-by-hand' },
+          { text: 'Freetvbox', link: '/guide/freetvbox' }
         ]
       },
       {

@@ -73,7 +73,8 @@ The author first wrote [Fetcharr](https://github.com/furey/fetcharr), which copi
 - **[Ad removal](/guide/ad-removal)**: find ad breaks with Comskip (an ad-detection tool), and optionally cut them.
 - **[Plex](/guide/plex)**, **[Jellyfin and Kodi](/guide/jellyfin-and-kodi)**, **[TV apps](/guide/tv-apps)**, and **[Remove from TVHeadend](/guide/remove-from-tvheadend)**: the optional extras.
 - **[TVHeadend by hand](/guide/tvheadend-by-hand)**: what setup changes in TVHeadend, and each step by hand (for a satellite tuner or a TVHeadend you already run).
-- **[Leaving Fetch TV](/guide/leaving-fetch)**: save your recordings, buy a tuner, and cancel your Fetch service. Former Fetcharr users also read **[From Fetcharr](/guide/from-fetcharr)**.
+- **[Freetvbox](/guide/freetvbox)**: use a Fetch Mighty that runs [Freetvbox](https://furey.github.io/freetvbox/) as Freetvarr's TVHeadend and tuner.
+- **[Leaving Fetch TV](/guide/leaving-fetch)**: keep a Fetch Mighty with Freetvbox, or save your recordings, buy a tuner, and cancel your Fetch service. Former Fetcharr users also read **[From Fetcharr](/guide/from-fetcharr)**.
 - **[Away from home](/guide/away-from-home)** and **[Sign-in](/guide/sign-in)**: reach Freetvarr from outside the house with a VPN such as Tailscale, and ask for a household password.
 - **[Configuration](/guide/configuration)**, **[Troubleshooting](/guide/troubleshooting)**, and **[Health](/guide/doctor)**: the [Docker Compose](https://docs.docker.com/compose/) settings, the fixes for common snags, and the built-in checks.
 

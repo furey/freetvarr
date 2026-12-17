@@ -13,7 +13,7 @@ description: >-
 
 Before you start, get the hardware and install Docker:
 
-- A **[TVHeadend](https://tvheadend.org/)-compatible tuner**. [Hardware requirements](/guide/hardware-requirements) covers the choice.
+- A **[TVHeadend](https://tvheadend.org/)-compatible tuner**. [Hardware requirements](/guide/hardware-requirements) covers the choice. A Fetch Mighty that runs [Freetvbox](/guide/freetvbox) has its own TVHeadend and four tuners, and Freetvarr can use it in place of both.
 - A **computer that stays on**, such as a NAS (a small storage box with hard drives) or a mini PC. [The computer](/guide/hardware-requirements#the-computer) gives minimum and recommended specs.
 - **[Docker](https://docs.docker.com/) with [Compose v2](https://docs.docker.com/compose/install/)** (the `docker compose` command) on that computer. For a network tuner such as an [HDHomeRun](https://www.silicondust.com/hdhomerun/), Docker on Linux (a NAS or mini PC) is the easiest fit. On a Mac, [Docker Desktop](https://docs.docker.com/desktop/) and [OrbStack](https://orbstack.dev/) can't find a network tuner on their own, so enter the tuner's address in the **Channels** step of [setup](#_2-run-setup) instead ([Missing tuner](/guide/troubleshooting#missing-tuner)). Freetvarr is untested on Windows; [Windows](/guide/windows) describes a theoretical route through [WSL](https://learn.microsoft.com/en-us/windows/wsl/) (Windows Subsystem for Linux).
 
@@ -170,7 +170,7 @@ docker compose up -d
 
 ## An existing TVHeadend
 
-If TVHeadend already runs on another host or in another compose project:
+If TVHeadend already runs on another host or in another compose project, follow the steps below. For a Fetch Mighty that runs Freetvbox, follow [Freetvbox](/guide/freetvbox) instead.
 
 1. Delete the `tvheadend` service from your `docker-compose.yml`.
 2. Remove `tvheadend` from the `depends_on` of `freetvarr`.

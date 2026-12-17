@@ -95,6 +95,7 @@ In TVHeadend's web interface, **Configuration → DVB Inputs → TV adapters** i
 - The tuner has to be on the same part of the network as the host (those broadcasts don't cross between subnets). For a tuner on another subnet, press **Enter the tuner's address** in the **Channels** step of setup. A tuner plugged straight into a spare NAS port gets a link-local `169.254.x.x` address. TVHeadend still finds it, but nothing else on the LAN can reach it ([Hardware requirements](/guide/hardware-requirements#direct-to-a-spare-nas-port)).
 - Check the tuner answers at all. On an HDHomeRun, open `http://<hdhr-ip>/tuners.html` in a browser. If the page does not load, check the tuner's power and network cable before you look at TVHeadend. See [Hardware requirements](/guide/hardware-requirements#checking-the-signal). On a USB or PCIe tuner, check `/dev/dvb` exists on the host and inside the container.
 - TVHeadend lists the tuner but Health says `TVHeadend sees no tuner.`: the Freetvarr user lacks **Admin**, which TVHeadend requires for the tuner status.
+- On a Fetch Mighty that runs Freetvbox, Freetvarr reads the tuners from the box itself. The **Freetvbox** check on Health says what is wrong; see [Health checks](/guide/freetvbox#health-checks).
 
 ## No channels
 

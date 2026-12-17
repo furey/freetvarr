@@ -1,9 +1,9 @@
 ---
 title: Leaving Fetch TV
 description: >-
-  A step-by-step guide for Fetch TV Gen 3 owners who want to own their
-  free-to-air setup after the Gen 3 Extended Service Levy: save your
-  recordings, buy a tuner, and cancel.
+  A step-by-step guide for Fetch TV Gen 3 owners after the Gen 3 Extended
+  Service Levy: keep a Fetch Mighty with Freetvbox, or save your recordings,
+  buy a tuner, and cancel.
 image: /social/leaving-fetch.png
 imageAlt: 'A step-by-step guide: Leaving Fetch TV? Keep recording free-to-air TV and watching it on your TV.'
 ---
@@ -12,12 +12,36 @@ imageAlt: 'A step-by-step guide: Leaving Fetch TV? Keep recording free-to-air TV
 
 <Illustration name="leaving-fetch" />
 
-[Fetch TV](https://www.fetchtv.com.au/) is an Australian set-top box service. If you have a Fetch Mini Gen 3 or Mighty Gen 3, Fetch asked you to opt in to a one-off levy by `30 November 2026` to keep it working until at least `June 2028`. Fetch suspends a box whose owner did not act. Fetch also removes some apps from these boxes, whether you pay or not. The steps below replace the box with hardware you own. Free-to-air TV is free to receive, so once you've bought the hardware there's no monthly fee.
+[Fetch TV](https://www.fetchtv.com.au/) is an Australian set-top box service. If you have a Fetch Mini Gen 3 or Mighty Gen 3, Fetch asked you to opt in to a one-off levy by `30 November 2026` to keep it working until at least `June 2028`. Fetch suspends a box whose owner did not act. Fetch also removes some apps from these boxes, whether you pay or not. A Mighty owner can keep the box and replace its software with [Freetvbox](https://furey.github.io/freetvbox/). The other paths below replace the box with hardware you own. Free-to-air TV is free to receive, so once you've installed Freetvbox or bought the hardware, there's no monthly fee.
 
 <!-- markdownlint-disable-next-line MD033 -->
 <YouTubeVideo id="oBGxlVlb2Lk" title="Leaving Fetch TV? Record free-to-air TV with Freetvarr" duration="3:03" />
 
+## Keep your Fetch box: install Freetvbox
+
+For most people with a Fetch Mighty, [Freetvbox](https://furey.github.io/freetvbox/) is the best option. Freetvbox is free software that replaces the Fetch software on the box. The box becomes a free-to-air TV box and recorder that needs no Fetch subscription. It suits Mighty owners who want to keep the box: there is no new hardware to buy, and Freetvbox costs nothing.
+
+On the box, Freetvbox gives you:
+
+- Live TV and a TV guide, on the TV with the Fetch remote.
+- Series recording on all four tuners, to the box's own hard drive.
+- A web app on your phone, with a remote, the guide, and your recordings.
+- Voice search with the Fetch voice remote.
+- Games, an API, and shell access.
+
+You install Freetvbox yourself, with these steps:
+
+1. Plug a network cable from your router into the box.
+2. Put the box in Service Mode (a factory test mode that you start with a key sequence on the remote; see [Service Mode](https://furey.github.io/freetvbox/service-mode)).
+3. Run one command on a computer on the same network ([Install](https://furey.github.io/freetvbox/install) in the Freetvbox docs).
+
+The installer offers to bring across your Fetch recordings, series recordings, favourite channels, and settings. To go back to the Fetch software, [uninstall](https://furey.github.io/freetvbox/uninstall) Freetvbox.
+
+Freetvbox works only on the Fetch Mighty with model number `M616T`. It plays free-to-air TV only; streaming apps run on your smart TV or a streaming stick ([Streaming apps](#streaming-apps)). With a Mini or another Fetch model, or for more control over the hardware and the software, take [Path 1](#path-1-watch-only) or [Path 2](#path-2-watch-and-record) below.
+
 ## What you'll need
+
+For Path 1 and Path 2, which replace the Fetch box, you need:
 
 1. **A tuner**: a small box that takes your aerial lead and sends live TV over your home network. An [HDHomeRun](https://www.silicondust.com/hdhomerun/), made by [SiliconDust](https://www.silicondust.com/), is a good one. The HDHomeRun Flex Quatro has four tuners inside, so it receives four channels at once.
 
@@ -44,7 +68,7 @@ To watch live TV only, the tuner and a free player app are enough; the drive and
 
 ## What the Fetch box did
 
-[Path 1](#path-1-watch-only) and [Path 2](#path-2-watch-and-record) in the table are the routes this guide covers: Path 1 is for watching live TV only, and Path 2 also records. [Two paths](#two-paths) compares them.
+On a Mighty, [Freetvbox](#keep-your-fetch-box-install-freetvbox) does the live TV, recording, and guide jobs on the same box. [Path 1](#path-1-watch-only) and [Path 2](#path-2-watch-and-record) in the table are the routes that replace the box: Path 1 is for watching live TV only, and Path 2 also records. [Tuner paths](#tuner-paths) compares them.
 
 | Job                 | Fetch box                          | Replacement                                                                                                                       |
 | ------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -91,9 +115,11 @@ Fetch's own offer is a new Fetch box, which needs a Fetch Access subscription at
 > [!WARNING]<br>
 > Save your recordings before you cancel. If Fetch has suspended the box and it lists no recordings, recover the account first, then save them before Fetch deactivates the box. Once you cancel, they are out of reach for good, even though they stay on the drive. [Saving your Fetch recordings](#saving-your-fetch-recordings) takes an afternoon; do it before you cancel.
 
-## Two paths
+<a id="two-paths"></a>
 
-Both paths start with the same network tuner: a small box that takes your aerial lead and sends live TV over your home network. Pick the path that fits you. You can start with [Path 1](#path-1-watch-only) and add [Path 2](#path-2-watch-and-record) later with the same tuner.
+## Tuner paths
+
+These paths suit people who don't have a Mighty, or who want more control over the hardware and the software. Both paths start with the same network tuner: a small box that takes your aerial lead and sends live TV over your home network. Pick the path that fits you. You can start with [Path 1](#path-1-watch-only) and add [Path 2](#path-2-watch-and-record) later with the same tuner.
 
 The first path needs no technical skill. The second path means installing and setting up software on a computer; if you have never done that, ask a friend who has.
 
@@ -159,6 +185,10 @@ To use other recording software from [What you'll need](#what-you-ll-need), buy 
 
 Channels DVR is paid recording software with its own apps for Apple TV, Fire TV, Google TV, and phones. It costs `US$8` a month or `US$80` a year after a free month, and its apps stop working if you stop paying; your recordings stay on your drive. It has no Australian guide of its own, so you load a free one (e.g. the TV guide Freetvarr uses). It has no app for Roku or most smart TVs.
 
+## Use your Fetch box as Freetvarr's tuner
+
+Freetvbox and Path 2 also work together. Freetvarr can use a Mighty that runs Freetvbox as its TVHeadend and its tuner, in place of a network tuner. You then keep the box on the TV, and get Freetvarr's TV guide, series rules, and browser player on top. To file the box's recordings into your media library, Freetvarr needs a copy of them on the always-on computer. [Freetvbox](/guide/freetvbox) in this guide has the steps, and [Use with Freetvarr](https://furey.github.io/freetvbox/freetvarr) in the Freetvbox docs covers the box side.
+
 ## Shopping list
 
 Some links below are affiliate links: as an Amazon Associate I earn from qualifying purchases, at no extra cost to you.
@@ -199,6 +229,8 @@ An hour of HD free-to-air takes about `3–6GB` on disk, and SD about half that.
 > The author's own hardware: an HDHomeRun Flex Quatro bought direct from SiliconDust (`A$281.56` with GST, September 2026), a Synology DS220+ NAS that was already at home, and a TP-Link `TL-SG105` switch. The DS220+ is no longer sold; the DS225+ above is the current model with a similar Intel chip. The author also added a `16GB` memory module to the DS220+ (see [Memory upgrade](/guide/hardware-requirements#the-computer-memory-upgrade)); it is optional. Most always-on computers that run Docker will do; [The computer](/guide/hardware-requirements#the-computer) gives minimum and recommended specs.
 
 ## Saving your Fetch recordings
+
+With [Freetvbox](#keep-your-fetch-box-install-freetvbox), your recordings stay on the box: its installer offers to bring them in. The steps below are for people who leave the box behind.
 
 Save your recordings before you cancel. After that, you cannot reach them; see [Switching over](#switching-over) for what the author tested on a cancelled Mighty. If Fetch has suspended the box and the steps below find no recordings, recover the account first ([The levy](#the-levy)).
 
@@ -505,7 +537,7 @@ Check that a few MP4 files play before you delete any `.ts` files. If the record
 
 ## Setting up
 
-Do these in order. The times are for someone doing it the first time.
+For Path 1 or Path 2, do these in order. The times are for someone doing it the first time.
 
 1. **[Save your Fetch recordings](#saving-your-fetch-recordings)**. `10 minutes` with the app, plus a few hours of copying.
 2. **Order the tuner** ([Shopping list](#shopping-list)). `10 minutes`, then about a week for delivery.
@@ -532,7 +564,7 @@ Cancelling does not wipe a Mighty. On the author's cancelled Mighty, the hard dr
 
 Some advice online says to take the drive out and copy the recordings off it. That does not work for a Mighty: the files copy, but the author's free-to-air copies showed only green blocks in a player.
 
-The author also tested the box with no internet connection, so it could not check with Fetch, and with its drive back in place. It still listed no recordings. The author found no way through the service port on the circuit board to stop the box starting Fetch's software. So the author could not run other software on the box, or reuse it as a tuner or recorder.
+The author also tested the box with no internet connection, so it could not check with Fetch, and with its drive back in place. It still listed no recordings. The author's cancelled Mighty now runs [Freetvbox](#keep-your-fetch-box-install-freetvbox), which replaces the Fetch software, so the box works again as a free-to-air TV box and recorder.
 
 If Fetch has only suspended your box, ask Fetch to restore it, then save your recordings straight away. After you cancel, the author knows of no supported way to get them back, so do not open the box expecting to.
 
@@ -590,7 +622,7 @@ If the Fetch box gets a clear picture now, the tuner should too, since it uses t
 
 ### Staying with Fetch
 
-If you opted in to the `$29.99` levy, or recover a suspended account through it, keeping the box is often the cheapest choice: it keeps the box you already have until at least `30 June 2028`, against about `A$280–1,400` for the two paths. It does not keep the apps Fetch removes ([The levy](#the-levy)). This guide is for people who want to leave Fetch anyway.
+If you opted in to the `$29.99` levy, or recover a suspended account through it, keeping the box is often the cheapest choice: it keeps the box you already have until at least `30 June 2028`, against about `A$280–1,400` for the two paths. It does not keep the apps Fetch removes ([The levy](#the-levy)). [Freetvbox](#keep-your-fetch-box-install-freetvbox) keeps a Mighty for free, with no Fetch subscription. The rest of this guide is for people who want to leave Fetch anyway.
 
 A new Fetch box can also come out cheaper than either path. Fetch's prices from its [store](https://store.fetchtv.com.au/) and its [Gen 3 upgrade offer](https://store.fetchtv.com.au/pages/fetch-gen-3-upgrade), in `October 2026`:
 

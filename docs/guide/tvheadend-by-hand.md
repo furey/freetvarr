@@ -9,7 +9,7 @@ description: >-
 
 [TVHeadend](https://tvheadend.org/) is the free recording software that runs inside Freetvarr's install (its [documentation](https://docs.tvheadend.org/) explains the settings). It drives your tuner and records. Freetvarr sets it up and controls it for you over TVHeadend's HTTP API.
 
-Use the steps below for a satellite tuner, for a TVHeadend you already run elsewhere, or to check what setup did. The [install script](/guide/getting-started#_1-install) and Freetvarr's [setup](/guide/getting-started#_2-run-setup) do most of them for you.
+Use the steps below for a satellite tuner, for a TVHeadend you already run elsewhere, or to check what setup did. The [install script](/guide/getting-started#_1-install) and Freetvarr's [setup](/guide/getting-started#_2-run-setup) do most of them for you. A Fetch Mighty that runs Freetvbox needs none of them, because Freetvbox sets up its TVHeadend ([Freetvbox](/guide/freetvbox)).
 
 > [!TIP]<br>
 > The install script does step 1. For an aerial or cable tuner, setup does steps 2 to 6 and step 8, and checks step 7.

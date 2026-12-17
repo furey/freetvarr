@@ -60,6 +60,10 @@ Reads the tuner status, which needs **Admin**, and the upcoming recordings, whic
 
 Reads TVHeadend's access entries. It warns when an enabled entry with username `*` has **Admin** (then anyone on that network can change TVHeadend without a login). A fresh TVHeadend from the [linuxserver](https://www.linuxserver.io/) [Docker](https://docs.docker.com/) image (the one in Freetvarr's Docker Compose file) starts with such an entry. See [Secure TVHeadend](/guide/tvheadend-by-hand#_2-secure-tvheadend).
 
+## Freetvbox {#tvh-box}
+
+Shows only when the TVHeadend address points at a Fetch Mighty that runs Freetvbox. It reads which of the box's four tuners are in use, with the box's login for other apps. It fails when the box refuses the login, when other apps are turned off on the box, or when Freetvarr is not on the box's home network. [Health checks](/guide/freetvbox#health-checks) lists each message and its fix.
+
 ## Tuners {#tvh-tuners}
 
 Counts the tuners in TVHeadend's hardware list and the inputs in its status page. It fails when there are none, and warns when no tuner is turned on. It also warns when a tuner has a link-local `169.254.x.x` address, because that address can change if you move the tuner. See [Missing tuner](/guide/troubleshooting#missing-tuner).
