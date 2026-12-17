@@ -368,6 +368,7 @@ export const subscriptionsOnInput = ({ input, inputs = [], subscriptions = [] })
   const sharesName = inputs.filter((i) => i.input === input.input).length > 1
   if (!sharesName) return onInput
   const prefixes = servicePrefixesOf(input)
+  if (!prefixes.length) return onInput
   return onInput.filter((s) => prefixes.some((prefix) => s.service.startsWith(prefix)))
 }
 

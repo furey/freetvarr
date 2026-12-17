@@ -146,6 +146,12 @@ test('four streams: each row names its own holder although input names repeat', 
   ])
 })
 
+test('holdersByInput: repeated input names without a network part keep the plain prefix match', () => {
+  const inputs = [{ input: 'Tuner A', mux: '177.5MHz', stream: '177.5MHz' }, { input: 'Tuner A', mux: '191.5MHz', stream: '191.5MHz' }]
+  const subscriptions = [{ title: 'HTTP', service: 'Tuner A/177.5MHz/Nine' }]
+  assert.deepEqual(holdersByInput({ inputs, subscriptions }).map((i) => i.holders), [['HTTP'], ['HTTP']])
+})
+
 test('four streams: a fifth channel on a new mux is refused, one on a busy mux shares', () => {
   const status = boxStatus({ state: 'four-streams' })
   const subscriptions = subscriptionsOf('four-streams')
