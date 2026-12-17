@@ -46,6 +46,13 @@ export const sharedChannelName = ({ mux, inputs = [], subscriptions = [] }) => {
   return subscriptionsOnInput({ input, inputs, subscriptions }).find((s) => s.channel)?.channel ?? null
 }
 
+export const tunerUseOf = async ({ status, readSubscriptions }) => {
+  const { inputs, tunerCount, boxTunerCount } = status
+  const subscriptions = boxTunerCount > 0 ? await readSubscriptions() : []
+  const aerialInUse = inputs.filter((input) => input.mux && isAerialInput(input)).length
+  return { inUse: aerialInUse + busyBoxTuners({ inputs, subscriptions }).length, total: tunerCount }
+}
+
 export const busyBoxTuners = ({ inputs = [], subscriptions = [] }) => inputs
   .filter((i) => i.mux && isBoxTunerInput(i))
   .filter((input) => !heldOnlyByGuideGrabber({ input, inputs, subscriptions }))

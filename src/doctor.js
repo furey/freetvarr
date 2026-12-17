@@ -248,26 +248,12 @@ const LATER_CHECKS = [
       const names = (body?.entries || []).map((i) => i.input).filter(Boolean)
       const inputs = names.filter((name) => !isIptvInputName(name))
       const count = walked ?? inputs.length
-      if (boxes.length) return boxTunersCheck({ boxes, count, inputs })
+      const boxDetail = boxes.length ? boxTunersDetail(boxes) : null
+      if (boxDetail && !count) return { status: 'pass', detail: boxDetail }
       if (!count && names.length) return iptvOnlyTuners()
       if (!count) return { status: 'fail', detail: 'TVHeadend sees no tuner.', ...noTunerFix(ctx.deps) }
-      if (!inputs.length) {
-        return {
-          status: 'warn',
-          detail: `TVHeadend sees ${plural(count, 'tuner')}, but none is turned on.`,
-          fix: 'Scan for channels under SETTINGS → SETUP → CHANNELS, or turn the tuner on in TVHeadend under Configuration → DVB Inputs → TV adapters.',
-        }
-      }
-      const detail = `${plural(count, 'tuner')}: ${inputs.join('; ')}.`
-      if (inputs.some((i) => LINK_LOCAL.test(i))) {
-        return {
-          status: 'warn',
-          detail,
-          fix: 'The tuner has a link-local address (169.254.x.x), so it may change if you move it.',
-          doc: 'guide/hardware-requirements#direct-to-a-spare-nas-port',
-        }
-      }
-      return { status: 'pass', detail }
+      const tunerWord = boxDetail ? 'aerial tuner' : 'tuner'
+      return withBoxDetail({ check: aerialTunersCheck({ count, inputs, tunerWord }), boxDetail })
     },
   },
   {
@@ -1377,16 +1363,35 @@ const timeZoneProblem = ({ zone, source, stored }) => {
 const readBoxTuners = async (ctx) => {
   const [muxes, networks] = await Promise.all([
     ctx.read('mpegts/mux/grid', { limit: MUX_GRID_LIMIT }),
-    ctx.read('mpegts/network/grid', { limit: NETWORK_GRID_LIMIT }),
+    ctx.read('mpegts/network/grid', { limit: NETWORK_GRID_LIMIT }).catch(() => null),
   ])
   return boxTunerNetworksOf({ muxes: muxes?.entries || [], networks: networks?.entries || [] })
 }
 
-const boxTunersCheck = ({ boxes, count, inputs }) => {
-  const boxDetails = boxes.map((box) => `${box.name || 'Freetvbox'} box: ${plural(box.tuners, 'tuner')}`)
-  const aerialDetail = count && inputs.length ? [`${plural(count, 'aerial tuner')}: ${inputs.join('; ')}`] : []
-  return { status: 'pass', detail: `${[...boxDetails, ...aerialDetail].join('. ')}.` }
+const boxTunersDetail = (boxes) =>
+  boxes.map((box) => `${box.name || 'Freetvbox'} box: ${plural(box.tuners, 'tuner')}.`).join(' ')
+
+const aerialTunersCheck = ({ count, inputs, tunerWord }) => {
+  if (!inputs.length) {
+    return {
+      status: 'warn',
+      detail: `TVHeadend sees ${plural(count, tunerWord)}, but none is turned on.`,
+      fix: 'Scan for channels under SETTINGS → SETUP → CHANNELS, or turn the tuner on in TVHeadend under Configuration → DVB Inputs → TV adapters.',
+    }
+  }
+  const detail = `${plural(count, tunerWord)}: ${inputs.join('; ')}.`
+  if (inputs.some((i) => LINK_LOCAL.test(i))) {
+    return {
+      status: 'warn',
+      detail,
+      fix: 'The tuner has a link-local address (169.254.x.x), so it may change if you move it.',
+      doc: 'guide/hardware-requirements#direct-to-a-spare-nas-port',
+    }
+  }
+  return { status: 'pass', detail }
 }
+
+const withBoxDetail = ({ check, boxDetail }) => (boxDetail ? { ...check, detail: `${boxDetail} ${check.detail}` } : check)
 
 const MUX_GRID_LIMIT = 10000
 const NETWORK_GRID_LIMIT = 1000

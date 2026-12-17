@@ -12,7 +12,7 @@ import {
   withBoxTunerPool,
 } from '../src/tvheadend.js'
 import { channelSourceOf, holdersByInput, tunerVerdict, upstreamReasonOf } from '../src/live-tv.js'
-import { busyBoxTuners, channelCosts, describeTuners, recordingsForConflicts } from '../src/tuner-status.js'
+import { busyBoxTuners, channelCosts, describeTuners, recordingsForConflicts, tunerUseOf } from '../src/tuner-status.js'
 import { tunerRecordingsOf } from '../src/web/tuner-plan.js'
 import { sourceTaggerFor } from '../src/epg.js'
 
@@ -248,4 +248,29 @@ test('boxTunerNetworksOf: names each box network with its stream limit', () => {
     { name: 'Freetvbox', tuners: 4 },
   ])
   assert.deepEqual(boxTunerNetworksOf({ muxes: CUSTOM['mux-grid'].entries, networks: CUSTOM['network-grid'].entries }), [])
+})
+
+test('box limit: a missing or zero max_streams falls back to 4 box tuners, and a fifth mux is still refused', () => {
+  for (const networks of [[], BOX['network-grid'].entries.map((n) => ({ ...n, max_streams: 0 }))]) {
+    const services = serviceMuxesOf({ services: BOX['service-grid'].entries, muxKinds: muxKindsOf({ muxes: BOX['mux-grid'].entries, networks }) })
+    const status = boxStatus({ state: 'four-streams', services })
+    assert.deepEqual([status.boxTunerCount, status.tunerCount], [4, 4])
+    assert.equal(verdictFor({ id: 'ten', status, subscriptions: subscriptionsOf('four-streams'), services }).code, 'no-tuner')
+    assert.deepEqual(boxTunerNetworksOf({ muxes: BOX['mux-grid'].entries, networks }), [{ name: 'Freetvbox', tuners: 4 }])
+  }
+  const custom = muxKindsOf({ muxes: CUSTOM['mux-grid'].entries, networks: [] })
+  assert.equal([...custom.values()].find((k) => k.iptv).streamLimit, 0)
+})
+
+test('tunerUseOf: reads subscriptions only when a box pool exists', async () => {
+  let reads = 0
+  const readSubscriptions = async () => {
+    reads += 1
+    return subscriptionsOf('four-streams')
+  }
+  const aerial = aerialCountedStatus({ inputs: aerialInputsOn(AERIAL_MUX), tunerCount: 2, services: new Map() })
+  assert.deepEqual(await tunerUseOf({ status: aerial, readSubscriptions }), { inUse: 1, total: 2 })
+  assert.equal(reads, 0)
+  assert.deepEqual(await tunerUseOf({ status: boxStatus({ state: 'four-streams' }), readSubscriptions }), { inUse: 4, total: 4 })
+  assert.equal(reads, 1)
 })

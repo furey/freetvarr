@@ -642,10 +642,12 @@ export const boxTunerPoolOf = (services = new Map()) => {
 }
 
 export const boxTunerNetworksOf = ({ muxes = [], networks = [] }) => {
-  const boxNetworkIds = new Set(muxes.filter(isBoxTunerMux).map((m) => m.network_uuid))
-  return networks
-    .filter((n) => boxNetworkIds.has(n.uuid))
-    .map((n) => ({ name: n.networkname || '', tuners: Number(n.max_streams) || 0 }))
+  const networkById = new Map(networks.map((n) => [n.uuid, n]))
+  const boxMuxByNetwork = new Map(muxes.filter(isBoxTunerMux).map((m) => [m.network_uuid, m]))
+  return [...boxMuxByNetwork].map(([networkId, mux]) => ({
+    name: networkById.get(networkId)?.networkname || mux.network || '',
+    tuners: boxTunerLimitOf(networkById.get(networkId)?.max_streams),
+  }))
 }
 
 export const isIptvInputName = (name) => IPTV_INPUT_NAME.test(name || '')
@@ -667,8 +669,8 @@ const loadServiceMuxes = async (conn) => {
     apiGet('mpegts/service/grid', { limit: 10000 }, conn),
     listMuxKinds(conn).catch(() => null),
   ])
-  const value = serviceMuxesOf({ services: body?.entries, muxKinds: muxKinds || new Map() })
-  if (muxKinds) serviceMuxCache = { value, expiresAt: Date.now() + SERVICE_MUX_TTL_MS }
+  const value = serviceMuxesOf({ services: body?.entries, muxKinds: muxKinds?.kinds || new Map() })
+  if (muxKinds?.complete) serviceMuxCache = { value, expiresAt: Date.now() + SERVICE_MUX_TTL_MS }
   return value
 }
 
@@ -713,18 +715,24 @@ export const muxKindsOf = ({ muxes = [], networks = [] }) => {
     ? {
       iptv: true,
       network: m.network || null,
-      streamLimit: streamLimits.get(m.network_uuid) ?? 0,
+      streamLimit: isBoxTunerMux(m)
+        ? boxTunerLimitOf(streamLimits.get(m.network_uuid))
+        : streamLimits.get(m.network_uuid) ?? 0,
       ...(isBoxTunerMux(m) && { boxTuner: true, networkId: m.network_uuid ?? null }),
     }
     : AERIAL_MUX]))
 }
+
+export const boxTunerLimitOf = (maxStreams) => Number(maxStreams) > 0 ? Number(maxStreams) : BOX_DEFAULT_TUNERS
+
+const BOX_DEFAULT_TUNERS = 4
 
 const listMuxKinds = async (conn) => {
   const [muxes, networks] = await Promise.all([
     apiGet('mpegts/mux/grid', { limit: 10000 }, conn),
     apiGet('mpegts/network/grid', { limit: 1000 }, conn).catch(() => null),
   ])
-  return muxKindsOf({ muxes: muxes?.entries, networks: networks?.entries })
+  return { kinds: muxKindsOf({ muxes: muxes?.entries, networks: networks?.entries }), complete: networks !== null }
 }
 
 const AERIAL_MUX = { iptv: false }

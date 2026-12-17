@@ -287,6 +287,22 @@ test('runDoctor: an idle Freetvbox passes with its 4 tuners', async () => {
   assert.deepEqual([busy.status, busy.detail], ['pass', 'Freetvbox box: 4 tuners.'])
 })
 
+test('runDoctor: an idle Freetvbox still passes when the network grid fails', async () => {
+  const now = Date.now()
+  const routes = { ...boxRoutes({ now }), '/api/mpegts/network/grid': refuse(500) }
+  const tuners = byId(await runAgainst({ routes, now }))['tvh.tuners']
+  assert.deepEqual([tuners.status, tuners.detail], ['pass', 'Freetvbox box: 4 tuners.'])
+})
+
+test('runDoctor: a Freetvbox beside an offline aerial tuner keeps the aerial warning', async () => {
+  const now = Date.now()
+  const routes = { ...boxRoutes({ now }), '/api/hardware/tree': healthyRoutes({ now })['/api/hardware/tree'] }
+  const tuners = byId(await runAgainst({ routes, now }))['tvh.tuners']
+  assert.equal(tuners.status, 'warn')
+  assert.equal(tuners.detail, 'Freetvbox box: 4 tuners. TVHeadend sees 2 aerial tuners, but none is turned on.')
+  assert.match(tuners.fix, /DVB Inputs/)
+})
+
 test('runDoctor: a Freetvbox beside aerial tuners names both', async () => {
   const now = Date.now()
   const routes = {
