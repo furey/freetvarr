@@ -14,6 +14,7 @@ import {
   isBoxTunerInput,
   getChannelServiceInfo,
   getDefaultLanguages,
+  quietOnBox,
   openChannelStream,
 } from './tvheadend.js'
 import { getRecordingState, listGuideChannels } from './epg.js'
@@ -315,10 +316,13 @@ const boxTunerVerdict = ({ channelMux, source, inputs, recordings, now, windowMs
   const boxRecordings = recordings.filter((r) => r.boxTuner && onNetwork(r.mux))
   const tuners = source.streamLimit || Infinity
   const conflict = findConflict({ channelMux, tuners, recordings: boxRecordings, now, windowMs })
-  if (tuned.some((i) => i.mux === channelMux)) return { ok: true, via: 'shared', conflict }
-  if (new Set(busy.map((i) => i.mux)).size < tuners) return { ok: true, via: 'idle', conflict }
+  if (tuned.some((i) => i.mux === channelMux && !i.tv)) return { ok: true, via: 'shared', conflict }
+  if (busyBoxTunerCount(busy) < tuners) return { ok: true, via: 'idle', conflict }
   return { ok: false, code: 'no-tuner', conflict, holders: busy.map(holderOf) }
 }
+
+const busyBoxTunerCount = (busy) =>
+  new Set(busy.filter((i) => !i.tv).map((i) => i.mux)).size + busy.filter((i) => i.tv).length
 
 const iptvStreamVerdict = ({ channelMux, source, inputs }) => {
   const tuned = inputs.filter((i) => i.iptv && i.mux)
@@ -756,7 +760,7 @@ export const preflightChannel = async ({ channelId, now = Date.now() }) => {
   const conn = await resolveConnection()
   const [channels, muxes, tuners, subscriptions, state] = await Promise.all([
     listGuideChannels(),
-    listServiceMuxes(conn),
+    listServiceMuxes(conn).catch(quietOnBox({ conn, fallback: new Map() })),
     getTunerStatus(conn),
     listSubscriptions(conn).catch(() => []),
     getRecordingState().catch(() => ({ futureRecordings: [] })),
@@ -803,10 +807,15 @@ export const startLiveChannel = async ({ channelId, sessions, encoder, pictureRa
 
 export const describeStallFor = async (session) =>
   stallReason({
-    subscriptions: await listSubscriptions(),
+    subscriptions: await listSubscriptionsQuietly(),
     userAgent: session.userAgent,
     sessionStartedAt: session.startedAt,
   })
+
+const listSubscriptionsQuietly = async () => {
+  const conn = await resolveConnection()
+  return listSubscriptions(conn).catch(quietOnBox({ conn, fallback: [] }))
+}
 
 export const openUpstreamFor = ({ channelId, signal, userAgent, weight }) =>
   openChannelStream({ channelId, signal, userAgent, weight })

@@ -1,0 +1,41 @@
+export const FREETVBOX_SETUP_STATE = 'freetvbox'
+
+export const isHandledByBox = (suggestion) => suggestion?.state === FREETVBOX_SETUP_STATE
+
+export const FREETVBOX_CHANNELS_TEXT = 'Freetvbox sets up the channels on the box.'
+
+export const FREETVBOX_GUIDE_TEXT = 'Freetvbox sets up the guide on the box.'
+
+export const FREETVBOX_TVHEADEND_TEXT = 'This TVHeadend runs on a Freetvbox, so Freetvarr makes no changes to it.'
+
+export const FREETVBOX_LOGIN_HINT = 'Enter the login for other apps. The box shows it under Settings → Network → Let other apps use recordings.'
+
+export const FREETVBOX_TV_LOGIN_TEXT = 'Freetvbox has its own login for TV apps. The box shows it under Settings → Network → Let other apps use recordings.'
+
+export const FREETVBOX_PROBLEMS = {
+  'login-refused': {
+    detail: 'The box refused the login for other apps.',
+    fix: 'Enter the username and password that the box shows under Settings → Network → Let other apps use recordings.',
+  },
+  'apps-off': {
+    detail: 'Other apps are turned off on the box.',
+    fix: 'On the box, turn on Let other apps use recordings under Settings → Network.',
+  },
+  'not-home': {
+    detail: 'The box answers only devices on your home network.',
+    fix: 'Run Freetvarr on a device on the same home network as the box.',
+  },
+}
+
+export const FREETVBOX_NO_ANSWER = {
+  detail: 'The box did not say which tuners are in use.',
+  fix: 'Check that the box is on, then run Doctor again.',
+}
+
+export const freetvboxTunersText = (tunerCount) => `Freetvbox box: ${tunerCount === 1 ? '1 tuner' : `${tunerCount} tuners`}.`
+
+export const freetvboxStatusText = (view) => {
+  if (view?.problem) return `${view.problem.detail} ${view.problem.fix}`
+  if (view?.tunerCount) return freetvboxTunersText(view.tunerCount)
+  return FREETVBOX_NO_ANSWER.detail
+}

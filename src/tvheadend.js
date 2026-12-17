@@ -11,6 +11,17 @@ import { anchorAutorecTitle, anchoredTitlesOf, autorecMatchFieldsOf, literalTitl
 import { earlierAiringOfEntry } from './repeat-match.js'
 import { sameOrigin } from './url-binding.js'
 import { sourceImageTypeOf } from './raster-type.js'
+import {
+  boxInputsOf,
+  boxMuxIdentitiesOf,
+  boxServicesOf,
+  boxSubscriptionsOf,
+  freetvboxViewOf,
+  isFreetvbox,
+  readBoxServices,
+  readBoxTuners,
+  readFreetvbox,
+} from './freetvbox.js'
 
 export class TvheadendError extends Error {
   constructor(message, { stage, status, code } = {}) {
@@ -25,6 +36,7 @@ export class TvheadendError extends Error {
 export const testConnection = async ({ url, username, password, persist = true } = {}) => {
   const conn = await resolveConnection({ url, username, password })
   const info = await apiGet('serverinfo', {}, conn)
+  const box = await readFreetvbox(conn, { fresh: true })
   const [channels, inputs, services] = await Promise.all([
     listChannels(conn),
     listInputs(conn).catch(() => []),
@@ -44,6 +56,7 @@ export const testConnection = async ({ url, username, password, persist = true }
     apiVersion: info?.api_version ?? null,
     channels: channels.length,
     tuners: inputs.filter(isAerialInput).length + boxTunerPoolOf(services),
+    ...(box.box && { freetvbox: freetvboxViewOf(box) }),
   }
 }
 
@@ -121,6 +134,8 @@ export const isBoxTunerChannel = ({ serviceIds = [], services = new Map() }) =>
   services.get(serviceIds[0])?.boxTuner === true
 
 export const isRadioChannel = ({ serviceIds = [], services = new Map() }) => {
+  const flagged = boxFlaggedServices({ serviceIds, services })
+  if (flagged.length) return flagged.every((service) => service.radio)
   const types = serviceIds.map((id) => services.get(id)).filter(Boolean).map((service) => service.serviceType)
   return types.length > 0 && types.every((type) => RADIO_SERVICE_TYPES.has(type))
 }
@@ -131,6 +146,8 @@ const HD_SERVICE_TYPES = new Set([0x11, 0x19, 0x1f])
 const SD_SERVICE_TYPES = new Set([0x01, 0x16])
 
 export const isHdChannel = ({ name = '', serviceIds = [], services = new Map() }) => {
+  const flagged = boxFlaggedServices({ serviceIds, services }).filter((service) => service.enabled !== false)
+  if (flagged.length) return flagged.some((service) => service.hd)
   const types = serviceIds
     .map((id) => services.get(id))
     .filter((service) => service && service.enabled !== false)
@@ -139,6 +156,10 @@ export const isHdChannel = ({ name = '', serviceIds = [], services = new Map() }
   if (types.some((type) => SD_SERVICE_TYPES.has(type))) return false
   return isHdChannelName(name)
 }
+
+const boxFlaggedServices = ({ serviceIds, services }) => serviceIds
+  .map((id) => services.get(id))
+  .filter((service) => service?.boxTuner && typeof service.hd === 'boolean')
 
 export const isOffAir = ({ serviceIds = [], services }) =>
   serviceIds.length > 0 && serviceIds.every((id) => services.get(id)?.enabled === false)
@@ -608,7 +629,7 @@ const needsPastAirings = (upcoming) => upcoming.some((e) => e.duplicateOfStart
 export const getTunerStatus = async (conn) => {
   const c = conn || (await resolveConnection())
   const [inputs, tunerCount, services] = await Promise.all([
-    listInputs(c),
+    listInputs(c).catch(quietOnBox({ conn: c, fallback: [] })),
     countTuners(c).catch(() => null),
     listServiceMuxes(c).catch(() => new Map()),
   ])
@@ -659,6 +680,13 @@ export const isBoxTunerMux = (mux) => String(mux?.iptv_url || '').startsWith(BOX
 const BOX_TUNER_MUX_URL = 'http://127.0.0.1:9990/mux/'
 
 export const listServiceMuxes = async (conn) => {
+  const c = conn || (await resolveConnection())
+  const box = await readBoxServices(c)
+  if (box) return boxServicesOf(box)
+  return listGridServiceMuxes(c)
+}
+
+const listGridServiceMuxes = async (conn) => {
   if (serviceMuxCache && serviceMuxCache.expiresAt > Date.now()) return serviceMuxCache.value
   serviceMuxPending ||= loadServiceMuxes(conn).finally(() => { serviceMuxPending = null })
   return serviceMuxPending
@@ -738,6 +766,8 @@ const listMuxKinds = async (conn) => {
 const AERIAL_MUX = { iptv: false }
 
 const listMuxIdentities = async (conn) => {
+  const box = await readBoxServices(conn)
+  if (box) return boxMuxIdentitiesOf(box)
   const body = await apiGet('mpegts/mux/grid', { limit: 10000 }, conn)
   return new Map((body?.entries || []).map((m) => [m.uuid, { onid: m.onid, tsid: m.tsid }]))
 }
@@ -747,10 +777,10 @@ export const muxDisplayName = ({ multiplex, network }) =>
 
 export const getChannelServiceInfo = async ({ serviceId, conn } = {}) => {
   const c = conn || (await resolveConnection())
-  const [muxes, body] = await Promise.all([
-    listServiceMuxes(c),
-    apiGet('service/streams', { uuid: serviceId }, c),
-  ])
+  const muxes = await listServiceMuxes(c)
+  const boxStreams = muxes.get(serviceId)?.streams
+  if (boxStreams) return { serviceId, ...muxes.get(serviceId), streams: boxStreams }
+  const body = await apiGet('service/streams', { uuid: serviceId }, c)
   return {
     serviceId,
     ...(muxes.get(serviceId) || { muxId: null, muxName: null }),
@@ -770,8 +800,10 @@ export const normaliseServiceStreams = (streams = []) =>
     }))
 
 export const getDefaultLanguages = async (conn) => {
-  if (languagesCache) return languagesCache
   const c = conn || (await resolveConnection())
+  const box = await readBoxServices(c)
+  if (box) return box.languages || []
+  if (languagesCache) return languagesCache
   const body = await apiGet('config/load', {}, c)
   const param = (body?.entries?.[0]?.params || []).find((p) => p.id === 'language')
   languagesCache = Array.isArray(param?.value) ? param.value : []
@@ -963,7 +995,10 @@ const parseEpisodeDisp = (disp) => {
 }
 
 export const listInputs = async (conn) => {
-  const body = await apiGet('status/inputs', {}, conn)
+  const c = conn || (await resolveConnection())
+  const box = await readBoxTuners(c)
+  if (box) return boxInputsOf(box)
+  const body = await apiGet('status/inputs', {}, c)
   return (body?.entries || []).map(normaliseInput)
 }
 
@@ -992,7 +1027,10 @@ const scaledReading = ({ value, scale, key, unit }) => {
 }
 
 export const listSubscriptions = async (conn) => {
-  const body = await apiGet('status/subscriptions', {}, conn)
+  const c = conn || (await resolveConnection())
+  const box = await readBoxTuners(c)
+  if (box) return boxSubscriptionsOf(box)
+  const body = await apiGet('status/subscriptions', {}, c)
   return (body?.entries || []).map((s) => ({
     id: s.id,
     title: s.title || '',
@@ -1037,6 +1075,7 @@ export const normaliseRecording = (e) => ({
 })
 
 const countTuners = async (conn) => {
+  if (await isFreetvbox(conn)) return 0
   if (tunerCountCache && tunerCountCache.expiresAt > Date.now()) return tunerCountCache.value
   const value = await walkTuners(conn)
   tunerCountCache = { value, expiresAt: Date.now() + TUNER_COUNT_TTL_MS }
@@ -1070,7 +1109,8 @@ let languagesCache = null
 
 const defaultDvrConfig = async (conn) => {
   if (dvrConfigCache) return dvrConfigCache
-  const body = await apiGet('dvr/config/grid', {}, conn)
+  const body = await apiGet('dvr/config/grid', {}, conn).catch(quietOnBox({ conn, fallback: null }))
+  if (!body) return ''
   const entries = body?.entries || []
   const chosen = entries.find((c) => c.name === '') || entries[0]
   dvrConfigCache = chosen?.uuid || ''
@@ -1127,6 +1167,11 @@ const isRefusedRedirect = (err) => err?.code === 'ERR_FR_TOO_MANY_REDIRECTS'
 const channelNumber = (raw) => {
   const n = Number(raw)
   return Number.isFinite(n) && n > 0 ? n : null
+}
+
+export const quietOnBox = ({ conn, fallback }) => async (err) => {
+  if (conn && (await isFreetvbox(conn))) return fallback
+  throw err
 }
 
 export const tvhRead = (path, params = {}, conn) => apiGet(path, params, conn)
