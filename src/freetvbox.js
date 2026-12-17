@@ -24,7 +24,7 @@ export const createFreetvboxClient = ({
     entries.set(key, entry)
     return entry.pending
   }
-  const read = async (conn, { fresh = false, wait = false } = {}) => {
+  const read = async (conn, { fresh = false, wait = false, current = false } = {}) => {
     if (!conn?.url) return ABSENT
     const entry = entries.get(keyOf(conn))
     if (fresh) return refresh(conn)
@@ -32,7 +32,10 @@ export const createFreetvboxClient = ({
       const pending = refresh(conn)
       return wait ? pending : UNKNOWN
     }
-    if (entry.expiresAt <= now()) refresh(conn).catch(() => {})
+    if (entry.expiresAt > now()) return entry.result
+    const pending = refresh(conn)
+    if (current && wait) return pending
+    pending.catch(() => {})
     return entry.result
   }
   const knownBox = async (conn) => Boolean(entries.get(keyOf(conn))?.box) || seenStore.seen(originOf(conn.url))
@@ -47,10 +50,10 @@ export const createFreetvboxClient = ({
     const lastGood = entries.get(keyOf(conn))?.lastGood
     return lastGood && now() - lastGood.at <= ms ? lastGood.reply : null
   }
-  const boxReply = async ({ conn, keepMs }) => {
+  const boxReply = async ({ conn, keepMs, current = false }) => {
     if (!conn?.url) return { reply: null, known: false }
     const known = await knownBox(conn)
-    const result = await read(conn, { wait: known })
+    const result = await read(conn, { wait: known, current })
     if (result.state === 'ok') return { reply: result.reply, known: true }
     return { reply: lastGoodWithin({ conn, ms: keepMs }), known: known || result.box === true }
   }
@@ -59,7 +62,7 @@ export const createFreetvboxClient = ({
     isBox,
     peek: (conn) => (conn?.url ? entries.peek(keyOf(conn))?.result ?? null : null),
     tuners: async (conn) => {
-      const { reply, known } = await boxReply({ conn, keepMs: BOX_TUNERS_KEEP_MS })
+      const { reply, known } = await boxReply({ conn, keepMs: BOX_TUNERS_KEEP_MS, current: true })
       if (reply) return reply
       if (known) throw new FreetvboxUnavailableError()
       return null

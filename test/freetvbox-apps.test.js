@@ -198,7 +198,7 @@ test('client: the switch-off answer comes before any login; failures back off to
   assert.deepEqual([1, 2, 3, 4, 5, 9].map(boxRetryMs), [5000, 10_000, 20_000, 30_000, 30_000, 30_000])
 })
 
-test('client: an expired box reply is served at once and refreshed behind', async () => {
+test('client: an expired box reply is served at once for services and refreshed behind', async () => {
   let clock = NOW
   let reply = ONE_LIVE
   let calls = 0
@@ -213,9 +213,9 @@ test('client: an expired box reply is served at once and refreshed behind', asyn
   await client.read(BOX_CONN, { wait: true })
   reply = IDLE
   clock += 2000
-  assert.equal(await client.tuners(BOX_CONN), ONE_LIVE)
+  assert.deepEqual(await client.services(BOX_CONN), ONE_LIVE)
   await settle()
-  assert.deepEqual(await client.tuners(BOX_CONN), IDLE)
+  assert.deepEqual(await client.services(BOX_CONN), IDLE)
   assert.equal(calls, 3)
 })
 
@@ -619,4 +619,18 @@ test('Doctor on a box: one box check; rights, open access, tuners, and guide sou
   )
   assert.match(FREETVBOX_LOGIN_HINT, /or in the web app on the Status page\.$/)
   assert.match(FREETVBOX_TV_LOGIN_TEXT, /or in the web app on the Status page\.$/)
+})
+
+test('client: a tuner read after a quiet spell waits for the box, so a full box is never reported idle', async () => {
+  let clock = NOW
+  let reply = IDLE
+  const client = createFreetvboxClient({
+    now: () => clock,
+    seenStore: memoryStore().store,
+    get: async (url, options) => okFor(reply)(url, options),
+  })
+  assert.equal((await client.read(BOX_CONN, { wait: true })).reply, IDLE)
+  reply = ALL_BUSY
+  clock += 10_000
+  assert.deepEqual(await client.tuners(BOX_CONN), ALL_BUSY)
 })
