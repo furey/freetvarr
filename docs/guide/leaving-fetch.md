@@ -121,7 +121,7 @@ Fetch's own offer is a new Fetch box, which needs a Fetch Access subscription at
 
 These paths suit people who don't have a Mighty, or who want more control over the hardware and the software. Both paths start with the same network tuner: a small box that takes your aerial lead and sends live TV over your home network. Pick the path that fits you. You can start with [Path 1](#path-1-watch-only) and add [Path 2](#path-2-watch-and-record) later with the same tuner.
 
-The first path needs no technical skill. The second path means installing and setting up software on a computer; if you have never done that, ask a friend who has.
+Path 1 needs no technical skill. Path 2 means installing and setting up software on a computer; if you have never done that, ask a friend who has.
 
 |                  | Path 1: Watch only                  | Path 2: Watch and record                                                                                                |
 | ---------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |

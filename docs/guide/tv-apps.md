@@ -26,6 +26,8 @@ If you already run Jellyfin, use it: one server feeds every Jellyfin app in the 
 
 ## The TV login
 
+On a Fetch Mighty that runs [Freetvbox](https://furey.github.io/freetvbox/), the **Watch on TV** page has no **Make a TV login**. TV apps use the box's own login instead, and the page says where the box shows it ([Freetvbox](/guide/freetvbox) in this guide).
+
 1. In Freetvarr, open Settings → WATCHING → **Watch on TV**.
 2. Check the login name. `tv` is the default. Use only letters, numbers, dots, dashes, and underscores.
 3. Press **Make a TV login** to create the TV login in TVHeadend.
