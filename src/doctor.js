@@ -7,7 +7,7 @@ import { db, getSetting } from './db.js'
 import { boxTunerNetworksOf, isIptvInputName, tvhRead, walkTuners, resolveConnection } from './tvheadend.js'
 import { findOpenAdminEntries } from './tvheadend-bootstrap.js'
 import { boxProblemText, boxTunersText, readFreetvbox } from './freetvbox.js'
-import { FREETVBOX_CHANNELS_TEXT, FREETVBOX_GUIDE_TEXT, FREETVBOX_NO_ANSWER, FREETVBOX_RECORDING_PATH_TEXT } from './web/freetvbox-text.js'
+import { FREETVBOX_CHANNELS_TEXT, FREETVBOX_GUIDE_TEXT, FREETVBOX_NO_ANSWER, FREETVBOX_RECORDING_PATH_TEXT, FREETVBOX_WARNINGS } from './web/freetvbox-text.js'
 import { countPlexSectionItems, listPlexSections, storedPlexToken } from './plex.js'
 import { hasOneOffPlaceholder, hasRecordingFiles } from './one-off-placeholder.js'
 import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, folderWriteAccess, probeHardlink } from './path-check.js'
@@ -114,6 +114,7 @@ const laterCheck = ({ spec, ctx }) => {
 export const freetvboxCheck = (box) => {
   if (!box?.box) return { status: HIDDEN }
   if (box.state === 'ok') return { status: 'pass', detail: boxTunersText(box.reply) }
+  if (FREETVBOX_WARNINGS[box.state]) return { status: 'warn', ...FREETVBOX_WARNINGS[box.state] }
   const problem = boxProblemText(box)
   if (problem) return { status: 'fail', ...problem, action: SETTINGS_TVHEADEND }
   return { status: 'warn', ...FREETVBOX_NO_ANSWER }

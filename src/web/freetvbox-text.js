@@ -31,6 +31,13 @@ export const FREETVBOX_PROBLEMS = {
   },
 }
 
+export const FREETVBOX_WARNINGS = {
+  'login-changing': {
+    detail: 'The login for other apps is changing on the box.',
+    fix: 'Try again in a minute.',
+  },
+}
+
 export const FREETVBOX_NO_ANSWER = {
   detail: 'The box did not say which tuners are in use.',
   fix: 'Check that the box is on, then run Doctor again.',

@@ -215,7 +215,7 @@ test('client: an expired box reply is served at once and refreshed behind', asyn
   clock += 2000
   assert.equal(await client.tuners(BOX_CONN), ONE_LIVE)
   await settle()
-  assert.equal(await client.tuners(BOX_CONN), IDLE)
+  assert.deepEqual(await client.tuners(BOX_CONN), IDLE)
   assert.equal(calls, 3)
 })
 
@@ -240,6 +240,69 @@ test('client: a known box keeps its last tuners for 2 minutes, then says they ar
   clock += 60_001
   await assert.rejects(client.tuners(BOX_CONN), (err) => err instanceof FreetvboxUnavailableError)
   assert.equal(await client.services(BOX_CONN), TV_HOLDING)
+})
+
+test('client: a login change on the box is temporary; a plain 503 still has no box marker', async () => {
+  const changing = { status: 503, data: { error: 'The login for other apps is changing. Try again in a minute' }, headers: {} }
+  assert.deepEqual(classifyBoxReply(changing), { state: 'login-changing', box: true, message: changing.data.error })
+  assert.deepEqual(classifyBoxReply({ status: 503, data: { error: 'TVHeadend did not answer' }, headers: {} }), { state: 'unavailable', box: false })
+  let clock = NOW
+  let reply = null
+  let calls = 0
+  const client = createFreetvboxClient({
+    now: () => clock,
+    seenStore: memoryStore().store,
+    get: async (url, options) => {
+      calls += 1
+      return reply || okFor(TV_HOLDING)(url, options)
+    },
+  })
+  await client.read(BOX_CONN, { wait: true })
+  reply = changing
+  clock += 2000
+  await client.read(BOX_CONN)
+  await settle()
+  const result = await client.read(BOX_CONN)
+  assert.deepEqual([result.state, result.box], ['login-changing', true])
+  assert.equal(await client.isBox(BOX_CONN), true)
+  assert.equal(await client.tuners(BOX_CONN), TV_HOLDING)
+  const before = calls
+  clock += 4999
+  await client.read(BOX_CONN)
+  assert.equal(calls, before)
+  clock += 1
+  await client.read(BOX_CONN)
+  await settle()
+  assert.equal(calls, before + 1)
+  clock += 2 * 60 * 1000
+  await assert.rejects(client.tuners(BOX_CONN), (err) => err.code === 'freetvbox-unavailable')
+  assert.deepEqual(freetvboxCheck({ state: 'login-changing', box: true }), {
+    status: 'warn', detail: 'The login for other apps is changing on the box.', fix: 'Try again in a minute.',
+  })
+  assert.equal(freetvboxCheck({ state: 'unavailable', box: true }).status, 'warn')
+  assert.equal(freetvboxCheck({ state: 'unavailable', box: true }).detail, 'The box did not say which tuners are in use.')
+})
+
+test('client: early empty streams and languages never replace last good ones', async () => {
+  const emptied = {
+    ...TV_HOLDING,
+    languages: [],
+    services: TV_HOLDING.services.map((s) => (s.uuid === SERVICE.abc ? { ...s, streams: [] } : s)),
+  }
+  let clock = NOW
+  let reply = emptied
+  const client = createFreetvboxClient({ now: () => clock, seenStore: memoryStore().store, get: async (url, options) => okFor(reply)(url, options) })
+  const first = (await client.read(BOX_CONN, { wait: true })).reply
+  assert.deepEqual([first.languages, first.services.find((s) => s.uuid === SERVICE.abc).streams], [[], []])
+  reply = TV_HOLDING
+  clock += 2000
+  await client.read(BOX_CONN, { fresh: true })
+  reply = emptied
+  clock += 2000
+  const kept = (await client.read(BOX_CONN, { fresh: true })).reply
+  assert.deepEqual(kept.languages, ['eng'])
+  assert.equal(kept.services.find((s) => s.uuid === SERVICE.abc).streams.length, 5)
+  assert.equal(boxServicesOf(kept).get(SERVICE.abc).streams.length, 5)
 })
 
 test('client: a box seen before is still a box after a restart, until a definite non-box answer or a new address', async () => {
@@ -423,6 +486,15 @@ after(async () => {
   tvh.close()
   box.close()
   await fs.rm(tmpDir, { recursive: true, force: true })
+})
+
+test('box start: empty languages are not cached, so the filled list shows up on the next read', async () => {
+  boxReply = { ...TV_HOLDING, languages: [] }
+  await readFreetvbox(conn(), { fresh: true })
+  assert.deepEqual(await getDefaultLanguages(conn()), [])
+  boxReply = TV_HOLDING
+  await readFreetvbox(conn(), { fresh: true })
+  assert.deepEqual(await getDefaultLanguages(conn()), ['eng'])
 })
 
 test('box reads: tuners, holders, tracks, languages, and triplets come from the box, not admin grids', async () => {

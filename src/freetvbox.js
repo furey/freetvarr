@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-import { FREETVBOX_PROBLEMS, freetvboxTunersText } from './web/freetvbox-text.js'
+import { FREETVBOX_PROBLEMS, FREETVBOX_WARNINGS, freetvboxTunersText } from './web/freetvbox-text.js'
 
 export const createFreetvboxClient = ({
   get = axios.get,
@@ -106,13 +106,24 @@ export const classifyBoxReply = ({ status, data, headers = {} }) => {
   if (status === 401 && headers['www-authenticate'] === BOX_REALM) return { state: 'login-refused', box: true }
   if (status === 403 && data?.error === APPS_OFF_ERROR) return { state: 'apps-off', box: true, message: data.error }
   if (status === 403 && data?.error === NOT_HOME_ERROR) return { state: 'not-home', box: true, message: data.error }
+  if (status === 503 && data?.error === LOGIN_CHANGING_ERROR) return { state: 'login-changing', box: true, message: data.error }
   if (status === 503) return { state: 'unavailable', box: false }
   return ABSENT
 }
 
 export const boxRetryMs = (failures) => Math.min(BOX_RETRY_MAX_MS, BOX_RETRY_FIRST_MS * 2 ** Math.max(0, failures - 1))
 
-export const boxProblemText = (result) => FREETVBOX_PROBLEMS[result?.state] ?? null
+export const boxProblemText = (result) => FREETVBOX_PROBLEMS[result?.state] ?? FREETVBOX_WARNINGS[result?.state] ?? null
+
+export const filledFromLastGood = ({ reply, lastGood }) => {
+  if (!lastGood) return reply
+  const streamsByService = new Map(lastGood.services.filter((s) => s.streams?.length).map((s) => [s.uuid, s.streams]))
+  return {
+    ...reply,
+    languages: reply.languages?.length ? reply.languages : lastGood.languages,
+    services: reply.services.map((s) => (s.streams?.length || !streamsByService.has(s.uuid) ? s : { ...s, streams: streamsByService.get(s.uuid) })),
+  }
+}
 
 export const freetvboxViewOf = (result) => ({
   box: result.box === true,
@@ -197,6 +208,8 @@ export const APPS_OFF_ERROR = 'Other apps are turned off on the box'
 
 const NOT_HOME_ERROR = 'Ask from the home network'
 
+const LOGIN_CHANGING_ERROR = 'The login for other apps is changing. Try again in a minute'
+
 const askBox = async ({ get, conn, port, proof }) => {
   const mayLogIn = Boolean(conn.username) && isPlainHttp(conn.url)
   const ask = (withLogin) => get(boxAppsUrlOf({ url: conn.url, port }), {
@@ -217,7 +230,8 @@ const askBox = async ({ get, conn, port, proof }) => {
   }
 }
 
-const remember = ({ entry, result, at, conn, seenStore }) => {
+const remember = ({ entry, result: answer, at, conn, seenStore }) => {
+  const result = answer.state === 'ok' ? { ...answer, reply: filledFromLastGood({ reply: answer.reply, lastGood: entry.lastGood?.reply }) } : answer
   entry.box = result.state === 'absent' ? false : entry.box || result.box
   entry.failures = result.state === 'ok' ? 0 : entry.failures + 1
   entry.result = { ...result, box: entry.box }

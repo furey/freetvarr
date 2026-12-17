@@ -812,8 +812,8 @@ export const getDefaultLanguages = async (conn) => {
   const c = conn || (await resolveConnection())
   const box = await readBoxServices(c)
   if (box) {
-    languagesCache = box.languages || []
-    return languagesCache
+    if (box.languages?.length) languagesCache = box.languages
+    return box.languages || []
   }
   const body = await apiGet('config/load', {}, c)
   const param = (body?.entries?.[0]?.params || []).find((p) => p.id === 'language')
