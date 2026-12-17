@@ -12,7 +12,7 @@ process.env.DB_PATH = path.join(tmpDir, 'state.db')
 
 const {
   boxAppsUrlOf, boxInputsOf, boxRetryMs, boxServicesOf, boxSubscriptionsOf, classifyBoxReply, createFreetvboxClient,
-  freetvboxViewOf, useFreetvboxClient,
+  createSeenStore, FreetvboxUnavailableError, freetvboxViewOf, readFreetvbox, useFreetvboxClient,
 } = await import('../src/freetvbox.js')
 const {
   aerialCountedStatus, getChannelServiceInfo, getDefaultLanguages, getTunerStatus, isHdChannel, isRadioChannel,
@@ -24,7 +24,7 @@ const {
   FREETVBOX_SETUP_ERROR, SETUP_WRITE_ROUTES, freetvboxSetupStatus, guardedWrite, mountSetupWriteGuard, setupConnectionOf, unlessFreetvbox,
 } = await import('../src/freetvbox-setup.js')
 const {
-  FREETVBOX_CHANNELS_TEXT, FREETVBOX_GUIDE_TEXT, FREETVBOX_PROBLEMS, freetvboxStatusText, isHandledByBox,
+  FREETVBOX_CHANNELS_TEXT, FREETVBOX_GUIDE_TEXT, FREETVBOX_LOGIN_HINT, FREETVBOX_PROBLEMS, FREETVBOX_TV_LOGIN_TEXT, freetvboxStatusText, isHandledByBox,
 } = await import('../src/web/freetvbox-text.js')
 const { runDoctor, freetvboxCheck } = await import('../src/doctor.js')
 
@@ -98,94 +98,181 @@ test('boxAppsUrlOf: the TVHeadend host on port 9990', () => {
 })
 
 const challenge = { status: 401, data: {}, headers: { 'www-authenticate': 'Basic realm="Freetvbox"' } }
+const memoryStore = (origin = null) => {
+  const state = { origin }
+  return { state, store: createSeenStore({ load: async () => state.origin, save: async (value) => { state.origin = value } }) }
+}
+const settle = () => new Promise(setImmediate)
+const BOX_CONN = { url: 'http://192.168.1.20:9981', username: 'apps', password: 'secret' }
+const okFor = (reply) => (url, options) => (options.auth ? { status: 200, data: reply, headers: {} } : challenge)
 
-test('client: the login goes only to a box that asks for it, with a 3 s timeout and a 2 s cache', async () => {
+test('client: the login goes only after the Freetvbox challenge, with a 3 s timeout and a 60 s realm proof', async () => {
   const calls = []
   let clock = NOW
   const client = createFreetvboxClient({
     now: () => clock,
+    seenStore: memoryStore().store,
     get: async (url, options) => {
       calls.push({ url, options })
-      return options.auth ? { status: 200, data: IDLE, headers: {} } : challenge
+      return okFor(IDLE)(url, options)
     },
   })
-  const conn = { url: 'http://192.168.1.20:9981', username: 'apps', password: 'secret' }
-  assert.equal(await client.tuners(conn), IDLE)
+  assert.equal((await client.read(BOX_CONN, { wait: true })).reply, IDLE)
   assert.deepEqual(calls.map((c) => c.options.auth), [undefined, { username: 'apps', password: 'secret' }])
   assert.equal(calls[0].url, 'http://192.168.1.20:9990/apps/tuners')
   assert.equal(calls[0].options.timeout, 3000)
   clock += 1999
-  await client.tuners(conn)
+  await client.tuners(BOX_CONN)
   assert.equal(calls.length, 2)
   clock += 1
-  await client.tuners(conn)
+  await client.tuners(BOX_CONN)
+  await settle()
   assert.deepEqual(calls.slice(2).map((c) => Boolean(c.options.auth)), [true])
+  clock += 60_000
+  await client.tuners(BOX_CONN)
+  await settle()
+  assert.deepEqual(calls.slice(3).map((c) => Boolean(c.options.auth)), [false, true])
+})
+
+test('client: the realm must match exactly, and an https TVHeadend never sends the login', async () => {
+  const calls = []
+  const get = async (url, options) => {
+    calls.push(options.auth)
+    return { status: 401, data: {}, headers: { 'www-authenticate': 'Basic realm="freetvbox box"' } }
+  }
+  const client = createFreetvboxClient({ get, seenStore: memoryStore().store })
+  assert.equal((await client.read({ url: 'http://nas:9981', username: 'freetvarr', password: 'x' }, { wait: true })).box, false)
+  const secure = createFreetvboxClient({ get: async (url, options) => { calls.push(options.auth); return challenge }, seenStore: memoryStore().store })
+  assert.equal((await secure.read({ url: 'https://192.168.1.20:9981', username: 'apps', password: 'x' }, { wait: true })).state, 'login-refused')
+  assert.deepEqual(calls, [undefined, undefined])
 })
 
 test('client: a host that is not a box never gets the login', async () => {
   const calls = []
   const client = createFreetvboxClient({
+    seenStore: memoryStore().store,
     get: async (url, options) => {
       calls.push(options.auth)
       return { status: 404, data: 'Not found', headers: {} }
     },
   })
-  assert.equal(await client.isBox({ url: 'http://192.168.1.10:9981', username: 'freetvarr', password: 'secret' }), false)
+  assert.equal(await client.isBox({ url: 'http://192.168.1.10:9981', username: 'freetvarr', password: 'secret' }, { wait: true }), false)
   assert.deepEqual(calls, [undefined])
 })
 
-test('client: 401, 403, and timeouts back off to 30 s, served from cache meanwhile', async () => {
-  const replies = [challenge, challenge, { status: 403, data: { error: 'Other apps are turned off on the box' }, headers: {} }]
+test('client: an unknown host is not a box and the first read does not wait for the probe', async () => {
+  const client = createFreetvboxClient({ seenStore: memoryStore().store, get: () => new Promise(() => {}) })
+  assert.deepEqual(await client.read(BOX_CONN), { state: 'unknown', box: false })
+  assert.equal(await client.isBox(BOX_CONN), false)
+  assert.equal(await client.tuners(BOX_CONN), null)
+})
+
+test('client: the switch-off answer comes before any login; failures back off to 30 s', async () => {
+  const replies = [{ status: 403, data: { error: 'Other apps are turned off on the box' }, headers: {} }, challenge, challenge]
   let clock = NOW
   let calls = 0
   const client = createFreetvboxClient({
     now: () => clock,
+    seenStore: memoryStore().store,
     get: async () => {
       calls += 1
       if (calls > replies.length) throw Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
       return replies[calls - 1]
     },
   })
-  const conn = { url: 'http://192.168.1.20:9981', username: 'apps', password: 'wrong' }
-  assert.equal((await client.read(conn)).state, 'login-refused')
-  assert.equal(calls, 2)
+  const off = await client.read(BOX_CONN, { wait: true })
+  assert.deepEqual([off.state, off.box, calls], ['apps-off', true, 1])
   clock += 4999
-  assert.equal((await client.read(conn)).state, 'login-refused')
-  assert.equal(calls, 2)
+  assert.equal((await client.read(BOX_CONN)).state, 'apps-off')
+  assert.equal(calls, 1)
   clock += 1
-  assert.equal((await client.read(conn)).state, 'login-refused')
-  await new Promise(setImmediate)
+  assert.equal((await client.read(BOX_CONN)).state, 'apps-off')
+  await settle()
+  assert.equal((await client.read(BOX_CONN)).state, 'login-refused')
   assert.equal(calls, 3)
-  const off = await client.read(conn)
-  assert.deepEqual([off.state, off.box], ['apps-off', true])
   clock += 10_000
-  await client.read(conn)
-  await new Promise(setImmediate)
-  const timedOut = await client.read(conn)
+  await client.read(BOX_CONN)
+  await settle()
+  const timedOut = await client.read(BOX_CONN)
   assert.deepEqual([timedOut.state, timedOut.box], ['timeout', true])
-  assert.equal(await client.tuners(conn), null)
   assert.deepEqual([1, 2, 3, 4, 5, 9].map(boxRetryMs), [5000, 10_000, 20_000, 30_000, 30_000, 30_000])
 })
 
-test('client: a fresh read skips the backoff, and services outlive a failed read', async () => {
+test('client: an expired box reply is served at once and refreshed behind', async () => {
   let clock = NOW
-  let reply = { status: 200, data: ONE_LIVE, headers: {} }
-  const client = createFreetvboxClient({ now: () => clock, get: async () => reply })
-  const conn = { url: 'http://192.168.1.20:9981', username: 'apps', password: 'secret' }
-  assert.equal(await client.services(conn), ONE_LIVE)
-  reply = { status: 503, data: {}, headers: {} }
+  let reply = ONE_LIVE
+  let calls = 0
+  const client = createFreetvboxClient({
+    now: () => clock,
+    seenStore: memoryStore().store,
+    get: async (url, options) => {
+      calls += 1
+      return okFor(reply)(url, options)
+    },
+  })
+  await client.read(BOX_CONN, { wait: true })
+  reply = IDLE
   clock += 2000
-  assert.equal(await client.tuners(conn), null)
-  assert.equal(await client.services(conn), ONE_LIVE)
-  assert.equal(await client.isBox(conn), true)
-  reply = { status: 200, data: IDLE, headers: {} }
-  assert.equal((await client.read(conn, { fresh: true })).reply, IDLE)
+  assert.equal(await client.tuners(BOX_CONN), ONE_LIVE)
+  await settle()
+  assert.equal(await client.tuners(BOX_CONN), IDLE)
+  assert.equal(calls, 3)
+})
+
+test('client: a known box keeps its last tuners for 2 minutes, then says they are unknown', async () => {
+  let clock = NOW
+  let up = true
+  const client = createFreetvboxClient({
+    now: () => clock,
+    seenStore: memoryStore().store,
+    get: async (url, options) => {
+      if (!up) throw Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
+      return okFor(TV_HOLDING)(url, options)
+    },
+  })
+  await client.read(BOX_CONN, { wait: true })
+  up = false
+  clock += 60_000
+  await client.read(BOX_CONN)
+  await settle()
+  assert.equal(await client.tuners(BOX_CONN), TV_HOLDING)
+  assert.equal(await client.services(BOX_CONN), TV_HOLDING)
+  clock += 60_001
+  await assert.rejects(client.tuners(BOX_CONN), (err) => err instanceof FreetvboxUnavailableError)
+  assert.equal(await client.services(BOX_CONN), TV_HOLDING)
+})
+
+test('client: a box seen before is still a box after a restart, until a definite non-box answer or a new address', async () => {
+  const { state, store } = memoryStore()
+  const first = createFreetvboxClient({ seenStore: store, get: okFor(IDLE) })
+  await first.read(BOX_CONN, { wait: true })
+  await settle()
+  assert.equal(state.origin, 'http://192.168.1.20:9981')
+  const restarted = createFreetvboxClient({ seenStore: store, get: async () => ({ status: 503, data: {}, headers: {} }) })
+  assert.equal(await restarted.isBox(BOX_CONN), true)
+  assert.equal(await restarted.isBox(BOX_CONN, { wait: true }), true)
+  await assert.rejects(restarted.tuners(BOX_CONN), (err) => err.code === 'freetvbox-unavailable')
+  assert.equal(await restarted.isBox({ ...BOX_CONN, url: 'http://192.168.1.30:9981' }, { wait: true }), false)
+  const refused = createFreetvboxClient({ seenStore: store, get: async () => { throw Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }) } })
+  assert.equal(await refused.isBox(BOX_CONN, { wait: true }), true)
+  const replaced = createFreetvboxClient({ seenStore: store, get: async () => ({ status: 404, data: 'Not found', headers: {} }) })
+  assert.equal(await replaced.isBox(BOX_CONN, { wait: true }), false)
+  await settle()
+  assert.equal(state.origin, null)
+})
+
+test('client: remembers at most 16 hosts', async () => {
+  const client = createFreetvboxClient({ seenStore: memoryStore().store, get: async () => ({ status: 404, data: '', headers: {} }) })
+  for (let i = 1; i <= 17; i++) await client.read({ url: `http://192.168.1.${i}:9981` }, { wait: true })
+  assert.equal(client.peek({ url: 'http://192.168.1.1:9981' }), null)
+  assert.equal(client.peek({ url: 'http://192.168.1.17:9981' }).state, 'absent')
 })
 
 test('client: a closed port means no box', async () => {
-  const client = createFreetvboxClient({ get: async () => { throw Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }) } })
-  const result = await client.read({ url: 'http://192.168.1.20:9981' })
-  assert.deepEqual(result, { state: 'absent', box: false })
+  const client = createFreetvboxClient({ seenStore: memoryStore().store, get: async () => { throw Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }) } })
+  const result = await client.read({ url: 'http://192.168.1.20:9981' }, { wait: true })
+  assert.deepEqual(result, { state: 'unreachable', box: false })
+  assert.equal(await client.isBox({ url: 'http://192.168.1.20:9981' }), false)
   assert.equal(freetvboxViewOf(result).problem, null)
 })
 
@@ -239,6 +326,24 @@ test('guide grabbing: a tuner held only by the guide is free', () => {
   assert.equal(full.verdictFor('nine').via, 'idle')
 })
 
+test('services: each keeps its own DVB ids, and only box-network services are box tuners', () => {
+  const reply = {
+    ...TV_HOLDING,
+    services: [
+      ...TV_HOLDING.services.map((s) => (s.uuid === SERVICE.abcNews ? { ...s, onid: null, tsid: null } : s)),
+      { ...TV_HOLDING.services[0], uuid: 'custom', mux: 'Custom One', network: 'My IPTV' },
+      { ...TV_HOLDING.services[0], uuid: 'named', mux: 'Studio feed' },
+    ],
+  }
+  const services = boxServicesOf(reply)
+  assert.deepEqual([services.get(SERVICE.abc).onid, services.get(SERVICE.abc).tsid], [4112, 545])
+  assert.equal(services.get(SERVICE.abcNews).onid, null)
+  assert.deepEqual(services.get('custom'), { ...services.get('custom'), muxName: 'Custom One in My IPTV', iptv: true, streamLimit: 0 })
+  assert.equal(Object.hasOwn(services.get('custom'), 'boxTuner'), false)
+  assert.equal(Object.hasOwn(services.get('named'), 'boxTuner'), false)
+  assert.equal(channelSourceOf({ channel: { serviceIds: ['custom'] }, services }).boxTuner, undefined)
+})
+
 test('services: HD and radio come from the box flags', () => {
   const services = boxServicesOf(TV_HOLDING)
   const hd = (id, name = id) => isHdChannel({ name, serviceIds: [SERVICE[id]], services })
@@ -280,13 +385,17 @@ let boxReply = TV_HOLDING
 const box = http.createServer((req, res) => {
   const ok = req.headers.authorization === `Basic ${Buffer.from('apps:secret').toString('base64')}`
   res.setHeader('Content-Type', 'application/json')
-  if (!ok) {
-    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Freetvbox"' })
-    return res.end(JSON.stringify({ error: 'Sign in with the login for other apps' }))
+  if (req.method !== 'GET') {
+    res.writeHead(405, { Allow: 'GET' })
+    return res.end('{}')
   }
   if (!boxReply) {
     res.statusCode = 403
     return res.end(JSON.stringify({ error: 'Other apps are turned off on the box' }))
+  }
+  if (!ok) {
+    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Freetvbox"' })
+    return res.end(JSON.stringify({ error: 'Sign in with the login for other apps' }))
   }
   res.end(JSON.stringify(boxReply))
 })
@@ -295,7 +404,7 @@ const conn = (password = 'secret') => ({ url: `http://127.0.0.1:${tvh.address().
 before(async () => {
   await new Promise((resolve) => tvh.listen(0, '127.0.0.1', resolve))
   await new Promise((resolve) => box.listen(0, '127.0.0.1', resolve))
-  useFreetvboxClient(createFreetvboxClient({ port: box.address().port }))
+  useFreetvboxClient(createFreetvboxClient({ port: box.address().port, seenStore: memoryStore().store }))
 })
 
 after(async () => {
@@ -307,6 +416,7 @@ after(async () => {
 test('box reads: tuners, holders, tracks, languages, and triplets come from the box, not admin grids', async () => {
   tvhRequests.length = 0
   boxReply = TV_HOLDING
+  assert.equal((await readFreetvbox(conn(), { fresh: true })).state, 'ok')
   const status = await getTunerStatus(conn())
   assert.deepEqual([status.tunerCount, status.boxTunerCount, status.inputs.length], [4, 4, 2])
   assert.deepEqual((await listSubscriptions(conn())).map((s) => s.title), ['TV', 'DVR: Bull'])
@@ -316,18 +426,21 @@ test('box reads: tuners, holders, tracks, languages, and triplets come from the 
   ])
   assert.equal(info.streams[0].height, 576)
   assert.deepEqual(await getDefaultLanguages(conn()), ['eng'])
-  const triplets = await listChannelTriplets({ channels: [{ id: 'abc', serviceIds: [SERVICE.abc] }], conn: conn() })
+  const triplets = await listChannelTriplets({ channels: [{ id: 'abc', serviceIds: [SERVICE.abc] }, { id: 'news', serviceIds: [SERVICE.abcNews] }], conn: conn() })
   assert.deepEqual(triplets.get('abc'), ['1010:0221:0221', '1010::0221'])
+  assert.deepEqual(triplets.get('news'), ['1010:0221:0220', '1010::0220'])
   const channels = await listChannels(conn())
   const byName = Object.fromEntries(channels.map((c) => [c.name, c]))
   assert.deepEqual([byName.sevenHd.hd, byName.seven.hd, byName.radio.radio, byName.ten.boxTuner], [true, false, true, true])
   assert.deepEqual(tvhRequests.filter((p) => forbidden.has(p)), [])
 })
 
-test('box refused: admin-only reads degrade quietly instead of throwing', async () => {
+test('box turned off: tuner status is unavailable, never all free', async () => {
   boxReply = null
-  const status = await getTunerStatus(conn('wrong'))
-  assert.deepEqual([status.inputs.length, status.tunerCount], [0, 0])
+  const result = await readFreetvbox(conn('wrong'), { fresh: true })
+  assert.deepEqual([result.state, result.box], ['apps-off', true])
+  await assert.rejects(getTunerStatus(conn('wrong')), (err) => err.code === 'freetvbox-unavailable')
+  assert.deepEqual(await listSubscriptions(conn('wrong')).catch((err) => err.code), 'freetvbox-unavailable')
   boxReply = TV_HOLDING
 })
 
@@ -415,4 +528,11 @@ test('Doctor on a box: one box check; rights, open access, tuners, and guide sou
   const off = byId(await runDoctor({ deps: doctorDeps({ state: 'apps-off', box: true }), timeoutMs: 2000 }))['tvh.box']
   assert.deepEqual([off.status, off.detail, off.fix], ['fail', 'Other apps are turned off on the box.', 'On the box, turn on Let other apps use recordings under Settings → Network.'])
   assert.deepEqual(freetvboxCheck({ state: 'absent', box: false }), { status: 'hidden' })
+  assert.equal(freetvboxCheck({ state: 'ok', box: true, reply: { ...IDLE, tunerCount: 2 } }).detail, 'Freetvbox box: 2 tuners.')
+  assert.equal(
+    FREETVBOX_PROBLEMS['login-refused'].fix,
+    'Enter the username and password of the login for other apps. The box shows it on the TV under Settings → Network → Let other apps use recordings, or in the web app on the Status page.',
+  )
+  assert.match(FREETVBOX_LOGIN_HINT, /or in the web app on the Status page\.$/)
+  assert.match(FREETVBOX_TV_LOGIN_TEXT, /or in the web app on the Status page\.$/)
 })

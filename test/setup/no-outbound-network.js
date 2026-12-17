@@ -1,3 +1,4 @@
+import './freetvbox-absent.js'
 import net from 'node:net'
 
 const violations = []
