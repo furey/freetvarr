@@ -62,6 +62,7 @@ import { wait, prefersReducedMotion } from '/shared/utils.js'
 import { SetupRunList, SetupStatusIcon, BOOTSTRAP_REVEAL_POLL_MS } from '/views/welcome-shared.js'
 import { SystemTour } from '/components/system-tour.js'
 import { createBootstrapCheck, leaveTvheadendStep, nextStepAfter } from '/setup-wizard-flow.js'
+import { FREETVBOX_LOGIN_HINT, FREETVBOX_TVHEADEND_TEXT } from '/freetvbox-text.js'
 
 const syncFrequency = (cron) => {
   const preset = SYNC_SCHEDULE_PRESETS.find((p) => p.cron === syncSchedulePreset(cron))
@@ -148,7 +149,7 @@ export const WelcomeView = {
           <header class="setup-head">
             <brand-mark v-if="isReady && complete" ref="doneMark" :class="['setup-done-mark', { 'is-shown': markState === 'chips' }]" />
             <h1 ref="heading" tabindex="-1" class="ui-page-title">{{ stepTitle }}</h1>
-            <p v-if="subtitle" class="ui-page-subtitle">{{ subtitle }}</p>
+            <p v-if="subtitle" :class="['ui-page-subtitle', { 'is-balanced': subtitleBalanced }]">{{ subtitle }}</p>
           </header>
 
           <div v-if="step === 2" class="setup-body">
@@ -223,6 +224,7 @@ export const WelcomeView = {
               </div>
               <p v-if="tvhTesting" class="setup-hint"><span class="setup-spinner" aria-hidden="true"></span>Contacting TVHeadend…</p>
               <p v-else-if="tvhKind === 'ok' && tvhText" class="setup-hint setup-text-ok" role="status">{{ tvhText }}</p>
+              <p v-else-if="isBox" class="setup-hint is-balanced">{{ FREETVBOX_LOGIN_HINT }}</p>
               <p v-else-if="!securedAs" class="setup-hint">Leave both blank if TVHeadend allows access without a login.</p>
               <button v-if="canSecureAgain" type="button" class="setup-quiet-link" @click="manualLogin = false">Let Freetvarr secure TVHeadend instead</button>
             </div>
@@ -635,10 +637,10 @@ export const WelcomeView = {
 
     const nextLabel = computed(() => {
       if (step.value === 2) return tvhKind.value === 'err' ? 'Try again' : 'Save and next'
-      if (step.value === 3) return channelState.value.channels || channelState.value.busy ? 'Next' : 'Skip'
+      if (step.value === 3) return channelState.value.handledByBox || channelState.value.channels || channelState.value.busy ? 'Next' : 'Skip'
       if (step.value === 4) {
         if (guideState.value.pending) return 'Save and next'
-        return guideState.value.linked || guideState.value.busy ? 'Next' : 'Skip'
+        return guideState.value.handledByBox || guideState.value.linked || guideState.value.busy ? 'Next' : 'Skip'
       }
       if (step.value === 5) return Object.keys(storageChanges.value).length ? 'Save and next' : 'Next'
       if (step.value === 6) return plexEditedByHand.value && !plexConnected.value ? 'Save and next' : 'Next'
@@ -661,7 +663,12 @@ export const WelcomeView = {
         : 'Freetvarr needs channels and a guide before it can record a show by name.'
     })
 
+    const subtitleBalanced = computed(() => (step.value === 2 && isBox.value)
+      || (step.value === 3 && Boolean(channelState.value.handledByBox))
+      || (step.value === 4 && Boolean(guideState.value.handledByBox)))
+
     const tvheadendSubtitle = () => {
+      if (isBox.value) return FREETVBOX_TVHEADEND_TEXT
       if (securedAs.value) return 'TVHeadend is secured and Freetvarr is connected.'
       if (showSecure.value) {
         return tvhDiscoverKind.value === 'ok'
@@ -1058,7 +1065,8 @@ export const WelcomeView = {
     const secureError = ref('')
     const secureStepsVisible = computed(() => secureShownSteps.value.length > 0)
     const secureNext = ref('')
-    const showSecure = computed(() => Boolean(bootstrap.value?.fresh) && !manualLogin.value && !securedAs.value)
+    const isBox = computed(() => Boolean(bootstrap.value?.freetvbox))
+    const showSecure = computed(() => !isBox.value && Boolean(bootstrap.value?.fresh) && !manualLogin.value && !securedAs.value)
     const secureInputProblem = computed(() => bootstrapInputProblem({
       username: secureAdminUsername.value,
       password: secureAdminPassword.value,
@@ -1193,7 +1201,7 @@ export const WelcomeView = {
     }
 
     return {
-      step, touring, startFromTour, totalSteps, current, isReady, fills, caption, rail, stepTitle, subtitle, saving, primary, secondary, barNote,
+      step, touring, startFromTour, totalSteps, current, isReady, fills, caption, rail, stepTitle, subtitle, subtitleBalanced, isBox, FREETVBOX_LOGIN_HINT, saving, primary, secondary, barNote,
       summaryRows, destinationRows, importNote, complete, markState, doneMark, heading, jumpTo, jumpToKey, channelStep, guideStep,
       hasExistingConfig, channelState, guideState, plexIsSetUp, syncFrequencyText,
       timeZone, tzSource, zones, zoneClock, zoneSourceText,

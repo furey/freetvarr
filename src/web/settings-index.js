@@ -135,6 +135,7 @@ const ENTRIES = [
   { label: 'Username', page: 'tvheadend', setting: 'tvh-login', description: 'The TVHeadend login Freetvarr uses.', tags: ['tvh', 'login'] },
   { label: 'Password', page: 'tvheadend', setting: 'tvh-login', description: 'The password of the TVHeadend login.', tags: ['tvh', 'login'] },
   { label: 'Open access', page: 'tvheadend', setting: 'open-access', description: 'Undoes Secure and connect from setup.', tags: ['restore open access', 'secure and connect'] },
+  { label: 'Freetvbox', page: 'tvheadend', setting: 'freetvbox', description: 'The Freetvbox tuners and the login for other apps.', tags: ['box', 'fetch', 'other apps'] },
   { label: 'Tuners', page: 'tvheadend', setting: 'tuners', description: 'How many tuners are in use.', tags: ['tuners in use'] },
   { page: 'sign-in', description: 'An optional household password for Freetvarr, an API key, and the sign-in proxy.', tags: ['login', 'password', 'sign in', 'security', 'lock', 'authentication'] },
   { label: 'Password', page: 'sign-in', setting: 'sign-in-password', description: 'Asks every browser and app for a household password.', tags: ['login', 'sign in', 'lock', 'turn off sign-in'] },

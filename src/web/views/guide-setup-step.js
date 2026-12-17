@@ -9,6 +9,7 @@ import {
 import { api } from '/shared/api.js'
 import { guideLinksSaver } from '/guide-links.js'
 import { usePacedJob, SETUP_POLL_MS, SetupRunList } from '/views/welcome-shared.js'
+import { FREETVBOX_GUIDE_TEXT, isHandledByBox } from '/freetvbox-text.js'
 
 export const GuideSetupStep = {
   props: {
@@ -20,7 +21,7 @@ export const GuideSetupStep = {
   components: { SetupRunList },
   template: `
     <div class="setup-body">
-      <p v-if="!actionInBar" class="setup-hint">{{ intro }}</p>
+      <p v-if="!actionInBar" :class="['setup-hint', { 'is-balanced': handledByBox }]">{{ intro }}</p>
       <setup-run-list v-if="loading && !status" :steps="READING_STEPS" />
 
       <div v-else-if="loadError" class="setup-block">
@@ -63,6 +64,8 @@ export const GuideSetupStep = {
             <button type="button" class="setup-quiet-link" @click="restart">Try again</button>
           </div>
         </template>
+
+        <div v-else-if="handledByBox" class="setup-block"></div>
 
         <div v-else-if="!suggestion.channels" class="setup-block">
           <button v-if="actionInBar" type="button" class="setup-quiet-link" @click="$emit('back')">Back to Channels</button>
@@ -132,7 +135,8 @@ export const GuideSetupStep = {
 
     const total = computed(() => (result.value?.ok ? result.value.total : suggestion.value?.channels || 0))
     const region = computed(() => (suggestion.value?.feeds || []).find((f) => f.url === (url.value || suggestion.value?.url))?.region || '')
-    const formShown = computed(() => Boolean(suggestion.value) && !showSteps.value && !loadError.value
+    const handledByBox = computed(() => isHandledByBox(suggestion.value))
+    const formShown = computed(() => Boolean(suggestion.value) && !handledByBox.value && !showSteps.value && !loadError.value
       && Boolean(suggestion.value.channels) && suggestion.value.available
       && (suggestion.value.state !== 'has-guide' || editing.value))
     const intro = computed(() => guideIntro({
@@ -144,9 +148,10 @@ export const GuideSetupStep = {
       result: result.value,
     }))
 
-    watch([running, starting, linked, pickedCount, formShown, url, intro, total, region], () => {
+    watch([running, starting, linked, pickedCount, formShown, url, intro, total, region, handledByBox], () => {
       emit('state', {
         busy: running.value || starting.value,
+        handledByBox: handledByBox.value,
         linked: linked.value,
         total: total.value,
         region: region.value,
@@ -249,12 +254,13 @@ export const GuideSetupStep = {
     return {
       OTHER, status, loading, loadError, editing, suggestion, choice, customUrl, url,
       steps, result, showSteps, starting, applyError, picks, pickedCount,
-      refresh, apply, saveLinks, saveLinksHere, savingLinks, linksError, restart, runAction: apply, READING_STEPS, intro,
+      refresh, apply, saveLinks, saveLinksHere, savingLinks, linksError, restart, runAction: apply, READING_STEPS, intro, handledByBox,
     }
   },
 }
 
 const guideIntro = ({ loading, loadError, suggestion, editing, running, result }) => {
+  if (isHandledByBox(suggestion)) return FREETVBOX_GUIDE_TEXT
   if (loading) return 'Freetvarr reads the TV guide settings from TVHeadend.'
   if (loadError) return 'Freetvarr could not read the TV guide settings from TVHeadend.'
   if (running) return 'Setting up the guide. This takes a minute.'

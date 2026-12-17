@@ -6,10 +6,12 @@ import { makeStatus } from '/shared/path-check.js'
 import { toast } from '/shared/toast.js'
 import { useConfirm } from '/components/dialogs.js'
 import { deleteTvLoginConfirm } from '/confirm-copy.js'
+import { FREETVBOX_TV_LOGIN_TEXT } from '/freetvbox-text.js'
 
 export const TvAppsPanel = {
   props: {
     tvhUrl: { type: String, default: '' },
+    freetvbox: { type: Boolean, default: false },
     showInfo: { type: Boolean, default: false },
   },
   template: `
@@ -30,6 +32,9 @@ export const TvAppsPanel = {
       <p class="ui-banner is-info">A Freetvarr app for Apple TV and Android TV is planned. Stay tuned!</p>
       <div v-if="!tvhUrl" class="ui-group">
         <p class="settings-row settings-row-meta">Set the TVHeadend address in Settings → SYSTEM → TVHeadend first.</p>
+      </div>
+      <div v-else-if="freetvbox" class="ui-group">
+        <p class="settings-row settings-row-meta is-balanced">{{ FREETVBOX_TV_LOGIN_TEXT }}</p>
       </div>
       <div v-else-if="!login.authCode" class="settings-group" data-setting="tv-login">
         <h3 class="ui-group-label">TV login</h3>
@@ -141,7 +146,7 @@ export const TvAppsPanel = {
       login.value = await api('GET', '/api/tv-login').catch(() => ({}))
     })
     return {
-      login, name, host, making, statusText, statusKind, addresses, makeLogin,
+      FREETVBOX_TV_LOGIN_TEXT, login, name, host, making, statusText, statusKind, addresses, makeLogin,
       confirming, confirmBusy, closeConfirm, runConfirmed, askDeleteLogin,
     }
   },

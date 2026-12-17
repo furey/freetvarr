@@ -77,6 +77,8 @@ import {
   TvheadendError,
   listChannelTriplets,
 } from './tvheadend.js'
+import { freetvboxViewOf, isFreetvbox, readFreetvbox } from './freetvbox.js'
+import { freetvboxSetupStatus, guardedWrite, mountSetupWriteGuard, unlessFreetvbox } from './freetvbox-setup.js'
 import {
   applyBootstrap,
   detectFreshInstance,
@@ -1956,6 +1958,22 @@ const currentRootSettings = async () => ({
   tvh_recordings_path: await getTvhRecordingsPath(),
 })
 
+mountSetupWriteGuard({
+  app,
+  isBox: isFreetvbox,
+  connectionOf: async (req) => resolveConnection({ url: await bootstrapUrlFrom(req.body?.url) ?? undefined }),
+})
+
+const setupWrite = guardedWrite({ write: tvhWrite, isBox: isFreetvbox, resolveConnection: () => resolveConnection() })
+
+app.get('/api/freetvbox', setupCheckLimiter, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
+  const url = await bootstrapUrlFrom(req.query.url)
+  if (!url) return res.json({ box: false, state: 'absent' })
+  const conn = await resolveConnection({ url }).catch(() => ({ url, username: '', password: '' }))
+  res.json(freetvboxViewOf(await readFreetvbox(conn, { fresh: req.query.fresh === '1' })))
+})
+
 app.post('/api/tvh-test', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
   try {
     const result = await testTvheadendConnection(tvhTestRequestOf(req.body))
@@ -1976,7 +1994,7 @@ app.post('/api/tvh-detect', setupCheckLimiter, doubleCsrfProtection, async (req,
 
 const bootstrapLimiter = createRateLimiter({ limit: 10 })
 
-const bootstrapHttp = { get: tvhRead, post: tvhWrite, verifyLogin: verifyTvheadendLogin }
+const bootstrapHttp = { get: tvhRead, post: setupWrite, verifyLogin: verifyTvheadendLogin }
 let bootstrapRun = null
 
 const bootstrapUrlFrom = async (raw) => {
@@ -2010,6 +2028,9 @@ app.get('/api/tvh-bootstrap/status', bootstrapStatusLimiter, async (req, res) =>
   const url = await bootstrapUrlFrom(req.query.url)
   if (!url) return res.status(400).json({ ok: false, error: 'Enter the TVHeadend URL first, like http://192.168.1.10:9981.' })
   const suggestedPrefixes = suggestLanPrefixes()
+  if (await isFreetvbox(await resolveConnection({ url }))) {
+    return res.json({ ok: true, url, fresh: false, freetvbox: true, reason: 'freetvbox', accessEntries: [], suggestedPrefixes, steps: [], undoAvailable: false })
+  }
   try {
     const status = await detectFreshInstance({ http: bootstrapHttp, url })
     res.json({
@@ -2153,7 +2174,9 @@ const bootstrapFailure = ({ failedStep, code, rolledBack, error: raw }) => {
   return messages[failedStep] || { error, next: 'Try again.' }
 }
 
-const setupHttp = { get: tvhRead, post: tvhWrite }
+const setupHttp = { get: tvhRead, post: setupWrite }
+
+const onFreetvbox = () => resolveConnection().then(isFreetvbox).catch(() => false)
 let setupRun = null
 
 const readChannelSetup = async () => {
@@ -2168,6 +2191,7 @@ const readChannelSetup = async () => {
 
 app.get('/api/tvh-setup/status', bootstrapStatusLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
+  if (await onFreetvbox()) return res.json(freetvboxSetupStatus())
   try {
     const { conn, inspection, transmitters, suggestion } = await readChannelSetup()
     res.json({
@@ -2395,6 +2419,7 @@ const guideSourceService = createGuideSourceService({
   suggestions: () => suggestionsOf({ country: countryForTimeZone(currentTimeZone()), timeZone: currentTimeZone() }),
   broadcastGuide: async () => broadcastGuideHealthOf({ guide: await getGuideSnapshot() }),
   inspect: async () => inspectGuide({ http: setupHttp, conn: await resolveConnection() }),
+  onFreetvbox,
   feedUrl: async () => ownGuideFeedUrl(await resolveConnection()),
   isFeedUrl: isGuideFeedUrl,
   rollbackRepoint,
@@ -2514,6 +2539,7 @@ const withGuideSource = async (inspection) => {
 
 app.get('/api/tvh-guide/status', bootstrapStatusLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
+  if (await onFreetvbox()) return res.json(freetvboxSetupStatus())
   try {
     const inspection = await withGuideSource(await inspectGuide({ http: setupHttp, conn: await resolveConnection() }))
     res.json({ ok: true, suggestion: suggestGuide({ inspection, timeZone: currentTimeZone() }), job: guideRun })
@@ -2558,6 +2584,7 @@ app.post('/api/tvh-guide/apply', bootstrapLimiter, doubleCsrfProtection, async (
 
 app.get('/api/tvh-guide/links', bootstrapStatusLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
+  if (await onFreetvbox()) return res.json({ ok: true, freetvbox: true, ready: false, channels: [], options: [] })
   try {
     const links = await readGuideLinks({ http: setupHttp, conn: await resolveConnection() })
     res.json({ ok: true, ready: links.options.length > 0, ...links })
@@ -2769,7 +2796,7 @@ const server = app.listen(PORT, async () => {
   watchGuidePictures()
   await fs.mkdir(GUIDE_DIR, { recursive: true }).catch((err) => console.warn(`[guide-merge] cannot make ${GUIDE_DIR}: ${err.message}`))
   guideMerge.start()
-  guideSourceService.recover()
+  unlessFreetvbox({ isBox: isFreetvbox, resolveConnection: () => resolveConnection(), run: () => guideSourceService.recover() })
     .then((run) => { if (run) console.warn(`[guide-sources] put back the guide change that a restart stopped: ${run.result.error}`) })
     .catch((err) => console.warn(`[guide-sources] could not check for a stopped guide change: ${err.message}`))
   homeHero.start()

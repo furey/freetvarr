@@ -17,6 +17,7 @@ import { api, fetchSettings } from '/shared/api.js'
 import { forYouWrite } from '/shared/taste-store.js'
 import { FLASH_DEFAULT_MS } from '/shared/composables.js'
 import { tvhDetectSummary, tvhTestSummary } from '/shared/format.js'
+import { FREETVBOX_TVHEADEND_TEXT, freetvboxStatusText } from '/freetvbox-text.js'
 import {
   makeStatus,
   usePathCheck,
@@ -108,7 +109,16 @@ export const SettingsView = {
               </div>
             </div>
           </div>
-          <div v-if="tvhOpenEntryBackupSet" class="settings-group" data-setting="open-access">
+          <div v-if="freetvbox?.box" class="settings-group" data-setting="freetvbox">
+            <h3 class="ui-group-label">Freetvbox</h3>
+            <div class="ui-group">
+              <div class="settings-row">
+                <p class="settings-row-meta is-balanced">{{ FREETVBOX_TVHEADEND_TEXT }}</p>
+                <p class="settings-row-meta">{{ freetvboxStatusText(freetvbox) }}</p>
+              </div>
+            </div>
+          </div>
+          <div v-if="tvhOpenEntryBackupSet && !freetvbox?.box" class="settings-group" data-setting="open-access">
             <h3 class="ui-group-label">Open access</h3>
             <div class="ui-group">
               <div class="settings-row settings-row-actions">
@@ -547,7 +557,7 @@ export const SettingsView = {
         </div>
       </div>
 
-      <tv-apps-panel :tvh-url="tvhUrl" :show-info="section === 'tv-apps'" />
+      <tv-apps-panel :tvh-url="tvhUrl" :freetvbox="Boolean(freetvbox?.box)" :show-info="section === 'tv-apps'" />
 
       <section id="section-help" class="settings-section">
         <div class="settings-group">
@@ -637,6 +647,10 @@ export const SettingsView = {
     const tvhStatus = ref('')
     const tvhStatusKind = ref('ok')
     const tvhOpenEntryBackupSet = ref(false)
+    const freetvbox = ref(null)
+    const readFreetvbox = async ({ fresh = false } = {}) => {
+      freetvbox.value = await api('GET', `/api/freetvbox${fresh ? '?fresh=1' : ''}`).catch(() => freetvbox.value)
+    }
     const tvhUndoing = ref(false)
     const [tvhUndoText, tvhUndoKind, setTvhUndo] = makeStatus()
     const { confirming, confirmBusy, askConfirm, closeConfirm, runConfirmed } = useConfirm()
@@ -785,6 +799,7 @@ export const SettingsView = {
     }
     onMounted(async () => {
       await loadSettings()
+      readFreetvbox()
       if (!isLandingPending()) await scrollToRouteSection()
     })
     const fillFrom = (s) => {
@@ -972,6 +987,7 @@ export const SettingsView = {
         }))
         tvhStatus.value = tvhTestSummary(r)
         tvhStatusKind.value = 'ok'
+        readFreetvbox({ fresh: true })
       } catch (err) {
         tvhStatus.value = `Failed: ${err.message}${err.stage ? ` (stage: ${err.stage})` : ''}`
         tvhStatusKind.value = 'err'
@@ -1146,7 +1162,7 @@ export const SettingsView = {
 
     return {
       routeSection, tvhUrl, tvhUsername, tvhPassword, tvhPasswordSet, tvhTesting, tvhStatus, tvhStatusKind,
-      tvhOpenEntryBackupSet, tvhUndoing, tvhUndoText, tvhUndoKind, askUndoTvhSecure,
+      tvhOpenEntryBackupSet, freetvbox, FREETVBOX_TVHEADEND_TEXT, freetvboxStatusText, tvhUndoing, tvhUndoText, tvhUndoKind, askUndoTvhSecure,
       confirming, confirmBusy, closeConfirm, runConfirmed,
       recordingsRoot, tvhRecordingsPath, recordingsCheck, tvhPathCheck,
       syncCron, syncCronEffective, syncSchedule, timeZone, tzSource,
