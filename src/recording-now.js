@@ -366,6 +366,7 @@ const importingStep = ({ row, show, libraryChoice, importUnmatched, progress, ac
   if (decision.action === 'hold') {
     return step({ ...base, label: 'Not imported', state: 'skipped', detail: decision.reason })
   }
+  if (row?.status === 'not_imported' && row.error) return step({ ...base, label: 'Not imported', state: 'skipped', detail: row.error })
   if (!row || ['pending', 'not_imported'].includes(row.status)) {
     return step({ ...base, state: 'pending', detail: activeSyncId ? 'Sync running' : 'Waiting for the next sync' })
   }
