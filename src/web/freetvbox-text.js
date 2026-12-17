@@ -8,16 +8,18 @@ export const FREETVBOX_GUIDE_TEXT = 'Freetvbox sets up the guide on the box.'
 
 export const FREETVBOX_TVHEADEND_TEXT = 'This TVHeadend runs on a Freetvbox, so Freetvarr makes no changes to it.'
 
-export const FREETVBOX_LOGIN_HINT = 'Enter the login for other apps. The box shows it under Settings → Network → Let other apps use recordings.'
+export const FREETVBOX_LOGIN_WHERE = 'The box shows it on the TV under Settings → Network → Let other apps use recordings, or in the web app on the Status page.'
 
-export const FREETVBOX_TV_LOGIN_TEXT = 'Freetvbox has its own login for TV apps. The box shows it under Settings → Network → Let other apps use recordings.'
+export const FREETVBOX_LOGIN_HINT = `Enter the login for other apps. ${FREETVBOX_LOGIN_WHERE}`
+
+export const FREETVBOX_TV_LOGIN_TEXT = `Freetvbox has its own login for TV apps. ${FREETVBOX_LOGIN_WHERE}`
 
 export const FREETVBOX_RECORDING_PATH_TEXT = 'The login for other apps cannot read where the box saves recordings, so Freetvarr cannot compare the two paths.'
 
 export const FREETVBOX_PROBLEMS = {
   'login-refused': {
     detail: 'The box refused the login for other apps.',
-    fix: 'Enter the username and password that the box shows under Settings → Network → Let other apps use recordings.',
+    fix: `Enter the username and password of the login for other apps. ${FREETVBOX_LOGIN_WHERE}`,
   },
   'apps-off': {
     detail: 'Other apps are turned off on the box.',
