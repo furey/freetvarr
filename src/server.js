@@ -79,6 +79,7 @@ import {
 } from './tvheadend.js'
 import { freetvboxViewOf, isFreetvbox, readFreetvbox } from './freetvbox.js'
 import { isBoxStreamable, openBoxRecordingSource } from './box-recording-source.js'
+import { createPlaySourceFinder, mountRecordingPlayRoute } from './recording-play-route.js'
 import { freetvboxSetupStatus, guardedWrite, mountSetupWriteGuard, setupConnectionOf, unlessFreetvbox } from './freetvbox-setup.js'
 import {
   applyBootstrap,
@@ -1224,13 +1225,6 @@ const playableResolver = async () => {
   return async (row) => Boolean(await sources(row)) || (onBox && !isPlexItemId(row.recording_id) && isBoxStreamable(row))
 }
 
-const boxPlaybackSourceFor = async (row) => {
-  if (isPlexItemId(row.recording_id) || !isBoxStreamable(row)) return null
-  const conn = await resolveConnection().catch(() => null)
-  if (!conn || !(await isFreetvbox(conn, { wait: true }))) return null
-  return openBoxRecordingSource({ uuid: row.recording_id, conn })
-}
-
 const probeCache = new Map()
 
 const probeOnce = async (file) => {
@@ -1257,50 +1251,28 @@ const loadPlayableRow = (recordingId, partId) => (isPlexItemId(recordingId)
   ? plexItemPlaybackRow({ itemId: recordingId, partId })
   : db('recordings').where({ recording_id: recordingId }).first())
 
-app.post('/api/recordings/:recording_id/play', playLimiter, doubleCsrfProtection, async (req, res) => {
-  const partId = typeof req.body?.part_id === 'string' ? req.body.part_id : null
-  const row = await loadPlayableRow(req.params.recording_id, partId)
-  if (!row) return res.status(404).json({ error: 'recording not found' })
-  const localFile = await (await playbackSourceResolver())(row)
-  const boxSource = localFile ? null : await boxPlaybackSourceFor(row).catch(() => null)
-  const file = localFile ?? boxSource?.url
-  if (!file) return res.status(410).json({ error: 'The recording file is not on disk.', code: 'missing' })
-  try {
-    const probe = boxSource ? await probeRecording(file) : await probeOnce(file)
-    const duration = durationFrom(probe) ?? row.duration_s ?? null
-    const resumed = req.body?.offset == null
-    const offset = resumed
-      ? resumeStartFor({ savedSeconds: row.playback_position_s, durationSeconds: duration })
-      : startOffsetFor({ seconds: req.body.offset, duration })
-    const plan = planForFile({ probe, encoder: await liveEncoderReady })
-    const replace = typeof req.body?.replace === 'string' ? req.body.replace : null
-    const player = typeof req.body?.player === 'string' ? req.body.player.slice(0, 64) : null
-    await liveSessions.releaseHeld({ clientToken: clientTokenOf(req.body?.client_token) })
-    const session = await playbackSessions.start({
-      recordingId: row.recording_id,
-      label: recordingLabel(row),
-      file,
-      offset,
-      duration,
-      plan,
-      replace,
-      player,
-      client: req.get('user-agent') || null,
-    })
-    if (boxSource) boxRecordingSources.set(session.id, boxSource)
-    if (session.status === 'ended') {
-      closeBoxRecordingSource(session.id)
-      return res.status(500).json({ error: `ffmpeg failed: ${session.reason?.detail || 'unknown error'}`, code: 'ffmpeg' })
-    }
-    const [adBreaks, source] = await Promise.all([
-      boxSource ? [] : adBreaksFor(file),
-      playbackSourceFor({ file, libraryPath: ['done', 'partial'].includes(row.status) ? row.file_path : null }),
-    ])
-    res.json({ ok: true, session: playbackView(session), resumed: resumed && offset > 0, adBreaks, source })
-  } catch (err) {
-    boxSource?.close()
-    liveError(res, err, 'play start')
-  }
+mountRecordingPlayRoute({
+  app,
+  middleware: [playLimiter, doubleCsrfProtection],
+  deps: {
+    loadRow: loadPlayableRow,
+    findSource: createPlaySourceFinder({
+      resolveLocalFile: async (row) => (await playbackSourceResolver())(row),
+      isBox: () => resolveConnection().then((conn) => isFreetvbox(conn, { wait: true })),
+      openBox: async (row) => openBoxRecordingSource({ uuid: row.recording_id, conn: await resolveConnection() }),
+    }),
+    probeRemote: probeRecording,
+    probeLocal: probeOnce,
+    encoder: () => liveEncoderReady,
+    releaseHeld: (token) => liveSessions.releaseHeld({ clientToken: clientTokenOf(token) }),
+    startSession: (options) => playbackSessions.start(options),
+    labelOf: recordingLabel,
+    keepBoxSource: ({ sessionId, boxSource }) => boxRecordingSources.set(sessionId, boxSource),
+    closeBoxSource: closeBoxRecordingSource,
+    adBreaksFor,
+    view: playbackView,
+    onError: (res, err) => liveError(res, err, 'play start'),
+  },
 })
 
 const isInProgressRecording = async (recordingId) => {
