@@ -78,7 +78,7 @@ import {
   listChannelTriplets,
 } from './tvheadend.js'
 import { freetvboxViewOf, isFreetvbox, readFreetvbox } from './freetvbox.js'
-import { freetvboxSetupStatus, guardedWrite, mountSetupWriteGuard, unlessFreetvbox } from './freetvbox-setup.js'
+import { freetvboxSetupStatus, guardedWrite, mountSetupWriteGuard, setupConnectionOf, unlessFreetvbox } from './freetvbox-setup.js'
 import {
   applyBootstrap,
   detectFreshInstance,
@@ -1961,7 +1961,7 @@ const currentRootSettings = async () => ({
 mountSetupWriteGuard({
   app,
   isBox: isFreetvbox,
-  connectionOf: async (req) => resolveConnection({ url: await bootstrapUrlFrom(req.body?.url) ?? undefined }),
+  connectionOf: setupConnectionOf({ resolveConnection, bootstrapUrlOf: (raw) => bootstrapUrlFrom(raw) }),
 })
 
 const setupWrite = guardedWrite({ write: tvhWrite, isBox: isFreetvbox, resolveConnection: () => resolveConnection() })
@@ -2177,6 +2177,11 @@ const bootstrapFailure = ({ failedStep, code, rolledBack, error: raw }) => {
 const setupHttp = { get: tvhRead, post: setupWrite }
 
 const onFreetvbox = () => resolveConnection().then(isFreetvbox).catch(() => false)
+
+const freetvboxStatus = async () => {
+  const grid = await tvhRead('channel/grid', { limit: 1 }).catch(() => null)
+  return freetvboxSetupStatus({ channels: Number(grid?.total ?? grid?.entries?.length ?? 0) })
+}
 let setupRun = null
 
 const readChannelSetup = async () => {
@@ -2191,7 +2196,7 @@ const readChannelSetup = async () => {
 
 app.get('/api/tvh-setup/status', bootstrapStatusLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
-  if (await onFreetvbox()) return res.json(freetvboxSetupStatus())
+  if (await onFreetvbox()) return res.json(await freetvboxStatus())
   try {
     const { conn, inspection, transmitters, suggestion } = await readChannelSetup()
     res.json({
@@ -2539,7 +2544,7 @@ const withGuideSource = async (inspection) => {
 
 app.get('/api/tvh-guide/status', bootstrapStatusLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
-  if (await onFreetvbox()) return res.json(freetvboxSetupStatus())
+  if (await onFreetvbox()) return res.json(await freetvboxStatus())
   try {
     const inspection = await withGuideSource(await inspectGuide({ http: setupHttp, conn: await resolveConnection() }))
     res.json({ ok: true, suggestion: suggestGuide({ inspection, timeZone: currentTimeZone() }), job: guideRun })

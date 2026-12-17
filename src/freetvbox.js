@@ -7,7 +7,7 @@ export const createFreetvboxClient = ({ get = axios.get, now = Date.now, port = 
   const refresh = (conn) => {
     const key = keyOf(conn)
     const entry = entries.get(key) || { failures: 0, box: false }
-    entry.pending ||= askBox({ get, conn, port })
+    entry.pending ||= askBox({ get, conn, port, signIn: entry.box })
       .then((result) => remember({ entry, result, at: now() }))
       .finally(() => { entry.pending = null })
     entries.set(key, entry)
@@ -137,16 +137,18 @@ export const APPS_OFF_ERROR = 'Other apps are turned off on the box'
 
 const NOT_HOME_ERROR = 'Ask from the home network'
 
-const askBox = async ({ get, conn, port }) => {
+const askBox = async ({ get, conn, port, signIn }) => {
   try {
-    const res = await get(boxAppsUrlOf({ url: conn.url, port }), {
-      auth: { username: conn.username || '', password: conn.password || '' },
+    const ask = (auth) => get(boxAppsUrlOf({ url: conn.url, port }), {
+      ...(auth && { auth: { username: conn.username || '', password: conn.password || '' } }),
       timeout: BOX_TIMEOUT_MS,
       maxRedirects: 0,
       maxContentLength: BOX_MAX_BYTES,
       validateStatus: () => true,
     })
-    return classifyBoxReply(res)
+    const first = classifyBoxReply(await ask(signIn))
+    if (signIn || first.state !== 'login-refused' || !conn.username) return first
+    return classifyBoxReply(await ask(true))
   } catch (err) {
     return { state: err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT' ? 'timeout' : 'absent', box: false }
   }

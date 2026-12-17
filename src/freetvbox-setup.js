@@ -36,6 +36,11 @@ export const mountSetupWriteGuard = ({ app, isBox, connectionOf }) => {
   for (const [method, path] of SETUP_WRITE_ROUTES) app[method](path, guard)
 }
 
+export const setupConnectionOf = ({ resolveConnection, bootstrapUrlOf }) => async (req) => {
+  if (!req.path.startsWith(BOOTSTRAP_ROUTES)) return resolveConnection({})
+  return resolveConnection({ url: (await bootstrapUrlOf(req.body?.url)) ?? undefined })
+}
+
 export const guardedWrite = ({ write, isBox, resolveConnection }) => async (path, form, conn) => {
   if (await isBox(conn || (await resolveConnection()))) throw new FreetvboxSetupError()
   return write(path, form, conn)
@@ -49,6 +54,16 @@ export const unlessFreetvbox = async ({ isBox, resolveConnection, run }) => {
 
 export const freetvboxRefusal = () => ({ ok: false, code: FREETVBOX_CODE, error: FREETVBOX_SETUP_ERROR })
 
-export const freetvboxSetupStatus = () => ({ ok: true, freetvbox: true, suggestion: { state: FREETVBOX_SETUP_STATE }, job: null })
+export const freetvboxSetupStatus = ({ channels = 0 } = {}) => ({
+  ok: true,
+  freetvbox: true,
+  channels,
+  tuners: [],
+  networks: [],
+  suggestion: { state: FREETVBOX_SETUP_STATE, channels, linked: channels, available: false, feeds: [] },
+  job: null,
+})
 
 export const FREETVBOX_CODE = 'freetvbox'
+
+const BOOTSTRAP_ROUTES = '/api/tvh-bootstrap/'
