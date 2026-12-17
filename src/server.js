@@ -78,6 +78,7 @@ import {
   listChannelTriplets,
 } from './tvheadend.js'
 import { freetvboxViewOf, isFreetvbox, readFreetvbox } from './freetvbox.js'
+import { isBoxStreamable, openBoxRecordingSource } from './box-recording-source.js'
 import { freetvboxSetupStatus, guardedWrite, mountSetupWriteGuard, setupConnectionOf, unlessFreetvbox } from './freetvbox-setup.js'
 import {
   applyBootstrap,
@@ -643,8 +644,8 @@ app.get('/api/recordings', async (req, res) => {
   ])
   const rows = await refreshLibraryStates(storedRows)
   const progress = snapshotProgress(rows.map((r) => r.recording_id))
-  const sources = await playbackSourceResolver()
-  const playable = await Promise.all(rows.map(async (r) => Boolean(await sources(r))))
+  const isPlayable = await playableResolver()
+  const playable = await Promise.all(rows.map(isPlayable))
   const titleKindOf = await createRecordingTitleKinds()
   res.json({
     recordings: rows.map((r, i) => ({
@@ -1030,10 +1031,23 @@ const liveSessions = createLiveSessions({
   ...liveSessionHooks(),
 })
 
+const boxRecordingSources = new Map()
+
+const closeBoxRecordingSource = (sessionId) => {
+  boxRecordingSources.get(sessionId)?.close()
+  boxRecordingSources.delete(sessionId)
+}
+
+const playbackHooks = playbackSessionHooks()
+
 const playbackSessions = createPlaybackSessions({
   maxSessions: () => liveStreams.current(),
   streamsElsewhere: () => liveSessions.labels(),
-  ...playbackSessionHooks(),
+  ...playbackHooks,
+  onEnd: (session, reason) => {
+    closeBoxRecordingSource(session.id)
+    playbackHooks.onEnd(session, reason)
+  },
 })
 usePlaybackCheck((recordingId) => playbackSessions.list().some((session) => String(session.recordingId) === String(recordingId)))
 
@@ -1203,6 +1217,20 @@ const playbackSourceResolver = async () => {
   })
 }
 
+const boxStreamingNow = () => resolveConnection().then((conn) => isFreetvbox(conn)).catch(() => false)
+
+const playableResolver = async () => {
+  const [sources, onBox] = await Promise.all([playbackSourceResolver(), boxStreamingNow()])
+  return async (row) => Boolean(await sources(row)) || (onBox && !isPlexItemId(row.recording_id) && isBoxStreamable(row))
+}
+
+const boxPlaybackSourceFor = async (row) => {
+  if (isPlexItemId(row.recording_id) || !isBoxStreamable(row)) return null
+  const conn = await resolveConnection().catch(() => null)
+  if (!conn || !(await isFreetvbox(conn, { wait: true }))) return null
+  return openBoxRecordingSource({ uuid: row.recording_id, conn })
+}
+
 const probeCache = new Map()
 
 const probeOnce = async (file) => {
@@ -1233,10 +1261,12 @@ app.post('/api/recordings/:recording_id/play', playLimiter, doubleCsrfProtection
   const partId = typeof req.body?.part_id === 'string' ? req.body.part_id : null
   const row = await loadPlayableRow(req.params.recording_id, partId)
   if (!row) return res.status(404).json({ error: 'recording not found' })
-  const file = await (await playbackSourceResolver())(row)
+  const localFile = await (await playbackSourceResolver())(row)
+  const boxSource = localFile ? null : await boxPlaybackSourceFor(row).catch(() => null)
+  const file = localFile ?? boxSource?.url
   if (!file) return res.status(410).json({ error: 'The recording file is not on disk.', code: 'missing' })
   try {
-    const probe = await probeOnce(file)
+    const probe = boxSource ? await probeRecording(file) : await probeOnce(file)
     const duration = durationFrom(probe) ?? row.duration_s ?? null
     const resumed = req.body?.offset == null
     const offset = resumed
@@ -1257,15 +1287,18 @@ app.post('/api/recordings/:recording_id/play', playLimiter, doubleCsrfProtection
       player,
       client: req.get('user-agent') || null,
     })
+    if (boxSource) boxRecordingSources.set(session.id, boxSource)
     if (session.status === 'ended') {
+      closeBoxRecordingSource(session.id)
       return res.status(500).json({ error: `ffmpeg failed: ${session.reason?.detail || 'unknown error'}`, code: 'ffmpeg' })
     }
     const [adBreaks, source] = await Promise.all([
-      adBreaksFor(file),
+      boxSource ? [] : adBreaksFor(file),
       playbackSourceFor({ file, libraryPath: ['done', 'partial'].includes(row.status) ? row.file_path : null }),
     ])
     res.json({ ok: true, session: playbackView(session), resumed: resumed && offset > 0, adBreaks, source })
   } catch (err) {
+    boxSource?.close()
     liveError(res, err, 'play start')
   }
 })
@@ -1371,7 +1404,7 @@ mountLibraryRoutes({
   csrf: doubleCsrfProtection,
   ruleLimiter: epgLimiter,
   watchedLimiter: playPingLimiter,
-  playbackSourceResolver,
+  playbackSourceResolver: playableResolver,
   forgetLookups: (title) => Promise.all([programmeRatings.forget(title), programmeCredits.forget(title)]),
   trailersOfShow: (show) => programmeRatings.showTrailersFor(show.title, { kind: show.kind, year: show.year ?? null }),
   knownTrailersOfShow: (show) => programmeRatings.knownTrailersOf({ title: show.title, kind: show.kind, year: show.year ?? null }),

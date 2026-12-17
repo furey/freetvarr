@@ -852,7 +852,7 @@ export const openDvrFile = async ({ uuid, start = 0, signal, conn } = {}) => {
     timeout: REQUEST_TIMEOUT_MS,
     headers: { Range: `bytes=${start}-` },
   }, c)
-  return { status: res.status, stream: res.data }
+  return { status: res.status, stream: res.data, headers: res.headers }
 }
 
 export const streamRequestError = (err) => {
