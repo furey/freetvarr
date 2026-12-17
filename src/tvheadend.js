@@ -322,8 +322,9 @@ export const cancelRecording = async ({ programId, nowMs = Date.now() } = {}) =>
 }
 
 export const findSkippedEntry = async (programId) => {
-  const conn = await resolveConnection()
-  return (await listUpcoming(conn)).find((e) => !e.enabled && String(e.programId) === String(programId)) || null
+  const upcoming = await listUpcoming(await resolveConnection())
+  const entry = upcoming.find((e) => !e.enabled && String(e.programId) === String(programId)) || null
+  return { entry, upcoming }
 }
 
 export const skipScheduledEntry = async ({ uuid, conn } = {}) => {

@@ -15,13 +15,18 @@ export const addPendingSkip = (entry) =>
 export const removePendingSkip = async (programId) =>
   (await db('pending_skips').where({ program_id: String(programId) }).delete()) > 0
 
-export const removePendingSkipsFor = async ({ programId, entry = null, nowMs = Date.now() }) => {
-  const ids = (await listPendingSkips({ nowMs }))
-    .filter((skip) => String(skip.programId) === String(programId) || (entry && matchesPendingSkip({ skip, entry })))
-    .map((skip) => skip.programId)
-  if (ids.length === 0) return false
-  await db('pending_skips').whereIn('program_id', ids).delete()
-  return true
+export const removePendingSkipsFor = async ({ programId, entry = null, entries = [], nowMs = Date.now() }) => {
+  const pendingSkips = await listPendingSkips({ nowMs })
+  const heldByEntry = new Set(skipsHeldByEntries({ pendingSkips, entries })
+    .filter((held) => entry && held.entry.uuid != null && held.entry.uuid === entry.uuid)
+    .map(({ skip }) => skip))
+  const ids = pendingSkips
+    .filter((skip) => String(skip.programId) === String(programId)
+      || heldByEntry.has(skip)
+      || (entry && (isSameEvent({ skip, entry }) || isSameSlot({ skip, entry }))))
+    .map((skip) => String(skip.programId))
+  if (ids.length > 0) await db('pending_skips').whereIn('program_id', ids).delete()
+  return ids
 }
 
 export const rekeyPendingSkip = ({ skip, entry }) => db.transaction(async (trx) => {
@@ -37,9 +42,19 @@ export const skipsAwaitingEntry = ({ pendingSkips = [], entries = [] }) => {
 
 export const skipsHeldByEntries = ({ pendingSkips = [], entries = [] }) => {
   const disabled = entries.filter((entry) => entry.enabled === false)
-  return pendingSkips
-    .map((skip) => ({ skip, entry: disabled.find((e) => isSameEvent({ skip, entry: e })) || nearestAiringOf({ skip, entries: disabled }) }))
+  const byEvent = pendingSkips
+    .map((skip) => ({ skip, entry: disabled.find((e) => isSameEvent({ skip, entry: e })) }))
     .filter(({ entry }) => entry)
+  const taken = new Set(byEvent.map(({ entry }) => entry))
+  const heldSkips = new Set(byEvent.map(({ skip }) => skip))
+  const byAiring = []
+  for (const skip of pendingSkips.filter((s) => !heldSkips.has(s))) {
+    const entry = nearestAiringOf({ skip, entries: disabled.filter((e) => !taken.has(e)) })
+    if (!entry) continue
+    taken.add(entry)
+    byAiring.push({ skip, entry })
+  }
+  return [...byEvent, ...byAiring]
 }
 
 export const isStaleSkip = ({ skip, entry }) =>
@@ -84,6 +99,11 @@ const nearestAiringOf = ({ skip, entries }) => entries
 const isSameEvent = ({ skip, entry }) =>
   String(skip.channelId) === String(entry.channelId) && String(skip.programId) === String(entry.programId)
 
+const isSameSlot = ({ skip, entry }) =>
+  String(skip.channelId) === String(entry.channelId)
+  && titleKey(skip.name) === titleKey(entry.name)
+  && startGap({ skip, entry }) <= SIMULCAST_START_TOLERANCE_MS
+
 const isSameAiring = ({ skip, entry }) =>
   String(skip.channelId) === String(entry.channelId)
   && titleKey(skip.name) === titleKey(entry.name)
@@ -94,8 +114,8 @@ const MOVED_EPISODE_WINDOW_MS = 12 * 60 * 60 * 1000
 const isSameEpisode = ({ skip, entry }) => {
   const a = episodeOf(skip)
   const b = episodeOf(entry)
-  if (a.episodeUri && b.episodeUri) return a.episodeUri === b.episodeUri
   if (hasNumbers(a) && hasNumbers(b)) return a.season === b.season && a.episode === b.episode
+  if (a.episodeUri && b.episodeUri) return a.episodeUri === b.episodeUri
   return Boolean(a.episodeTitle) && titleKey(a.episodeTitle) === titleKey(b.episodeTitle)
 }
 

@@ -1,4 +1,4 @@
-import { test, before, after } from 'node:test'
+import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -12,6 +12,8 @@ const { withPendingSkipsApplied } = await import('../src/epg.js')
 const { addPendingSkip, listPendingSkips, rekeyPendingSkip, removePendingSkipsFor } = await import('../src/pending-skips.js')
 
 before(() => db.migrate.latest())
+
+beforeEach(() => db('pending_skips').delete())
 
 after(async () => {
   await db.destroy()
@@ -99,11 +101,25 @@ test('rekeyPendingSkip: moves the stored skip to the new entry and keeps its epi
 test('removePendingSkipsFor: record again clears a skip stored under an older id', async () => {
   const skip = episodeSkipOf('x-old', START)
   await addPendingSkip(skip)
-  const entry = { programId: 'x-new', channelId: 'nine', name: 'Bull', startDate: START + 20 * 60_000, season: 2, episode: 9, enabled: false }
-  assert.equal(await removePendingSkipsFor({ programId: 'x-new', entry, nowMs: START - 1 }), true)
+  const entry = { uuid: 'ux', programId: 'x-new', channelId: 'nine', name: 'Bull', startDate: START + 20 * 60_000, season: 2, episode: 9, enabled: false }
+  assert.deepEqual(await removePendingSkipsFor({ programId: 'x-new', entry, entries: [entry], nowMs: START - 1 }), ['x-old'])
   const left = (await listPendingSkips({ nowMs: START - 1 })).filter((s) => s.programId.startsWith('x-'))
   assert.deepEqual(left, [])
-  assert.equal(await removePendingSkipsFor({ programId: 'x-new', entry, nowMs: START - 1 }), false)
+  assert.deepEqual(await removePendingSkipsFor({ programId: 'x-new', entry, entries: [entry], nowMs: START - 1 }), [])
+})
+
+test('removePendingSkipsFor: record again on one airing keeps the skip of a later airing of the same episode', async () => {
+  const early = episodeSkipOf('y-early', START)
+  const late = episodeSkipOf('y-late', START + 3 * 3_600_000)
+  await addPendingSkip(early)
+  await addPendingSkip(late)
+  const earlyEntry = { uuid: 'ye', programId: 'y-early', channelId: 'nine', name: 'Bull', startDate: START, season: 2, episode: 9, enabled: false }
+  const lateEntry = { uuid: 'yl', programId: 'y-late', channelId: 'nine', name: 'Bull', startDate: START + 3 * 3_600_000, season: 2, episode: 9, enabled: false }
+  assert.deepEqual(await removePendingSkipsFor({ programId: 'y-early', entry: earlyEntry, entries: [earlyEntry, lateEntry], nowMs: START - 1 }), ['y-early'])
+  const guideEncore = { programId: 'y-other', channelId: 'nine', name: 'Bull', startDate: START + 3 * 3_600_000 + 30 * 60_000, season: 2, episode: 9 }
+  assert.deepEqual(await removePendingSkipsFor({ programId: 'y-other', entry: guideEncore, nowMs: START - 1 }), [])
+  const left = (await listPendingSkips({ nowMs: START - 1 })).filter((s) => s.programId.startsWith('y-'))
+  assert.deepEqual(left.map((s) => s.programId), ['y-late'])
 })
 
 test('withPendingSkipsApplied: moves a held skip to its entry when the guide moved it in place', async () => {

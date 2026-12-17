@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { entriesToSkip, matchesPendingSkip, skipsAwaitingEntry, splitPendingSkips } from '../src/pending-skips.js'
+import { entriesToSkip, matchesPendingSkip, skipsAwaitingEntry, skipsHeldByEntries, splitPendingSkips } from '../src/pending-skips.js'
 
 const START = Date.UTC(2026, 9, 28, 1, 0, 0)
 
@@ -85,4 +85,17 @@ test('entriesToSkip: a skip that a disabled entry holds leaves a later airing of
   const encore = entry({ uuid: 'u2', programId: '777', startDate: START + 3 * 3_600_000, season: 2, episode: 9 })
   const waiting = skipsAwaitingEntry({ pendingSkips: [episodeSkip], entries: [original, encore] })
   assert.deepEqual(entriesToSkip({ entries: [original, encore], pendingSkips: waiting }), [])
+})
+
+test('skipsHeldByEntries: a disabled entry holds only one skip, so a moved airing stays unheld', () => {
+  const lateSkip = { ...episodeSkip, programId: 'late', startDate: START + 3 * 3_600_000 }
+  const lateEntry = entry({ uuid: 'u-late', programId: 'late', startDate: START + 3 * 3_600_000, enabled: false, season: 2, episode: 9 })
+  const held = skipsHeldByEntries({ pendingSkips: [episodeSkip, lateSkip], entries: [lateEntry] })
+  assert.deepEqual(held.map(({ skip }) => skip.programId), ['late'])
+})
+
+test('matchesPendingSkip: episode numbers win over a shared episode address', () => {
+  const uriSkip = { ...episodeSkip, episodeUri: 'crid://series/1' }
+  const otherEpisode = entry({ programId: '999', startDate: START + 25 * 60_000, season: 2, episode: 10, episodeUri: 'crid://series/1' })
+  assert.equal(matchesPendingSkip({ skip: uriSkip, entry: otherEpisode }), false)
 })

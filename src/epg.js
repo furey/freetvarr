@@ -635,10 +635,12 @@ export const invalidateRecordingState = () => {
 
 export const recordProgram = async (args) => {
   try {
-    const skippedEntry = await findSkippedEntry(args.programId).catch(() => null)
-    const matchEntry = skippedEntry || (await guideEntryOf(args).catch(() => null))
-    const skipRemoved = await removePendingSkipsFor({ programId: args.programId, entry: matchEntry })
-    if (skipRemoved && !skippedEntry) return { ok: true, programId: args.programId, pendingSkipRemoved: true }
+    const lookup = await findSkippedEntry(args.programId)
+      .then((found) => ({ reached: true, ...found }), () => ({ reached: false, entry: null, upcoming: [] }))
+    const matchEntry = lookup.entry || (await guideEntryOf(args).catch(() => null))
+    const removedIds = await removePendingSkipsFor({ programId: args.programId, entry: matchEntry, entries: lookup.upcoming })
+    const onlyStoredSkip = lookup.reached && !lookup.entry && removedIds.includes(String(args.programId))
+    if (onlyStoredSkip) return { ok: true, programId: args.programId, pendingSkipRemoved: true }
     return await scheduleRecording(args)
   } finally {
     invalidateRecordingState()
