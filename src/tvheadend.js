@@ -25,9 +25,10 @@ export class TvheadendError extends Error {
 export const testConnection = async ({ url, username, password, persist = true } = {}) => {
   const conn = await resolveConnection({ url, username, password })
   const info = await apiGet('serverinfo', {}, conn)
-  const [channels, inputs] = await Promise.all([
+  const [channels, inputs, services] = await Promise.all([
     listChannels(conn),
     listInputs(conn).catch(() => []),
+    listServiceMuxes(conn).catch(() => new Map()),
   ])
   const dropsPassword = persist && url !== undefined && !conn.password && Boolean(await getSetting('tvh_password'))
   if (persist) {
@@ -42,7 +43,7 @@ export const testConnection = async ({ url, username, password, persist = true }
     version: info?.sw_version || '',
     apiVersion: info?.api_version ?? null,
     channels: channels.length,
-    tuners: inputs.filter(isAerialInput).length,
+    tuners: inputs.filter(isAerialInput).length + boxTunerPoolOf(services),
   }
 }
 
@@ -109,11 +110,15 @@ export const listChannels = async (conn) => {
       offAir: isOffAir({ serviceIds: c.services || [], services }),
       radio: isRadioChannel({ serviceIds: c.services || [], services }),
       iptv: isIptvChannel({ serviceIds: c.services || [], services }),
+      boxTuner: isBoxTunerChannel({ serviceIds: c.services || [], services }),
     }))
 }
 
 export const isIptvChannel = ({ serviceIds = [], services = new Map() }) =>
   services.get(serviceIds[0])?.iptv === true
+
+export const isBoxTunerChannel = ({ serviceIds = [], services = new Map() }) =>
+  services.get(serviceIds[0])?.boxTuner === true
 
 export const isRadioChannel = ({ serviceIds = [], services = new Map() }) => {
   const types = serviceIds.map((id) => services.get(id)).filter(Boolean).map((service) => service.serviceType)
@@ -509,11 +514,12 @@ export const removeRecordings = async ({ recordingIds } = {}) => {
 
 export const getState = async () => {
   const conn = await resolveConnection()
-  const [upcoming, autorecs, inputs, tuners] = await Promise.all([
+  const [upcoming, autorecs, inputs, tuners, services] = await Promise.all([
     listUpcoming(conn),
     listAutorecs(conn),
     listInputs(conn).catch(() => []),
     countTuners(conn).catch(() => null),
+    listServiceMuxes(conn).catch(() => new Map()),
   ])
   const keyByAutorecId = new Map(autorecs.map((a) => [a.id, a.seriesLinkId]))
   const withSeriesLink = (e) => ({
@@ -540,8 +546,15 @@ export const getState = async () => {
       .filter((e) => e.schedStatus === 'recording' && e.programId != null)
       .map((e) => e.programId),
     activeInputs: inputs,
-    tunerCount: tuners,
+    tunerCount: withBoxTunerPool({ tunerCount: tuners, inputs, services }),
   }
+}
+
+export const withBoxTunerPool = ({ tunerCount, inputs = [], services = new Map() }) => {
+  const boxTunerCount = boxTunerPoolOf(services)
+  if (!boxTunerCount) return tunerCount
+  const aerialTunerCount = tunerCount ?? withInputKinds({ inputs, services }).filter(isAerialInput).length
+  return aerialTunerCount + boxTunerCount
 }
 
 export const splitRepeats = ({ upcoming = [], pastAirings = [] }) => {
@@ -604,19 +617,44 @@ export const getTunerStatus = async (conn) => {
 
 export const aerialCountedStatus = ({ inputs, tunerCount, services = new Map() }) => {
   const classified = withInputKinds({ inputs, services })
-  return { inputs: classified, tunerCount: tunerCount ?? classified.filter(isAerialInput).length }
+  const aerialTunerCount = tunerCount ?? classified.filter(isAerialInput).length
+  const boxTunerCount = boxTunerPoolOf(services)
+  return { inputs: classified, tunerCount: aerialTunerCount + boxTunerCount, aerialTunerCount, boxTunerCount }
 }
 
 export const withInputKinds = ({ inputs = [], services = new Map() }) => {
   const iptvMuxNames = new Set([...services.values()].filter((s) => s.iptv).map((s) => s.muxName))
-  return inputs.map((i) => ({ ...i, iptv: i.iptv || iptvMuxNames.has(i.mux) }))
+  const boxNetworkByMux = new Map([...services.values()].filter((s) => s.boxTuner).map((s) => [s.muxName, s.network]))
+  return inputs.map((i) => ({
+    ...i,
+    iptv: i.iptv || iptvMuxNames.has(i.mux),
+    ...(boxNetworkByMux.has(i.mux) && { boxTuner: true, network: boxNetworkByMux.get(i.mux) }),
+  }))
 }
 
 export const isAerialInput = (input) => !input.iptv
 
+export const isBoxTunerInput = (input) => input.boxTuner === true
+
+export const boxTunerPoolOf = (services = new Map()) => {
+  const limits = new Map([...services.values()].filter((s) => s.boxTuner).map((s) => [s.networkId ?? s.network, s.streamLimit || 0]))
+  return [...limits.values()].reduce((sum, limit) => sum + limit, 0)
+}
+
+export const boxTunerNetworksOf = ({ muxes = [], networks = [] }) => {
+  const boxNetworkIds = new Set(muxes.filter(isBoxTunerMux).map((m) => m.network_uuid))
+  return networks
+    .filter((n) => boxNetworkIds.has(n.uuid))
+    .map((n) => ({ name: n.networkname || '', tuners: Number(n.max_streams) || 0 }))
+}
+
 export const isIptvInputName = (name) => IPTV_INPUT_NAME.test(name || '')
 
 export const isIptvMux = (mux) => Object.hasOwn(mux || {}, 'iptv_url')
+
+export const isBoxTunerMux = (mux) => String(mux?.iptv_url || '').startsWith(BOX_TUNER_MUX_URL)
+
+const BOX_TUNER_MUX_URL = 'http://127.0.0.1:9990/mux/'
 
 export const listServiceMuxes = async (conn) => {
   if (serviceMuxCache && serviceMuxCache.expiresAt > Date.now()) return serviceMuxCache.value
@@ -672,7 +710,12 @@ export const serviceMuxesOf = ({ services = [], muxKinds = new Map() }) =>
 export const muxKindsOf = ({ muxes = [], networks = [] }) => {
   const streamLimits = new Map(networks.map((n) => [n.uuid, Number(n.max_streams) || 0]))
   return new Map(muxes.map((m) => [m.uuid, isIptvMux(m)
-    ? { iptv: true, network: m.network || null, streamLimit: streamLimits.get(m.network_uuid) ?? 0 }
+    ? {
+      iptv: true,
+      network: m.network || null,
+      streamLimit: streamLimits.get(m.network_uuid) ?? 0,
+      ...(isBoxTunerMux(m) && { boxTuner: true, networkId: m.network_uuid ?? null }),
+    }
     : AERIAL_MUX]))
 }
 

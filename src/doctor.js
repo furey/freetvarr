@@ -4,7 +4,7 @@ import os from 'os'
 import path from 'path'
 
 import { db, getSetting } from './db.js'
-import { isIptvInputName, tvhRead, walkTuners, resolveConnection } from './tvheadend.js'
+import { boxTunerNetworksOf, isIptvInputName, tvhRead, walkTuners, resolveConnection } from './tvheadend.js'
 import { findOpenAdminEntries } from './tvheadend-bootstrap.js'
 import { countPlexSectionItems, listPlexSections, storedPlexToken } from './plex.js'
 import { hasOneOffPlaceholder, hasRecordingFiles } from './one-off-placeholder.js'
@@ -240,13 +240,15 @@ const LATER_CHECKS = [
     doc: 'guide/troubleshooting#missing-tuner',
     needsTvh: true,
     run: async (ctx) => {
-      const [walked, body] = await Promise.all([
+      const [walked, body, boxes] = await Promise.all([
         ctx.deps.walkTuners(ctx.conn),
         ctx.read('status/inputs'),
+        readBoxTuners(ctx).catch(() => []),
       ])
       const names = (body?.entries || []).map((i) => i.input).filter(Boolean)
       const inputs = names.filter((name) => !isIptvInputName(name))
       const count = walked ?? inputs.length
+      if (boxes.length) return boxTunersCheck({ boxes, count, inputs })
       if (!count && names.length) return iptvOnlyTuners()
       if (!count) return { status: 'fail', detail: 'TVHeadend sees no tuner.', ...noTunerFix(ctx.deps) }
       if (!inputs.length) {
@@ -1371,6 +1373,23 @@ const timeZoneProblem = ({ zone, source, stored }) => {
   }
   return null
 }
+
+const readBoxTuners = async (ctx) => {
+  const [muxes, networks] = await Promise.all([
+    ctx.read('mpegts/mux/grid', { limit: MUX_GRID_LIMIT }),
+    ctx.read('mpegts/network/grid', { limit: NETWORK_GRID_LIMIT }),
+  ])
+  return boxTunerNetworksOf({ muxes: muxes?.entries || [], networks: networks?.entries || [] })
+}
+
+const boxTunersCheck = ({ boxes, count, inputs }) => {
+  const boxDetails = boxes.map((box) => `${box.name || 'Freetvbox'} box: ${plural(box.tuners, 'tuner')}`)
+  const aerialDetail = count && inputs.length ? [`${plural(count, 'aerial tuner')}: ${inputs.join('; ')}`] : []
+  return { status: 'pass', detail: `${[...boxDetails, ...aerialDetail].join('. ')}.` }
+}
+
+const MUX_GRID_LIMIT = 10000
+const NETWORK_GRID_LIMIT = 1000
 
 const iptvOnlyTuners = () => ({
   status: 'warn',

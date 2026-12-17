@@ -543,7 +543,7 @@ const guideIdentities = new WeakMap()
 export const getRecordingState = (options) => recordingStateCache.get(options)
 
 export const sourceTaggerFor = (guide) => {
-  const iptvChannelIds = new Set((guide?.channels || []).filter((c) => c.iptv).map((c) => String(c.id)))
+  const iptvChannelIds = new Set((guide?.channels || []).filter((c) => c.iptv && !c.boxTuner).map((c) => String(c.id)))
   return (recording) => ({ ...recording, iptv: iptvChannelIds.has(String(recording.channelId)) })
 }
 

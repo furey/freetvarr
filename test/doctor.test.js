@@ -46,6 +46,8 @@ const healthyRoutes = ({ now }) => ({
   '/api/access/entry/grid': () => fixture('access-entry-grid'),
   '/api/epggrab/module/list': () => ({ entries: [] }),
   '/api/idnode/load': () => ({ entries: [] }),
+  '/api/mpegts/mux/grid': () => ({ entries: [] }),
+  '/api/mpegts/network/grid': () => ({ entries: [] }),
 })
 
 const ALLOWED_PATHS = new Set(Object.keys(healthyRoutes({ now: 0 })))
@@ -264,6 +266,37 @@ test('runDoctor: IPTV inputs do not count or show as tuners', async () => {
   assert.equal(iptvOnly.status, 'warn')
   assert.match(iptvOnly.detail, /custom \(IPTV\) channels/)
   assert.match(iptvOnly.detail, /recording still work/)
+})
+
+const boxRoutes = ({ now, inputs = 'idle' }) => {
+  const box = fixture('freetvbox')
+  return {
+    ...healthyRoutes({ now }),
+    '/api/hardware/tree': () => [],
+    '/api/status/inputs': () => box[`status-inputs-${inputs}`],
+    '/api/mpegts/mux/grid': () => box['mux-grid'],
+    '/api/mpegts/network/grid': () => box['network-grid'],
+  }
+}
+
+test('runDoctor: an idle Freetvbox passes with its 4 tuners', async () => {
+  const now = Date.now()
+  const idle = byId(await runAgainst({ routes: boxRoutes({ now }), now }))['tvh.tuners']
+  assert.deepEqual([idle.status, idle.detail], ['pass', 'Freetvbox box: 4 tuners.'])
+  const busy = byId(await runAgainst({ routes: boxRoutes({ now, inputs: 'four-streams' }), now }))['tvh.tuners']
+  assert.deepEqual([busy.status, busy.detail], ['pass', 'Freetvbox box: 4 tuners.'])
+})
+
+test('runDoctor: a Freetvbox beside aerial tuners names both', async () => {
+  const now = Date.now()
+  const routes = {
+    ...boxRoutes({ now }),
+    '/api/hardware/tree': healthyRoutes({ now })['/api/hardware/tree'],
+    '/api/status/inputs': () => fixture('status-inputs'),
+  }
+  const tuners = byId(await runAgainst({ routes, now }))['tvh.tuners']
+  assert.equal(tuners.status, 'pass')
+  assert.match(tuners.detail, /^Freetvbox box: 4 tuners\. 2 aerial tuners: HDHomeRun/)
 })
 
 const NO_TUNER_ROUTES = {

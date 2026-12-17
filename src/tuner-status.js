@@ -1,14 +1,14 @@
 import { getRecordingState, listGuideChannels } from './epg.js'
-import { channelSourceOf, holdersByInput, tunerVerdict } from './live-tv.js'
+import { channelSourceOf, holdersByInput, recordingSourceOf, subscriptionsOnInput, tunerVerdict } from './live-tv.js'
 import {
-  getTunerStatus, isAerialInput, isOffAir, listServiceMuxes, listSubscriptions, resolveConnection,
+  getTunerStatus, isAerialInput, isBoxTunerInput, isOffAir, listServiceMuxes, listSubscriptions, resolveConnection,
 } from './tvheadend.js'
 import { isTvheadendUnconfigured } from './tvheadend-unconfigured.js'
 
 export const describeTuners = ({ inputs = [], subscriptions = [], tunerCount }) => {
-  const tuned = inputs.filter((i) => i.mux && isAerialInput(i))
+  const tuned = [...inputs.filter((i) => i.mux && isAerialInput(i)), ...busyBoxTuners({ inputs, subscriptions })]
   const total = Math.max(tunerCount ?? 0, tuned.length)
-  const busy = tuned.map((input) => describeTuned({ input, subscriptions }))
+  const busy = tuned.map((input) => describeTuned({ input, inputs, subscriptions }))
   const free = Array.from({ length: total - busy.length }, () => ({ name: null, inUseBy: null, label: 'Free' }))
   return {
     total,
@@ -25,7 +25,7 @@ export const channelCosts = ({ channels = [], muxes = new Map(), inputs = [], su
   const channelById = new Map(channels.map((c) => [String(c.id), c]))
   const conflictRecordings = recordings.map((r) => {
     const channel = channelById.get(String(r.channelId))
-    return { ...r, mux: channel ? muxOf(channel) : null, iptv: sourceOf(channel).iptv }
+    return { ...r, mux: channel ? muxOf(channel) : null, ...recordingSourceOf(sourceOf(channel)) }
   })
   return channels.map((channel) => {
     if (isOffAir({ serviceIds: channel.serviceIds || [], services: muxes })) {
@@ -43,7 +43,16 @@ export const channelCosts = ({ channels = [], muxes = new Map(), inputs = [], su
 export const sharedChannelName = ({ mux, inputs = [], subscriptions = [] }) => {
   const input = inputs.find((i) => i.mux === mux)
   if (!input) return null
-  return subscriptions.find((s) => s.service?.startsWith(`${input.input}/`) && s.channel)?.channel ?? null
+  return subscriptionsOnInput({ input, inputs, subscriptions }).find((s) => s.channel)?.channel ?? null
+}
+
+export const busyBoxTuners = ({ inputs = [], subscriptions = [] }) => inputs
+  .filter((i) => i.mux && isBoxTunerInput(i))
+  .filter((input) => !heldOnlyByGuideGrabber({ input, inputs, subscriptions }))
+
+const heldOnlyByGuideGrabber = ({ input, inputs, subscriptions }) => {
+  const holders = subscriptionsOnInput({ input, inputs, subscriptions })
+  return holders.length > 0 && holders.every((s) => s.title === GUIDE_GRABBER)
 }
 
 export const recordingsForConflicts = (futureRecordings = []) => futureRecordings.map((r) => ({
@@ -78,7 +87,7 @@ export const loadTunerStatus = async ({ streams, now = Date.now() }) => {
       muxes,
       inputs,
       subscriptions,
-      tunerCount: status.tunerCount,
+      tunerCount: status.aerialTunerCount,
       recordings: recordingsForConflicts(state.futureRecordings),
       now,
     }),
@@ -99,8 +108,8 @@ export const mountTunerStatus = ({ app, streams, onTunerCount = () => {}, onErro
   })
 }
 
-const describeTuned = ({ input, subscriptions }) => {
-  const holders = subscriptions.filter((s) => s.service.startsWith(`${input.input}/`))
+const describeTuned = ({ input, inputs, subscriptions }) => {
+  const holders = subscriptionsOnInput({ input, inputs, subscriptions })
   const recording = holders.find((s) => DVR_TITLE.test(s.title))
   if (recording) {
     return { name: input.input, inUseBy: 'recording', label: `Recording ${recording.title.replace(DVR_TITLE, '')}` }
@@ -111,3 +120,4 @@ const describeTuned = ({ input, subscriptions }) => {
 
 const COSTS = { shared: 'no-extra-tuner', idle: 'free-tuner', iptv: 'no-tuner-needed' }
 const DVR_TITLE = /^DVR:\s*/
+const GUIDE_GRABBER = 'epggrab'

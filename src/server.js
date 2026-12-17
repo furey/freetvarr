@@ -71,6 +71,7 @@ import {
   getServerVersion as getTvheadendVersion,
   getTunerStatus,
   isAerialInput,
+  listSubscriptions,
   tvhRead,
   tvhWrite,
   verifyLogin as verifyTvheadendLogin,
@@ -283,7 +284,7 @@ import { createGuideHints, createProgrammeRatings, forYouProgrammesOf, lookupCac
 import { createProgrammeCredits, CREDITS_SETTING, PERSON_IMAGE_WIDTHS } from './programme-credits.js'
 import { createLiveStreams, mountLiveStreams, streamCapacity } from './live-streams.js'
 import { createProcessCpuMeter, liveMeasureBusyReason, processorQuiet, startLiveMeasureSchedule } from './live-measure-schedule.js'
-import { mountTunerStatus } from './tuner-status.js'
+import { busyBoxTuners, mountTunerStatus } from './tuner-status.js'
 import { mountInProgressPlayback, inProgressFolders } from './in-progress-playback.js'
 import { listSyncs, syncPageParams, syncRowOf } from './sync-history.js'
 import { TV_LOGIN_KEYS, createTvLoginRoute, deleteTvLoginRoute } from './tv-login.js'
@@ -1546,8 +1547,12 @@ app.get('/api/home/hero', async (req, res) => {
 mountLiveStreams({ app, csrf: doubleCsrfProtection, limiter: liveLimiter, liveStreams })
 const loadTunerUse = cachedFor({
   load: async () => {
-    const { inputs, tunerCount } = await getTunerStatus()
-    return { inUse: inputs.filter((input) => input.mux && isAerialInput(input)).length, total: tunerCount }
+    const [{ inputs, tunerCount }, subscriptions] = await Promise.all([
+      getTunerStatus(),
+      listSubscriptions().catch(() => []),
+    ])
+    const aerialInUse = inputs.filter((input) => input.mux && isAerialInput(input)).length
+    return { inUse: aerialInUse + busyBoxTuners({ inputs, subscriptions }).length, total: tunerCount }
   },
 })
 
