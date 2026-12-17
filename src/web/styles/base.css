@@ -1615,6 +1615,28 @@ button.ui-group-row {
   color: var(--color-text-2);
 }
 
+@media (max-width: 767px) {
+  .app-content :is(.ui-group, .show-rule, .scheduled-card, .settings-nav-list):not(:is(.ui-group, .scheduled-card, .drawer-card, .ui-sheet, [role="dialog"]) *) {
+    margin-inline: calc(var(--gutter) * -1);
+    border-radius: 0;
+  }
+
+  .setup-main :is(.ui-group, .setup-fields):not(:is(.ui-group, .setup-fields, .drawer-card) *) {
+    margin-inline: calc(var(--setup-pad) * -1);
+    border-radius: 0;
+  }
+
+  .app-content .ui-group .drawer-card:not(:is(.ui-sheet, [role="dialog"]) *) {
+    padding-inline: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  :is(.app-content:not(.view-live, .view-guide), .setup-main) .ui-group-label:not(:is(.ui-sheet, [role="dialog"]) *) {
+    margin-inline: 0;
+  }
+}
+
 .ui-stepper {
   display: flex;
   align-items: center;

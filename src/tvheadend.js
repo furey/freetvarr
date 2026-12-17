@@ -314,11 +314,17 @@ export const cancelRecording = async ({ programId, nowMs = Date.now() } = {}) =>
   if (action === 'stop') return { ok: true, programId, ...(await stopRecordingEntry({ entry, nowMs, conn })) }
   if (action === 'skip') {
     await apiPost('idnode/save', { node: JSON.stringify({ uuid: entry.uuid, enabled: false }) }, conn)
-    return { ok: true, uuid: entry.uuid, programId }
+    return { ok: true, uuid: entry.uuid, programId, skippedEntry: entry }
   }
   await apiPost('dvr/entry/cancel', { uuid: entry.uuid }, conn)
   await apiPost('dvr/entry/remove', { uuid: entry.uuid }, conn).catch(() => null)
   return { ok: true, uuid: entry.uuid, programId }
+}
+
+export const findSkippedEntry = async (programId) => {
+  const upcoming = await listUpcoming(await resolveConnection())
+  const entry = upcoming.find((e) => !e.enabled && String(e.programId) === String(programId)) || null
+  return { entry, upcoming }
 }
 
 export const skipScheduledEntry = async ({ uuid, conn } = {}) => {
