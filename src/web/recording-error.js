@@ -22,6 +22,28 @@ const DOCTOR_STEP = 'Open Settings → SYSTEM → Health and press Run checks. I
 
 const RULES = [
   {
+    pattern: /on the Freetvbox box only; copy the file into the recordings folder/,
+    explain: () => ({
+      title: 'On the Freetvbox box only',
+      meaning: 'Freetvarr plays this recording from the box. It has no copy of the file, so it cannot add the recording to the library or remove its ad breaks.',
+      steps: [
+        'To add it to the library, copy the file from the box into the Recordings folder. The next sync imports it.',
+      ],
+      doc: 'guide/troubleshooting#skipped-recordings',
+    }),
+  },
+  {
+    pattern: /copy not finished: .+? has (\d+) of (\d+) bytes/,
+    explain: (match) => ({
+      title: 'Copy not finished',
+      meaning: `The copy of this recording in the Recordings folder has ${formatGb(match[1])} of ${formatGb(match[2])}, so Freetvarr waits for the copy to finish.`,
+      steps: [
+        'Let the copy from the box finish. The next sync imports the recording.',
+      ],
+      doc: 'guide/troubleshooting#skipped-recordings',
+    }),
+  },
+  {
     pattern: /file not found at .+?; check the recordings mount/,
     explain: () => ({
       title: 'Recording file not found',

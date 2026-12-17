@@ -12,6 +12,7 @@ import {
   resolveConnection,
   TvheadendError,
 } from './tvheadend.js'
+import { isFreetvbox } from './freetvbox.js'
 import { processRecordingAds, pruneCutOriginals, shouldQueueAutoDelete } from './commercials.js'
 import { isMkvPath, isRemuxEnabled, mkvPathOf, remuxRecording } from './remux.js'
 import { makeImportProgress } from './progress.js'
@@ -424,6 +425,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
       return
     }
     conn = await resolveConnection()
+    roots.onBox = await isFreetvbox(conn, { wait: true }).catch(() => false)
     finished = await timeStep('list', () => listFinished(conn))
   } catch (err) {
     summary.errors.push(err.message)
@@ -833,6 +835,7 @@ const processItem = async ({ item, show, kind, override = null, roots, rootProbl
   if (existing?.deleted_from_tvh_at) return { summaryKey: 'skipped' }
   if (await hasRemuxedFile(existing)) return keepRemuxedFile(existing)
 
+  if (!item.sourcePath && roots.onBox) return holdOnBox({ item, show, existing })
   if (!item.sourcePath) {
     return skipItem({ item, show, existing, error: `TVHeadend file path is outside the recordings mount (${item.statusText || 'no file'})` })
   }
@@ -841,7 +844,12 @@ const processItem = async ({ item, show, kind, override = null, roots, rootProbl
   try {
     sourceStat = await fs.stat(item.sourcePath)
   } catch {
+    if (roots.onBox) return holdOnBox({ item, show, existing })
     return skipItem({ item, show, existing, error: `file not found at ${item.sourcePath}; check the recordings mount` })
+  }
+
+  if (roots.onBox && isUnfinishedCopy({ size: sourceStat.size, expected: item.size })) {
+    return skipItem({ item, show, existing, error: unfinishedCopyError({ filePath: item.sourcePath, size: sourceStat.size, expected: item.size }) })
   }
 
   if (!(await isInsideRealRoot({ filePath: item.sourcePath, root: roots.recordingsRoot }))) {
@@ -865,6 +873,22 @@ export const hasRemuxedFile = async (existing, statOf = statOrNull) =>
 
 const keepRemuxedFile = async (existing) => {
   await db('recordings').where({ recording_id: existing.recording_id }).update({ status: 'done', error: null })
+  return { summaryKey: 'skipped' }
+}
+
+export const isUnfinishedCopy = ({ size, expected }) => Number(expected) > 0 && Number(size) !== Number(expected)
+
+export const unfinishedCopyError = ({ filePath, size, expected }) =>
+  `copy not finished: ${filePath} has ${size} of ${expected} bytes; the next sync tries again`
+
+export const BOX_ONLY_ERROR = 'on the Freetvbox box only; copy the file into the recordings folder to add it to the library'
+
+const holdOnBox = async ({ item, show, existing }) => {
+  if (existing?.status === 'partial') {
+    await db('recordings').where({ recording_id: item.id }).update({ error: BOX_ONLY_ERROR })
+  } else {
+    await upsertRecording({ item, show, file_path: null, status: 'not_imported', error: BOX_ONLY_ERROR })
+  }
   return { summaryKey: 'skipped' }
 }
 
