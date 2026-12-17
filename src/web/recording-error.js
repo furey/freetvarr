@@ -36,9 +36,10 @@ const RULES = [
     pattern: /copy not finished: .+? has (\d+) of (\d+) bytes/,
     explain: (match) => ({
       title: 'Copy not finished',
-      meaning: `The copy of this recording in the Recordings folder has ${formatGb(match[1])} of ${formatGb(match[2])}, so Freetvarr waits for the copy to finish.`,
+      meaning: `The copy of this recording in the Recordings folder has ${formatGb(match[1])} of ${formatGb(match[2])} and changed recently, so Freetvarr waits for the copy to finish.`,
       steps: [
-        'Let the copy from the box finish. The next sync imports the recording.',
+        'Let the copy from the box finish. A sync imports the recording once the file has not changed for 5 minutes.',
+        'If the copy stays smaller than the recording, Freetvarr imports it as partly imported.',
       ],
       doc: 'guide/troubleshooting#skipped-recordings',
     }),

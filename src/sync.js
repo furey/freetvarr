@@ -848,7 +848,7 @@ const processItem = async ({ item, show, kind, override = null, roots, rootProbl
     return skipItem({ item, show, existing, error: `file not found at ${item.sourcePath}; check the recordings mount` })
   }
 
-  if (roots.onBox && isUnfinishedCopy({ size: sourceStat.size, expected: item.size })) {
+  if (roots.onBox && isCopyArriving({ recordingId: item.id, stat: sourceStat, expected: item.size })) {
     return skipItem({ item, show, existing, error: unfinishedCopyError({ filePath: item.sourcePath, size: sourceStat.size, expected: item.size }) })
   }
 
@@ -864,9 +864,11 @@ const processItem = async ({ item, show, kind, override = null, roots, rootProbl
   const showTitle = existing?.show_title_override ?? item.title
   return trackJob(
     { kind: 'import', title: `Import · ${showTitle}`, ref: { recordingId: item.id }, subject: importSubjectOf({ item, kind, filePath, showTitle, kindOverride: override }) },
-    (job) => importItem({ item, show, filePath, takenPath, sourceStat, job }),
+    (job) => importItem({ item, show, filePath, takenPath, sourceStat, expectedSize: expectedSizeOf({ item, sourceStat, onBox: roots.onBox }), job }),
   )
 }
+
+export const expectedSizeOf = ({ item, sourceStat, onBox }) => (onBox && Number(item.size) > 0 ? Number(item.size) : sourceStat.size)
 
 export const hasRemuxedFile = async (existing, statOf = statOrNull) =>
   existing?.remux_status === 'done' && isMkvPath(existing.file_path) && Boolean(await statOf(existing.file_path))
@@ -877,6 +879,24 @@ const keepRemuxedFile = async (existing) => {
 }
 
 export const isUnfinishedCopy = ({ size, expected }) => Number(expected) > 0 && Number(size) !== Number(expected)
+
+export const isCopySettled = ({ stat, previous, nowMs }) => Boolean(previous)
+  && previous.size === stat.size
+  && previous.mtimeMs === stat.mtimeMs
+  && nowMs - stat.mtimeMs >= COPY_SETTLE_MS
+
+const isCopyArriving = ({ recordingId, stat, expected, nowMs = Date.now() }) => {
+  if (!isUnfinishedCopy({ size: stat.size, expected })) return forgetCopy(recordingId)
+  if (isCopySettled({ stat, previous: copiesSeen.get(recordingId), nowMs })) return forgetCopy(recordingId)
+  copiesSeen.set(recordingId, { size: stat.size, mtimeMs: stat.mtimeMs })
+  return true
+}
+
+const forgetCopy = (recordingId) => {
+  copiesSeen.delete(recordingId)
+  return false
+}
+
 
 export const unfinishedCopyError = ({ filePath, size, expected }) =>
   `copy not finished: ${filePath} has ${size} of ${expected} bytes; the next sync tries again`
@@ -905,7 +925,7 @@ const rootProblemMessage = ({ kind, root, problem }) => (problem === ROOT_EMPTY
   ? `${ROOT_NAMES[kind]} folder ${root} is empty, but imported recordings point into it; check that it is mounted`
   : `${ROOT_NAMES[kind]} folder ${root} not found; mount it or change it in Settings`)
 
-const importItem = async ({ item, show, filePath, takenPath, sourceStat, job }) => {
+const importItem = async ({ item, show, filePath, takenPath, sourceStat, expectedSize = sourceStat.size, job }) => {
   job.fact('Size', formatBytes(sourceStat.size))
   if (takenPath) noteTakenPath({ takenPath, filePath, job })
   job.step('Copy from TVHeadend')
@@ -927,7 +947,7 @@ const importItem = async ({ item, show, filePath, takenPath, sourceStat, job }) 
   }
 
   job.step('Check the file')
-  const outcome = classifyImport({ expectedSize: sourceStat.size, actualSize })
+  const outcome = classifyImport({ expectedSize, actualSize })
   if (outcome.error) job.log(outcome.error, 'warn')
   const statusNote = item.statusText && item.statusText !== 'Completed OK'
     ? `TVHeadend reported: ${item.statusText}`
@@ -1248,6 +1268,8 @@ const SIZE_TOLERANCE_BYTES = 1_000_000
 const PROGRESS_TICK_MS = 1000
 const SYNC_ITEMS_CAP = 100
 const RECORDING_TOMBSTONE_TTL_DAYS = 30
+const COPY_SETTLE_MS = 5 * 60 * 1000
+const copiesSeen = new Map()
 const IMPORTED_STATUSES = ['done', 'partial']
 const ROOT_NAMES = { tv: 'TV', oneOff: 'one-off', film: 'movies' }
 const ARTWORK_ATTEMPTS = 3

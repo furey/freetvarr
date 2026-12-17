@@ -10,7 +10,7 @@ const tmpDir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'freetv
 process.env.DB_PATH = path.join(tmpDir, 'state.db')
 
 const { forgetPastAirings } = await import('../src/tvheadend.js')
-const { BOX_ONLY_ERROR, isUnfinishedCopy, startSync, getActiveSyncId, usePlaybackCheck } = await import('../src/sync.js')
+const { BOX_ONLY_ERROR, isCopySettled, isUnfinishedCopy, startSync, getActiveSyncId, usePlaybackCheck } = await import('../src/sync.js')
 const { createFreetvboxClient, createSeenStore, useFreetvboxClient } = await import('../src/freetvbox.js')
 const { isBoxStreamable, openBoxRecordingSource, rangeStartOf } = await import('../src/box-recording-source.js')
 const { diagnoseRecordingError } = await import('../src/web/recording-error.js')
@@ -118,6 +118,43 @@ test('box: a copy that is still arriving is skipped until its size matches TVHea
   assert.deepEqual([done.status, done.error], ['done', null])
 })
 
+test('box: a short copy that has not changed for 5 minutes is imported on the next sync, as partly imported', async () => {
+  useBox(true)
+  const source = path.join(RECORDINGS_ROOT, 'rec-trimmed.ts')
+  await fs.writeFile(source, Buffer.alloc(1000))
+  const old = new Date(Date.now() - 10 * 60 * 1000)
+  await fs.utimes(source, old, old)
+  tvh.finished = [finishedEntry('rec-trimmed', { filesize: 5_000_000 })]
+  await runSync()
+  assert.match((await rowOf('rec-trimmed')).error, /^copy not finished/)
+  forgetPastAirings()
+  await runSync()
+  const row = await rowOf('rec-trimmed')
+  assert.equal(row.status, 'partial')
+  assert.doesNotMatch(String(row.error), /copy not finished/)
+})
+
+test('box: a copy that changed since the last sync is still waited for', async () => {
+  useBox(true)
+  const source = path.join(RECORDINGS_ROOT, 'rec-growing.ts')
+  await fs.writeFile(source, Buffer.alloc(1000))
+  tvh.finished = [finishedEntry('rec-growing', { filesize: 4000 })]
+  await runSync()
+  await fs.writeFile(source, Buffer.alloc(2000))
+  forgetPastAirings()
+  await runSync()
+  assert.match((await rowOf('rec-growing')).error, /^copy not finished: .+ has 2000 of 4000 bytes/)
+})
+
+test('box: a partly imported recording whose box file has no local copy keeps its status and gets the box note', async () => {
+  useBox(true)
+  await db('recordings').insert({ recording_id: 'rec-part', status: 'partial', title: 'The Block', file_path: path.join(MEDIA_ROOT, 'gone.ts'), error: 'short' })
+  tvh.finished = [finishedEntry('rec-part', { filesize: 2048 })]
+  await runSync()
+  const row = await rowOf('rec-part')
+  assert.deepEqual([row.status, row.error], ['partial', BOX_ONLY_ERROR])
+})
+
 test('no box: a missing file is still skipped as not found, and a short file is not held back', async () => {
   useBox(false)
   tvh.finished = [finishedEntry('rec-plain', { filesize: 2048 }), finishedEntry('rec-short', { filesize: 4000 })]
@@ -136,6 +173,15 @@ test('isUnfinishedCopy: only a known TVHeadend size that differs holds the file 
   assert.equal(isUnfinishedCopy({ size: 30, expected: 20 }), true)
   assert.equal(isUnfinishedCopy({ size: 20, expected: 20 }), false)
   assert.equal(isUnfinishedCopy({ size: 20, expected: null }), false)
+})
+
+test('isCopySettled: same size and time as last sync, and untouched for 5 minutes', () => {
+  const nowMs = Date.UTC(2026, 11, 18, 10, 0)
+  const stat = { size: 1000, mtimeMs: nowMs - 6 * 60 * 1000 }
+  assert.equal(isCopySettled({ stat, previous: { ...stat }, nowMs }), true)
+  assert.equal(isCopySettled({ stat, previous: null, nowMs }), false)
+  assert.equal(isCopySettled({ stat, previous: { ...stat, size: 900 }, nowMs }), false)
+  assert.equal(isCopySettled({ stat: { ...stat, mtimeMs: nowMs - 60_000 }, previous: { size: 1000, mtimeMs: nowMs - 60_000 }, nowMs }), false)
 })
 
 test('isBoxStreamable: finished rows on TVHeadend only', () => {
