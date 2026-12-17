@@ -6,6 +6,8 @@ import path from 'path'
 import { db, getSetting } from './db.js'
 import { boxTunerNetworksOf, isIptvInputName, tvhRead, walkTuners, resolveConnection } from './tvheadend.js'
 import { findOpenAdminEntries } from './tvheadend-bootstrap.js'
+import { boxProblemText, boxTunersText, readFreetvbox } from './freetvbox.js'
+import { FREETVBOX_CHANNELS_TEXT, FREETVBOX_GUIDE_TEXT, FREETVBOX_NO_ANSWER } from './web/freetvbox-text.js'
 import { countPlexSectionItems, listPlexSections, storedPlexToken } from './plex.js'
 import { hasOneOffPlaceholder, hasRecordingFiles } from './one-off-placeholder.js'
 import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, folderWriteAccess, probeHardlink } from './path-check.js'
@@ -91,8 +93,8 @@ export const runDoctor = async ({ now = Date.now(), timeoutMs = DEFAULT_TIMEOUT_
   const reach = await runCheck({ spec: TVH_REACH, ctx })
   const auth = ctx.tvhAnswered ? await runCheck({ spec: TVH_AUTH, ctx }) : skipped(TVH_AUTH)
   ctx.tvhReady = isHealthy(reach) && isHealthy(auth)
-  const rest = await Promise.all(LATER_CHECKS.map((spec) =>
-    spec.needsTvh && !ctx.tvhReady ? skipped(spec) : runCheck({ spec, ctx })))
+  ctx.box = ctx.tvhAnswered ? await merged.freetvbox(ctx.conn).catch(() => NO_BOX) : NO_BOX
+  const rest = await Promise.all(LATER_CHECKS.map((spec) => laterCheck({ spec, ctx })))
   const checks = [reach, auth, ...rest].filter((check) => check.status !== HIDDEN)
   return {
     ranAt: new Date(startedAt).toISOString(),
@@ -100,6 +102,20 @@ export const runDoctor = async ({ now = Date.now(), timeoutMs = DEFAULT_TIMEOUT_
     summary: summarise(checks),
     checks,
   }
+}
+
+const laterCheck = ({ spec, ctx }) => {
+  if (spec.managedTvhOnly && ctx.box.box) return { status: HIDDEN }
+  if (spec.needsTvh && !ctx.tvhReady && !spec.boxCheck) return skipped(spec)
+  return runCheck({ spec, ctx })
+}
+
+export const freetvboxCheck = (box) => {
+  if (!box?.box) return { status: HIDDEN }
+  if (box.state === 'ok') return { status: 'pass', detail: boxTunersText(box.reply) }
+  const problem = boxProblemText(box)
+  if (problem) return { status: 'fail', ...problem, action: SETTINGS_TVHEADEND }
+  return { status: 'warn', ...FREETVBOX_NO_ANSWER }
 }
 
 export const classifyDiskFree = ({ free, total }) => {
@@ -193,7 +209,16 @@ const TVH_AUTH = {
 
 const LATER_CHECKS = [
   {
+    id: 'tvh.box',
+    group: 'tvheadend',
+    title: 'Freetvbox',
+    doc: 'guide/troubleshooting#missing-tuner',
+    boxCheck: true,
+    run: async (ctx) => freetvboxCheck(ctx.box),
+  },
+  {
     id: 'tvh.rights',
+    managedTvhOnly: true,
     group: 'tvheadend',
     title: 'User rights',
     doc: 'guide/tvheadend-by-hand#_8-make-a-user-for-freetvarr',
@@ -221,6 +246,7 @@ const LATER_CHECKS = [
     title: 'Open access',
     doc: 'guide/tvheadend-by-hand#_2-secure-tvheadend',
     needsTvh: true,
+    managedTvhOnly: true,
     run: async (ctx) => {
       const body = await ctx.read('access/entry/grid', { limit: ACCESS_ENTRY_LIMIT })
       const open = findOpenAdminEntries(body?.entries || [])
@@ -239,6 +265,7 @@ const LATER_CHECKS = [
     title: 'Tuners',
     doc: 'guide/troubleshooting#missing-tuner',
     needsTvh: true,
+    managedTvhOnly: true,
     run: async (ctx) => {
       const [walked, body, boxes] = await Promise.all([
         ctx.deps.walkTuners(ctx.conn),
@@ -269,7 +296,7 @@ const LATER_CHECKS = [
         return {
           status: 'fail',
           detail: 'TVHeadend has no channels.',
-          fix: 'No channels yet. Scan for channels under SETTINGS → SETUP → CHANNELS, or scan and map services in TVHeadend.',
+          fix: ctx.box.box ? FREETVBOX_CHANNELS_TEXT : 'No channels yet. Scan for channels under SETTINGS → SETUP → CHANNELS, or scan and map services in TVHeadend.',
         }
       }
       return { status: 'pass', detail: `${plural(total, 'channel')} in TVHeadend.` }
@@ -346,7 +373,7 @@ const LATER_CHECKS = [
       return {
         status,
         detail,
-        fix: shortGuide
+        fix: ctx.box.box ? FREETVBOX_GUIDE_TEXT : shortGuide
           ? `The guide only runs to ${lastStopMs ? fmtStamp(lastStopMs) : 'now'}. Enable an XMLTV grabber and link its channels.`
           : 'Link the empty channels under Configuration → Channel/EPG → EPG Grabber Channels.',
       }
@@ -360,7 +387,7 @@ const LATER_CHECKS = [
     needsTvh: true,
     run: async (ctx) => {
       const [config, grid] = await Promise.all([
-        ctx.read('config/load'),
+        ctx.read('config/load').catch((err) => (ctx.box.box ? null : Promise.reject(err))),
         ctx.read('channel/grid', { limit: CHANNEL_LIMIT }),
       ])
       const params = config?.entries?.[0]?.params || []
@@ -399,6 +426,7 @@ const LATER_CHECKS = [
     group: 'guide',
     title: 'Guide sources',
     doc: 'guide/doctor#guide-sources',
+    managedTvhOnly: true,
     run: async (ctx) => {
       const view = await ctx.deps.guideSources()
       if (!view?.available) {
@@ -1479,6 +1507,7 @@ const defaultDeps = () => ({
   connection: () => resolveConnection(),
   tvhRead,
   walkTuners,
+  freetvbox: (conn) => readFreetvbox(conn, { fresh: true }),
   guide: getGuideSnapshot,
   plexSections: listPlexSections,
   plexSectionSize: countPlexSectionItems,
@@ -1643,6 +1672,7 @@ const PICTURE_HOST_FAIL_SHARE = 0.5
 const PICTURE_MIN_SHARE = 0.8
 const PICTURE_WINDOW_MS = 48 * HOUR_MS
 const HIDDEN = 'hidden'
+const NO_BOX = { state: 'absent', box: false }
 const NOTHING_AIRS_SOON = { status: 'skip', detail: 'The guide has no programmes in the next 48 h yet.' }
 const GB = 1e9
 const NO_CHANNELS_YET = 'No channels yet.'
