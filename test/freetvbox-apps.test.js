@@ -332,7 +332,7 @@ test('services: each keeps its own DVB ids, and only box-network services are bo
     services: [
       ...TV_HOLDING.services.map((s) => (s.uuid === SERVICE.abcNews ? { ...s, onid: null, tsid: null } : s)),
       { ...TV_HOLDING.services[0], uuid: 'custom', mux: 'Custom One', network: 'My IPTV' },
-      { ...TV_HOLDING.services[0], uuid: 'named', mux: 'Studio feed' },
+      { ...TV_HOLDING.services[0], uuid: 'named', mux: 'Studio feed', network: null },
     ],
   }
   const services = boxServicesOf(reply)
@@ -342,6 +342,18 @@ test('services: each keeps its own DVB ids, and only box-network services are bo
   assert.equal(Object.hasOwn(services.get('custom'), 'boxTuner'), false)
   assert.equal(Object.hasOwn(services.get('named'), 'boxTuner'), false)
   assert.equal(channelSourceOf({ channel: { serviceIds: ['custom'] }, services }).boxTuner, undefined)
+})
+
+test('services: the My IPTV service on 199.500 MHz keeps generic IPTV handling', () => {
+  const services = boxServicesOf(IDLE)
+  const custom = [...IDLE.services].find((s) => s.network === 'My IPTV')
+  const service = services.get(custom.uuid)
+  assert.deepEqual([service.muxName, service.iptv, service.streamLimit, service.network], ['199.500 MHz in My IPTV', true, 0, 'My IPTV'])
+  assert.equal(Object.hasOwn(service, 'boxTuner'), false)
+  const source = channelSourceOf({ channel: { serviceIds: [custom.uuid] }, services })
+  assert.deepEqual([source.iptv, Object.hasOwn(source, 'boxTuner')], [true, false])
+  const unknown = boxServicesOf({ ...IDLE, services: IDLE.services.map((s) => ({ ...s, network: null })) })
+  assert.equal(unknown.get(custom.uuid).boxTuner, true)
 })
 
 test('services: HD and radio come from the box flags', () => {
