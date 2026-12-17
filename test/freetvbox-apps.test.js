@@ -21,7 +21,7 @@ const {
 const { channelSourceOf, holdersByInput, tunerVerdict } = await import('../src/live-tv.js')
 const { describeTuners, tunerUseOf } = await import('../src/tuner-status.js')
 const {
-  FREETVBOX_SETUP_ERROR, SETUP_WRITE_ROUTES, freetvboxSetupStatus, guardedWrite, mountSetupWriteGuard, unlessFreetvbox,
+  FREETVBOX_SETUP_ERROR, SETUP_WRITE_ROUTES, freetvboxSetupStatus, guardedWrite, mountSetupWriteGuard, setupConnectionOf, unlessFreetvbox,
 } = await import('../src/freetvbox-setup.js')
 const {
   FREETVBOX_CHANNELS_TEXT, FREETVBOX_GUIDE_TEXT, FREETVBOX_PROBLEMS, freetvboxStatusText, isHandledByBox,
@@ -97,52 +97,65 @@ test('boxAppsUrlOf: the TVHeadend host on port 9990', () => {
   assert.equal(boxAppsUrlOf({ url: 'http://nas:9981/tvh' }), 'http://nas:9990/apps/tuners')
 })
 
-test('client: basic auth with the TVHeadend login, 3 s timeout, and a 2 s cache', async () => {
+const challenge = { status: 401, data: {}, headers: { 'www-authenticate': 'Basic realm="Freetvbox"' } }
+
+test('client: the login goes only to a box that asks for it, with a 3 s timeout and a 2 s cache', async () => {
   const calls = []
   let clock = NOW
   const client = createFreetvboxClient({
     now: () => clock,
     get: async (url, options) => {
       calls.push({ url, options })
-      return { status: 200, data: IDLE, headers: {} }
+      return options.auth ? { status: 200, data: IDLE, headers: {} } : challenge
     },
   })
   const conn = { url: 'http://192.168.1.20:9981', username: 'apps', password: 'secret' }
   assert.equal(await client.tuners(conn), IDLE)
-  assert.deepEqual(calls[0].options.auth, { username: 'apps', password: 'secret' })
+  assert.deepEqual(calls.map((c) => c.options.auth), [undefined, { username: 'apps', password: 'secret' }])
+  assert.equal(calls[0].url, 'http://192.168.1.20:9990/apps/tuners')
   assert.equal(calls[0].options.timeout, 3000)
   clock += 1999
   await client.tuners(conn)
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 2)
   clock += 1
   await client.tuners(conn)
-  assert.equal(calls.length, 2)
+  assert.deepEqual(calls.slice(2).map((c) => Boolean(c.options.auth)), [true])
+})
+
+test('client: a host that is not a box never gets the login', async () => {
+  const calls = []
+  const client = createFreetvboxClient({
+    get: async (url, options) => {
+      calls.push(options.auth)
+      return { status: 404, data: 'Not found', headers: {} }
+    },
+  })
+  assert.equal(await client.isBox({ url: 'http://192.168.1.10:9981', username: 'freetvarr', password: 'secret' }), false)
+  assert.deepEqual(calls, [undefined])
 })
 
 test('client: 401, 403, and timeouts back off to 30 s, served from cache meanwhile', async () => {
-  const replies = [
-    { status: 401, data: {}, headers: { 'www-authenticate': 'Basic realm="Freetvbox"' } },
-    { status: 403, data: { error: 'Other apps are turned off on the box' }, headers: {} },
-  ]
+  const replies = [challenge, challenge, { status: 403, data: { error: 'Other apps are turned off on the box' }, headers: {} }]
   let clock = NOW
   let calls = 0
   const client = createFreetvboxClient({
     now: () => clock,
     get: async () => {
       calls += 1
-      if (calls > 2) throw Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
+      if (calls > replies.length) throw Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
       return replies[calls - 1]
     },
   })
   const conn = { url: 'http://192.168.1.20:9981', username: 'apps', password: 'wrong' }
   assert.equal((await client.read(conn)).state, 'login-refused')
+  assert.equal(calls, 2)
   clock += 4999
   assert.equal((await client.read(conn)).state, 'login-refused')
-  assert.equal(calls, 1)
+  assert.equal(calls, 2)
   clock += 1
   assert.equal((await client.read(conn)).state, 'login-refused')
   await new Promise(setImmediate)
-  assert.equal(calls, 2)
+  assert.equal(calls, 3)
   const off = await client.read(conn)
   assert.deepEqual([off.state, off.box], ['apps-off', true])
   clock += 10_000
@@ -328,19 +341,30 @@ test('setup writes: refused on a box at the route and at the TVHeadend client', 
 
   const app = express()
   app.use(express.json())
-  let target = 'http://box:9981'
-  mountSetupWriteGuard({ app, isBox, connectionOf: async () => ({ url: target }) })
+  let stored = 'http://box:9981'
+  const connectionOf = setupConnectionOf({
+    resolveConnection: async ({ url } = {}) => ({ url: url ?? stored }),
+    bootstrapUrlOf: async (raw) => raw ?? stored,
+  })
+  mountSetupWriteGuard({ app, isBox, connectionOf })
   for (const [method, route] of SETUP_WRITE_ROUTES) app[method](route, (req, res) => res.json({ ok: true, ran: true }))
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)) })
-  const call = (method, route) => fetch(`http://127.0.0.1:${server.address().port}${route}`, { method: method.toUpperCase() })
+  const call = (method, route, body) => fetch(`http://127.0.0.1:${server.address().port}${route}`, {
+    method: method.toUpperCase(),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  })
   try {
     for (const [method, route] of SETUP_WRITE_ROUTES) {
       const res = await call(method, route)
       assert.equal(res.status, 409, route)
       assert.deepEqual(await res.json(), { ok: false, code: 'freetvbox', error: FREETVBOX_SETUP_ERROR })
     }
-    target = 'http://nas:9981'
+    assert.equal((await call('post', '/api/tvh-guide/apply', { url: 'http://nas:9981/epg.xml' })).status, 409)
+    assert.equal((await call('post', '/api/tvh-bootstrap/apply', { url: 'http://nas:9981' })).status, 200)
+    stored = 'http://nas:9981'
     assert.equal((await (await call('post', '/api/tvh-setup/apply')).json()).ran, true)
+    assert.equal((await call('post', '/api/tvh-bootstrap/apply', { url: 'http://box:9981' })).status, 409)
   } finally {
     server.close()
   }
@@ -353,8 +377,9 @@ test('setup writes: refused on a box at the route and at the TVHeadend client', 
 })
 
 test('wizard: the Channels and Guide steps show that Freetvbox handles them', () => {
-  const status = freetvboxSetupStatus()
+  const status = freetvboxSetupStatus({ channels: 11 })
   assert.equal(isHandledByBox(status.suggestion), true)
+  assert.deepEqual([status.channels, status.suggestion.channels, status.suggestion.linked, status.suggestion.feeds], [11, 11, 11, []])
   assert.equal(isHandledByBox({ state: 'ready' }), false)
   assert.equal(FREETVBOX_CHANNELS_TEXT, 'Freetvbox sets up the channels on the box.')
   assert.equal(FREETVBOX_GUIDE_TEXT, 'Freetvbox sets up the guide on the box.')

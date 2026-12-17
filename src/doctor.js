@@ -7,7 +7,7 @@ import { db, getSetting } from './db.js'
 import { boxTunerNetworksOf, isIptvInputName, tvhRead, walkTuners, resolveConnection } from './tvheadend.js'
 import { findOpenAdminEntries } from './tvheadend-bootstrap.js'
 import { boxProblemText, boxTunersText, readFreetvbox } from './freetvbox.js'
-import { FREETVBOX_CHANNELS_TEXT, FREETVBOX_GUIDE_TEXT, FREETVBOX_NO_ANSWER } from './web/freetvbox-text.js'
+import { FREETVBOX_CHANNELS_TEXT, FREETVBOX_GUIDE_TEXT, FREETVBOX_NO_ANSWER, FREETVBOX_RECORDING_PATH_TEXT } from './web/freetvbox-text.js'
 import { countPlexSectionItems, listPlexSections, storedPlexToken } from './plex.js'
 import { hasOneOffPlaceholder, hasRecordingFiles } from './one-off-placeholder.js'
 import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, folderWriteAccess, probeHardlink } from './path-check.js'
@@ -467,7 +467,8 @@ const LATER_CHECKS = [
     doc: 'guide/troubleshooting#check-tvheadend-mismatch',
     needsTvh: true,
     run: async (ctx) => {
-      const body = await ctx.read('dvr/config/grid')
+      const body = await ctx.read('dvr/config/grid').catch((err) => (ctx.box.box ? null : Promise.reject(err)))
+      if (!body) return { status: 'skip', detail: FREETVBOX_RECORDING_PATH_TEXT }
       const entries = body?.entries || []
       const profile = entries.find((c) => c.name === '') || entries[0]
       const { tvhPath, configured, matches } = compareRecordingPaths({

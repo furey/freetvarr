@@ -80,7 +80,8 @@ export const createGuideSourceService = ({
     const regionOfUrl = (url) => plan?.secondary?.source.regionOfUrl?.(url) ?? null
     const grabberUrl = inspection?.module?.enabled ? inspection.module.url : ''
     const region = (grabberUrl && !isFeedUrl(grabberUrl) && regionOfUrl(grabberUrl)) || plan?.secondary?.region || null
-    const repoint = withTvheadend && (await onFreetvbox()) ? { reason: FREETVBOX_REASON } : repointPlanOf({
+    const boxGuide = withTvheadend && (await onFreetvbox())
+    const plannedRepoint = repointPlanOf({
       inspection,
       feedUrl: address,
       plan,
@@ -94,6 +95,7 @@ export const createGuideSourceService = ({
       region,
       builtRegion: regions?.secondaryRegion ?? null,
     })
+    const repoint = boxGuide ? { ...plannedRepoint, reason: FREETVBOX_REASON } : plannedRepoint
     return {
       available: Boolean(plan),
       suggestions: suggestions(),

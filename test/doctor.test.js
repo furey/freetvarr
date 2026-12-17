@@ -130,6 +130,7 @@ const doctorDeps = async ({ url, timeZone = '', ...overrides } = {}) => {
     recordingSamples: async () => [],
     spacePolicies: async () => ({ removed: new Set(), cut: new Set() }),
     remuxEnabled: async () => false,
+    freetvbox: async () => ({ state: 'absent', box: false }),
     ...overrides,
   }
 }
@@ -1158,4 +1159,26 @@ test('runDoctor: the other titles warning sits with the guide checks', async () 
   assert.equal(check.group, 'guide')
   assert.equal(check.title, 'Other titles')
   assert.equal(check.status, 'warn')
+})
+
+const appsLoginRoutes = ({ now }) => {
+  const healthy = healthyRoutes({ now })
+  const readable = new Set(['/api/serverinfo', '/api/channel/grid', '/api/epg/events/grid', '/api/dvr/entry/grid_upcoming', '/api/idnode/load'])
+  return Object.fromEntries(Object.entries(healthy).map(([route, reply]) => [route, readable.has(route) ? reply : refuse(403)]))
+}
+
+test('runDoctor: a Freetvbox reached with the login for other apps fails no check, and names the box', async () => {
+  const now = Date.now()
+  const idle = JSON.parse(readFileSync(new URL('./fixtures/freetvbox/apps-tuners-idle.json', import.meta.url), 'utf8'))
+  const report = await runAgainst({ routes: appsLoginRoutes({ now }), now, freetvbox: async () => ({ state: 'ok', box: true, reply: idle }) })
+  const checks = byId(report)
+  assert.deepEqual([checks['tvh.box'].status, checks['tvh.box'].detail], ['pass', 'Freetvbox box: 4 tuners.'])
+  assert.deepEqual(report.checks.filter((c) => c.status === 'fail').map((c) => [c.id, c.detail]), [])
+  assert.match(checks['paths.match'].detail, /login for other apps cannot read where the box saves recordings/)
+  for (const id of ['tvh.rights', 'tvh.open', 'tvh.tuners', 'guide.sources']) assert.equal(checks[id], undefined, id)
+})
+
+test('runDoctor: without a box there is no Freetvbox check', async () => {
+  const now = Date.now()
+  assert.equal(byId(await runAgainst({ routes: healthyRoutes({ now }), now }))['tvh.box'], undefined)
 })

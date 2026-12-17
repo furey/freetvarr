@@ -12,6 +12,8 @@ export const FREETVBOX_LOGIN_HINT = 'Enter the login for other apps. The box sho
 
 export const FREETVBOX_TV_LOGIN_TEXT = 'Freetvbox has its own login for TV apps. The box shows it under Settings → Network → Let other apps use recordings.'
 
+export const FREETVBOX_RECORDING_PATH_TEXT = 'The login for other apps cannot read where the box saves recordings, so Freetvarr cannot compare the two paths.'
+
 export const FREETVBOX_PROBLEMS = {
   'login-refused': {
     detail: 'The box refused the login for other apps.',
