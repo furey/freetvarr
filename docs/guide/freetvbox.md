@@ -75,7 +75,7 @@ To add recordings to your media library (e.g. Plex), or to remove their ad break
    rsync -a root@192.168.1.20:/tmp/sda1/freetvbox/alpine/recordings/ /path/to/data/recordings/
    ```
 
-The box reports its recordings under `/recordings`, the default **TVHeadend recordings path**. In the default install, Freetvarr reads `${DATA_PATH}/recordings` as its recordings folder, so the two recordings paths need no change. The next sync after a copy imports the recording. Until a copy is complete, the recording's details say **Copy not finished**, and the next sync tries again. The copy leaves each recording on the box too, so the box's hard drive fills up unless you delete recordings on the box.
+The box reports its recordings under `/recordings`, the default **TVHeadend recordings path**. In the default install, Freetvarr reads `${DATA_PATH}/recordings` as its recordings folder, so the two recordings paths need no change. The next sync after a copy imports the recording. While a copy is still changing, the recording's details say **Copy not finished**. A sync imports the recording once its file has not changed for `5` minutes. Until then, Freetvarr plays the recording from the box. The copy leaves each recording on the box too, so the box's hard drive fills up unless you delete recordings on the box.
 
 ## Health checks
 
