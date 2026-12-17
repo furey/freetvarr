@@ -64,7 +64,9 @@ Freetvarr uses this count when it checks for a free tuner before live TV or a re
 
 ## Recordings folder
 
-The box saves recordings on its own hard drive. Freetvarr files a recording into your media library from its recordings folder: a folder on the computer that runs Freetvarr ([The two recordings paths](/guide/configuration#the-two-recordings-paths)). The box has no network share (NFS or SMB) for its recordings, so copy them to that folder on a schedule:
+The box saves recordings on its own hard drive. Freetvarr plays them from the box, so you can watch a finished recording in Freetvarr with no extra steps. The [recording log](/guide/recordings#recording-log) shows it as **Not imported**, and its details say **On the Freetvbox box only**.
+
+To add recordings to your media library (e.g. Plex), or to remove their ad breaks, Freetvarr needs a copy of each file in its recordings folder: a folder on the computer that runs Freetvarr ([The two recordings paths](/guide/configuration#the-two-recordings-paths)). The box has no network share (NFS or SMB) for its recordings, so copy them to that folder on a schedule:
 
 1. On the box, turn on Developer mode and add the SSH key of the computer that runs Freetvarr ([Developer mode](https://furey.github.io/freetvbox/developer-mode) in the Freetvbox docs).
 2. On that computer, run this command on a schedule (e.g. a cron job every `15` minutes). Replace `/path/to/data` with the folder that `DATA_PATH` names in Freetvarr's `.env`:
@@ -73,9 +75,7 @@ The box saves recordings on its own hard drive. Freetvarr files a recording into
    rsync -a root@192.168.1.20:/tmp/sda1/freetvbox/alpine/recordings/ /path/to/data/recordings/
    ```
 
-The box reports its recordings under `/recordings`, the default **TVHeadend recordings path**. In the default install, Freetvarr reads `${DATA_PATH}/recordings` as its recordings folder, so the two recordings paths need no change. The copy leaves each recording on the box too, so the box's hard drive fills up unless you delete recordings on the box.
-
-Without a copy, Freetvarr still records on the box, and the player's **From the start** plays a programme while the box records it ([Player](/guide/player)). After a recording finishes, Freetvarr cannot find its file: the [recording log](/guide/recordings#recording-log) shows it as **Skipped**, with `Recording file not found`, and each sync tries again. The recording stays on the box, and plays on the TV, in the Freetvbox web app, or in other apps ([Recordings on other screens](https://furey.github.io/freetvbox/recordings-on-other-screens) in the Freetvbox docs).
+The box reports its recordings under `/recordings`, the default **TVHeadend recordings path**. In the default install, Freetvarr reads `${DATA_PATH}/recordings` as its recordings folder, so the two recordings paths need no change. The next sync after a copy imports the recording. Until a copy is complete, the recording's details say **Copy not finished**, and the next sync tries again. The copy leaves each recording on the box too, so the box's hard drive fills up unless you delete recordings on the box.
 
 ## Health checks
 
