@@ -2529,7 +2529,9 @@ Before the migration, `docker-entrypoint.sh` exits with code `1` in these cases:
 
 ### Compose services
 
-`install.sh` downloads `docker-compose.example.yml` as `docker-compose.yml`, writes `.env`, creates `CONFIG_PATH` and `DATA_PATH`, and starts the services.
+Each release has the assets `install.sh`, `docker-compose.example.yml`, `docker-compose.hwaccel.example.yml`, and `SHA256SUMS`. `scripts/release-assets.mjs X.Y.Z --publish <notes>` reads `install.sh` and `docker-compose.example.yml` from the tag `X.Y.Z`, writes the version and the SHA-256 hash of the compose file into `RELEASE` and `COMPOSE_SHA256` of `install.sh`, checks the assets, runs `gh release create --verify-tag`, and then checks that `releases/latest/download/install.sh` serves the new version. The repository has immutable releases, so the assets of a published release cannot change.
+
+The `install.sh` of a release downloads the `docker-compose.example.yml` of the same release, compares its SHA-256 hash with `COMPOSE_SHA256`, and stops if they differ. It then saves the file as `docker-compose.yml`, writes `.env`, creates `CONFIG_PATH` and `DATA_PATH`, and starts the services. The `install.sh` on `main` has an empty `RELEASE`: it downloads the `install.sh` of the latest release and runs it.
 
 | Service                 | Image                                                                                          | Network | Starts after           |
 | ----------------------- | ---------------------------------------------------------------------------------------------- | ------- | ---------------------- |
