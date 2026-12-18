@@ -79,6 +79,7 @@ import {
 } from './tvheadend.js'
 import {
   applyBootstrap,
+  bootstrapUrlOf,
   detectFreshInstance,
   planBootstrap,
   suggestLanPrefixes,
@@ -1979,10 +1980,7 @@ const bootstrapLimiter = createRateLimiter({ limit: 10 })
 const bootstrapHttp = { get: tvhRead, post: tvhWrite, verifyLogin: verifyTvheadendLogin }
 let bootstrapRun = null
 
-const bootstrapUrlFrom = async (raw) => {
-  const url = String(raw ?? (await getSetting('tvh_url')) ?? '').trim().replace(/\/+$/, '')
-  return /^https?:\/\/[^\s/]+/i.test(url) ? url : null
-}
+const bootstrapUrlFrom = async (raw) => bootstrapUrlOf(raw ?? (await getSetting('tvh_url')))
 
 const bootstrapStore = {
   saveConnection: async ({ url, username, password }) => {
@@ -2005,9 +2003,9 @@ const readOpenEntryBackup = async () => {
 
 const bootstrapStatusLimiter = createRateLimiter({ limit: 30 })
 
-app.get('/api/tvh-bootstrap/status', bootstrapStatusLimiter, async (req, res) => {
+app.post('/api/tvh-bootstrap/status', doubleCsrfProtection, bootstrapStatusLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
-  const url = await bootstrapUrlFrom(req.query.url)
+  const url = await bootstrapUrlFrom(req.body?.url)
   if (!url) return res.status(400).json({ ok: false, error: 'Enter the TVHeadend URL first, like http://192.168.1.10:9981.' })
   const suggestedPrefixes = suggestLanPrefixes()
   try {

@@ -25,6 +25,8 @@ The browser that you used stays signed in. Every other browser, and every Home S
 
 A Home Screen app keeps its own sign-in, separate from Safari. Sign in once inside the app.
 
+Each device gets 5 sign-in tries a minute. After 100 wrong passwords in an hour from all devices together, Freetvarr refuses every sign-in until the hour ends, also with the right password. Devices that are already signed in keep working. To clear the count at once, run `docker restart freetvarr`.
+
 ## What stays open
 
 These addresses work with no sign-in, because the devices that use them cannot sign in:

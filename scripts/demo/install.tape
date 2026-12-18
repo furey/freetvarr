@@ -18,7 +18,7 @@ Sleep 500ms
 Show
 
 Sleep 800ms
-Type "curl -fsSL https://raw.githubusercontent.com/furey/freetvarr/main/install.sh | sh"
+Type "curl -fsSL https://github.com/furey/freetvarr/releases/latest/download/install.sh | sh"
 Sleep 600ms
 Enter
 Wait+Screen@10s /Start now\?/
