@@ -89,7 +89,7 @@ Use this instead of the script if you prefer to run each command yourself in a t
 
 ::: details Check the downloads (optional)
 
-Each [release](https://github.com/furey/freetvarr/releases) has three files: `install.sh`, `docker-compose.example.yml`, and `SHA256SUMS`. The install script checks the SHA-256 hash of the Docker Compose file that it downloads. If the hash is different, the script stops and changes nothing.
+Each [release](https://github.com/furey/freetvarr/releases) has the files `install.sh`, `docker-compose.example.yml`, `docker-compose.hwaccel.example.yml`, and `SHA256SUMS`. The install script checks the SHA-256 hash of the Docker Compose file that it downloads. If the hash is different, the script stops and changes nothing.
 
 To check a Docker Compose file that you downloaded by hand, run these two commands in the `freetvarr` folder. The two hashes must be the same.
 
@@ -100,7 +100,7 @@ sha256sum docker-compose.yml
 
 On a Mac, use `shasum -a 256 docker-compose.yml` for the second command.
 
-GitHub also keeps a signed record of the files of each release. With the [GitHub CLI](https://cli.github.com/) `2.81.0` or later, download a file and check it against that record, for example `gh release verify-asset 3.12.1 install.sh --repo furey/freetvarr`.
+GitHub also keeps a signed record of the files of each release. To check a file against that record, use the [GitHub CLI](https://cli.github.com/) `2.81.0` or later. Download the file first, then give its path and the version of its release, for example `gh release verify-asset 3.12.1 ./install.sh --repo furey/freetvarr`.
 
 :::
 

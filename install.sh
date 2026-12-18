@@ -137,6 +137,7 @@ run_latest_release() {
   [ -z "${FREETVARR_FORWARDED:-}" ] || fail "the latest release has no install.sh for a version. Download it from $REPO_URL/releases"
   script="$(mktemp)"
   trap 'rm -f "$script"' EXIT
+  trap 'exit 130' INT TERM
   download "$LATEST_INSTALL_URL" "$script" || fail "could not download $LATEST_INSTALL_URL"
   grep -q '^RELEASE="[0-9]' "$script" || fail "$LATEST_INSTALL_URL is not an install.sh for a version"
   FREETVARR_FORWARDED=1 sh "$script"
@@ -145,10 +146,11 @@ run_latest_release() {
 download_compose() {
   partial="$(mktemp ./.docker-compose.XXXXXX)"
   trap 'rm -f "$partial"' EXIT
+  trap 'exit 130' INT TERM
   download "$COMPOSE_URL" "$partial" || fail "could not download $COMPOSE_URL"
   actual="$(sha256_of "$partial")"
   [ -n "$actual" ] || fail "no SHA-256 tool found (sha256sum, shasum, or openssl). Install one, then run this script again."
-  [ "$actual" = "$COMPOSE_SHA256" ] || fail "the downloaded compose file does not match release $RELEASE (SHA-256 $actual). Nothing was changed."
+  [ "$actual" = "$COMPOSE_SHA256" ] || fail "the downloaded compose file does not match release $RELEASE (SHA-256 $actual). It was not saved."
   chmod 644 "$partial"
   mv "$partial" docker-compose.yml
 }

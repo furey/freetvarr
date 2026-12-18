@@ -2,9 +2,13 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 
-export const ASSET_NAMES = ['install.sh', 'docker-compose.example.yml', 'SHA256SUMS']
+export const ASSET_NAMES = ['install.sh', 'docker-compose.example.yml', 'docker-compose.hwaccel.example.yml', 'SHA256SUMS']
 export const LATEST_INSTALL_URL = 'https://github.com/furey/freetvarr/releases/latest/download/install.sh'
+
+const REPO_ROOT = path.join(import.meta.dirname, '..')
+const LATEST_CHECK_DELAYS_MS = [0, 5000, 10000, 20000, 30000]
 
 export const stampInstallScript = ({ installText, version, composeSha256 }) => {
   requireVersion(version)
@@ -15,16 +19,15 @@ export const stampInstallScript = ({ installText, version, composeSha256 }) => {
 export const buildReleaseAssets = ({ version, outDir, readFile = readFromTag(version) }) => {
   requireVersion(version)
   const composeText = readFile('docker-compose.example.yml')
+  const hwaccelText = readFile('docker-compose.hwaccel.example.yml')
   const composeSha256 = sha256(composeText)
   const installText = stampInstallScript({ installText: readFile('install.sh'), version, composeSha256 })
   fs.rmSync(outDir, { recursive: true, force: true })
   fs.mkdirSync(outDir, { recursive: true })
   fs.writeFileSync(path.join(outDir, 'install.sh'), installText, { mode: 0o755 })
   fs.writeFileSync(path.join(outDir, 'docker-compose.example.yml'), composeText)
-  fs.writeFileSync(path.join(outDir, 'SHA256SUMS'), sumsText({
-    'docker-compose.example.yml': composeSha256,
-    'install.sh': sha256(installText)
-  }))
+  fs.writeFileSync(path.join(outDir, 'docker-compose.hwaccel.example.yml'), hwaccelText)
+  fs.writeFileSync(path.join(outDir, 'SHA256SUMS'), sumsOf([installText, composeText, hwaccelText]))
   return checkReleaseAssets({ version, outDir })
 }
 
@@ -32,12 +35,14 @@ export const checkReleaseAssets = ({ version, outDir }) => {
   const paths = ASSET_NAMES.map((name) => path.join(outDir, name))
   const missing = paths.filter((file) => !fs.existsSync(file))
   if (missing.length) throw new Error(`missing release assets: ${missing.join(', ')}`)
-  const [installPath, composePath, sumsPath] = paths
+  const [installPath, composePath, hwaccelPath, sumsPath] = paths
   const installText = fs.readFileSync(installPath, 'utf8')
-  const composeSha256 = sha256(fs.readFileSync(composePath))
+  const composeText = fs.readFileSync(composePath, 'utf8')
   if (!installText.includes(`\nRELEASE="${version}"\n`)) throw new Error(`install.sh is not stamped with ${version}`)
-  if (!installText.includes(`\nCOMPOSE_SHA256="${composeSha256}"\n`)) throw new Error('install.sh has the wrong compose hash')
-  const expectedSums = sumsText({ 'docker-compose.example.yml': composeSha256, 'install.sh': sha256(installText) })
+  if (!installText.includes(`\nCOMPOSE_SHA256="${sha256(composeText)}"\n`)) {
+    throw new Error('install.sh has the wrong compose hash')
+  }
+  const expectedSums = sumsOf([installText, composeText, fs.readFileSync(hwaccelPath, 'utf8')])
   if (fs.readFileSync(sumsPath, 'utf8') !== expectedSums) throw new Error('SHA256SUMS does not match the assets')
   execFileSync('sh', ['-n', installPath])
   return paths
@@ -45,28 +50,39 @@ export const checkReleaseAssets = ({ version, outDir }) => {
 
 const publishRelease = async ({ version, notesFile, outDir }) => {
   const assets = buildReleaseAssets({ version, outDir })
-  execFileSync('gh', ['release', 'create', version, ...assets,
-    '--title', `v${version}`, '--notes-file', notesFile], { stdio: 'inherit' })
-  await confirmLatestInstall(version)
+  execFileSync('gh', ['release', 'create', version, ...assets, '--verify-tag',
+    '--title', `v${version}`, '--notes-file', notesFile], { stdio: 'inherit', cwd: REPO_ROOT })
+  try {
+    await confirmLatestInstall(version)
+  } catch (error) {
+    throw new Error(`release ${version} is published; only the latest check failed. ${error.message}. `
+      + `Run release-assets.mjs ${version} --check to check again.`)
+  }
 }
 
 const confirmLatestInstall = async (version) => {
-  const response = await fetch(LATEST_INSTALL_URL)
-  const text = response.ok ? await response.text() : ''
-  if (!text.includes(`\nRELEASE="${version}"\n`)) {
-    throw new Error(`${LATEST_INSTALL_URL} does not serve the ${version} install.sh (HTTP ${response.status})`)
+  let status = 'no response'
+  for (const delay of LATEST_CHECK_DELAYS_MS) {
+    await sleep(delay)
+    const response = await fetch(LATEST_INSTALL_URL, { signal: AbortSignal.timeout(15000) }).catch(() => null)
+    status = response ? `HTTP ${response.status}` : 'no response'
+    const text = response?.ok ? await response.text() : ''
+    if (text.includes(`\nRELEASE="${version}"\n`)) {
+      process.stdout.write(`${LATEST_INSTALL_URL} serves the ${version} install.sh\n`)
+      return
+    }
   }
-  process.stdout.write(`${LATEST_INSTALL_URL} serves the ${version} install.sh\n`)
+  throw new Error(`${LATEST_INSTALL_URL} does not serve the ${version} install.sh (${status})`)
 }
 
 const readFromTag = (version) => (file) => {
   requireTag(version)
-  return execFileSync('git', ['show', `refs/tags/${version}:${file}`], { encoding: 'utf8' })
+  return execFileSync('git', ['show', `refs/tags/${version}:${file}`], { encoding: 'utf8', cwd: REPO_ROOT })
 }
 
 const requireTag = (version) => {
   try {
-    execFileSync('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${version}`], { stdio: 'ignore' })
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${version}`], { stdio: 'ignore', cwd: REPO_ROOT })
   } catch {
     throw new Error(`tag ${version} not found; finish the release first`)
   }
@@ -83,21 +99,26 @@ const replaceOnce = (text, line, replacement) => {
   return text.replace(pattern, replacement)
 }
 
-const sumsText = (hashes) => Object.entries(hashes)
-  .map(([name, hash]) => `${hash}  ${name}\n`)
-  .join('')
+const sumsOf = ([installText, composeText, hwaccelText]) => [
+  [composeText, 'docker-compose.example.yml'],
+  [hwaccelText, 'docker-compose.hwaccel.example.yml'],
+  [installText, 'install.sh']
+].map(([text, name]) => `${sha256(text)}  ${name}\n`).join('')
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 
 const runCli = async ([version, flag, notesFile]) => {
-  const outDir = path.join(import.meta.dirname, '..', 'dist', 'release')
+  const outDir = path.join(REPO_ROOT, 'dist', 'release')
   if (flag === '--publish' && notesFile) return publishRelease({ version, notesFile, outDir })
-  if (flag) throw new Error('usage: release-assets.mjs X.Y.Z [--publish notes.md]')
+  if (flag === '--check') return confirmLatestInstall(version)
+  if (flag) throw new Error('usage: release-assets.mjs X.Y.Z [--publish notes.md | --check]')
   const assets = buildReleaseAssets({ version, outDir })
   process.stdout.write(`${assets.join('\n')}\n`)
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const isCli = () => Boolean(process.argv[1]) && import.meta.filename === fs.realpathSync(process.argv[1])
+
+if (isCli()) {
   runCli(process.argv.slice(2)).catch((error) => {
     process.stderr.write(`release-assets: ${error.message}\n`)
     process.exit(1)

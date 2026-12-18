@@ -212,10 +212,10 @@ Live TV in the browser re-encodes H.264 so that Chrome can play interlaced chann
    ```
 
 2. Add that number to the `.env` in the `freetvarr` folder (the folder that [the install](/guide/getting-started#_1-install) creates): `RENDER_GID=<number>`.
-3. Download `docker-compose.hwaccel.example.yml` from the repository (`https://raw.githubusercontent.com/furey/freetvarr/main/docker-compose.hwaccel.example.yml`) and save it as `docker-compose.override.yml` beside `docker-compose.yml`. Docker Compose loads the override file by itself. To download it in a terminal in the `freetvarr` folder, run:
+3. Download `docker-compose.hwaccel.example.yml` from the latest release (`https://github.com/furey/freetvarr/releases/latest/download/docker-compose.hwaccel.example.yml`) and save it as `docker-compose.override.yml` beside `docker-compose.yml`. Docker Compose loads the override file by itself. To download it in a terminal in the `freetvarr` folder, run:
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/furey/freetvarr/main/docker-compose.hwaccel.example.yml -o docker-compose.override.yml
+   curl -fsSL https://github.com/furey/freetvarr/releases/latest/download/docker-compose.hwaccel.example.yml -o docker-compose.override.yml
    ```
 
    In a NAS container app, add the `devices` and `group_add` lines from that file to the project instead.

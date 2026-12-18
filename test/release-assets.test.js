@@ -19,8 +19,12 @@ test('the release assets carry the version and the compose hash', (t) => {
   const compose = fs.readFileSync(path.join(outDir, 'docker-compose.example.yml'))
   assert.match(install, new RegExp(`^RELEASE="${VERSION}"$`, 'm'))
   assert.match(install, new RegExp(`^COMPOSE_SHA256="${sha256(compose)}"$`, 'm'))
-  assert.equal(fs.readFileSync(path.join(outDir, 'SHA256SUMS'), 'utf8'),
-    `${sha256(compose)}  docker-compose.example.yml\n${sha256(install)}  install.sh\n`)
+  const hwaccel = fs.readFileSync(path.join(outDir, 'docker-compose.hwaccel.example.yml'))
+  assert.equal(fs.readFileSync(path.join(outDir, 'SHA256SUMS'), 'utf8'), [
+    `${sha256(compose)}  docker-compose.example.yml`,
+    `${sha256(hwaccel)}  docker-compose.hwaccel.example.yml`,
+    `${sha256(install)}  install.sh`
+  ].map((line) => `${line}\n`).join(''))
 })
 
 test('the asset check refuses a compose file that changed after stamping', (t) => {
