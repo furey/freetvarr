@@ -525,6 +525,7 @@ const postLogin = (send, { password = PASSWORD, headers = {} } = {}) => send('/l
 test('signInClientKeyOf: one key per IPv4 address and per IPv6 /64', () => {
   assert.equal(signInClientKeyOf('192.168.1.10'), '192.168.1.10')
   assert.equal(signInClientKeyOf('::ffff:192.168.1.10'), '192.168.1.10')
+  assert.equal(signInClientKeyOf('::ffff:c0a8:10a'), '192.168.1.10')
   assert.notEqual(signInClientKeyOf('::ffff:192.168.1.10'), signInClientKeyOf('::ffff:192.168.1.11'))
   assert.equal(signInClientKeyOf('2001:db8:1:2:aaaa::1'), '2001:db8:1:2::/64')
   assert.equal(signInClientKeyOf('2001:0db8:0001:0002:bbbb:cccc:dddd:eeee'), '2001:db8:1:2::/64')
@@ -570,6 +571,7 @@ test('routes: a direct sign-in form from another origin is refused when Sec-Fetc
     assert.equal((await postLogin(send, { headers: { origin: 'http://attacker.example' } })).status, 403)
     assert.equal((await postLogin(send, { headers: { origin: 'null' } })).status, 403)
     assert.equal((await postLogin(send, { headers: { origin: base } })).status, 303)
+    assert.equal((await send('/login')).headers.get('referrer-policy'), 'same-origin')
     assert.equal((await postLogin(send)).status, 303)
   } finally {
     await close()

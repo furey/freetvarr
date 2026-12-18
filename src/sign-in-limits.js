@@ -5,10 +5,10 @@ export const FAILED_SIGN_IN_WINDOW_MS = 60 * 60_000
 
 export const signInClientKeyOf = (ip) => {
   const address = String(ip ?? '').replace(/%.*$/, '').toLowerCase()
-  const mappedIpv4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(address)?.[1]
-  if (mappedIpv4 && net.isIPv4(mappedIpv4)) return mappedIpv4
   if (!net.isIPv6(address)) return address || 'unknown'
-  return `${ipv6Groups(address).slice(0, 4).join(':')}::/64`
+  const groups = ipv6Groups(address)
+  if (isMappedIpv4(groups)) return ipv4Of(groups.slice(6))
+  return `${groups.slice(0, 4).join(':')}::/64`
 }
 
 export const createFailureWindow = ({ limit = FAILED_SIGN_IN_LIMIT, windowMs = FAILED_SIGN_IN_WINDOW_MS, now = Date.now } = {}) => {
@@ -28,6 +28,12 @@ export const createFailureWindow = ({ limit = FAILED_SIGN_IN_LIMIT, windowMs = F
     },
   }
 }
+
+const isMappedIpv4 = (groups) => groups.slice(0, 5).every((group) => group === '0') && groups[5] === 'ffff'
+
+const ipv4Of = (groups) => groups
+  .flatMap((group) => [parseInt(group, 16) >> 8, parseInt(group, 16) & 0xff])
+  .join('.')
 
 const ipv6Groups = (address) => {
   const [head, tail = ''] = withIpv4AsGroups(address).split('::')

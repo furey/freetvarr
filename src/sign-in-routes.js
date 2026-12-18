@@ -43,6 +43,7 @@ export const mountSignInRoutes = ({
   const currentPassword = [currentPasswordLimiter, requireCurrentPassword(store)]
   const summary = (req) => summaryOf({ req, store, trustedProxies })
 
+  app.use(SIGN_IN_PATH, sendOriginOnSignInForms)
   app.use('/api/sign-in', refuseApiKeyWrites)
 
   app.get(SIGN_IN_PATH, (req, res) => {
@@ -211,18 +212,24 @@ const isCrossSiteForm = (req) => {
   return isDirectRequest(req) && isForeignOrigin(req)
 }
 
+const sendOriginOnSignInForms = (req, res, next) => {
+  res.setHeader('Referrer-Policy', 'same-origin')
+  next()
+}
+
 const isDirectRequest = (req) => !req.app?.get('trust proxy fn')?.(req.socket?.remoteAddress, 0)
 
 const isForeignOrigin = (req) => {
   const origin = req.get('origin')
   if (!origin) return false
   if (origin === 'null') return true
-  return hostOfOrigin(origin) !== String(req.get('host') ?? '').toLowerCase()
+  const originHost = hostOfUrl(origin)
+  return !originHost || originHost !== hostOfUrl(`http://${req.get('host') ?? ''}`)
 }
 
-const hostOfOrigin = (origin) => {
+const hostOfUrl = (url) => {
   try {
-    return new URL(origin).host.toLowerCase()
+    return new URL(url).host.toLowerCase()
   } catch {
     return null
   }
