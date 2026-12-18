@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  bootstrapUrlOf,
   applyBootstrap,
   detectFreshInstance,
   findOpenAdminEntries,
@@ -272,3 +273,24 @@ test('findOpenAdminEntries: only enabled * entries with admin rights', () => {
   ]
   assert.deepEqual(findOpenAdminEntries(entries).map((e) => e.uuid), ['default-uuid'])
 })
+
+test('bootstrapUrlOf keeps a plain TVHeadend address with or without a path', () => {
+  assert.equal(bootstrapUrlOf(' http://192.168.1.10:9981/ '), 'http://192.168.1.10:9981')
+  assert.equal(bootstrapUrlOf('https://tv.example.com/tvheadend/'), 'https://tv.example.com/tvheadend')
+  assert.equal(bootstrapUrlOf('HTTP://NAS:9981'), 'http://nas:9981')
+})
+
+test('bootstrapUrlOf refuses a query, a fragment, a login, or another scheme', () => {
+  for (const raw of [
+    'http://127.0.0.1:5000/webapi/entry.cgi?api=SYNO.Core.System&x=',
+    'http://127.0.0.1:5000/admin/reboot?',
+    'http://127.0.0.1:5000/a/b#',
+    'http://user:pass@192.168.1.10:9981',
+    'file:///etc/passwd',
+    'gopher://192.168.1.10:9981',
+    'http://192.168.1.10:9981/a b',
+    '',
+    null,
+  ]) assert.equal(bootstrapUrlOf(raw), null, String(raw))
+})
+

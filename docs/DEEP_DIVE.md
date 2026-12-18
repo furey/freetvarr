@@ -386,7 +386,7 @@ flowchart TD
 
 | Route group         | Routes                                                                                        | Limiter                                                       |
 | ------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Bootstrap           | `GET /api/tvh-bootstrap/status`, `GET .../progress`, `POST .../apply`, `POST .../undo`        | `bootstrapStatusLimiter` (reads), `bootstrapLimiter` (writes) |
+| Bootstrap           | `POST /api/tvh-bootstrap/status`, `GET .../progress`, `POST .../apply`, `POST .../undo`       | `bootstrapStatusLimiter` (status), `bootstrapLimiter` (writes) |
 | Tuners and channels | `GET /api/tvh-setup/status`, `GET .../progress`, `POST .../tuner-address`, `POST .../apply`   | Same                                                          |
 | Guide               | `GET /api/tvh-guide/status`, `GET .../progress`, `POST .../apply`, `GET` and `POST .../links` | Same                                                          |
 | TV app login        | `GET`, `POST`, and `DELETE /api/tv-login`                                                     | `bootstrapLimiter` (writes)                                   |

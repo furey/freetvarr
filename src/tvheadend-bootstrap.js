@@ -18,6 +18,14 @@ export const detectFreshInstance = async ({ http, url }) => {
   }
 }
 
+export const bootstrapUrlOf = (raw) => {
+  const text = String(raw ?? '').trim()
+  if (!/^https?:\/\/[^\s/?#]+/i.test(text) || /[?#\s]/.test(text)) return null
+  const url = parsedUrlOf(text)
+  if (!url || url.username || url.password) return null
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, '')
+}
+
 export const isFreshAccessList = ({ accessEntries, passwordEntries }) =>
   Array.isArray(accessEntries)
   && accessEntries.length === 1
@@ -288,4 +296,12 @@ const USER_RIGHTS = {
   webui: true,
   streaming: ['basic', 'advanced', 'htsp'],
   dvr: ['basic', 'htsp', 'all', 'all_rw', 'failed'],
+}
+
+const parsedUrlOf = (text) => {
+  try {
+    return new URL(text)
+  } catch {
+    return null
+  }
 }

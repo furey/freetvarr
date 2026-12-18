@@ -6,7 +6,7 @@ export const ROW_ACTION_LIMIT = 30
 export const SETUP_CHECK_LIMIT = 20
 export const EPG_LIMIT = 60
 
-export const createRateLimiter = ({ limit, windowMs = 60_000, handler, skipSuccessfulRequests = false }) => rateLimit({
+export const createRateLimiter = ({ limit, windowMs = 60_000, handler, keyGenerator, skipSuccessfulRequests = false }) => rateLimit({
   windowMs,
   limit,
   standardHeaders: 'draft-7',
@@ -14,4 +14,5 @@ export const createRateLimiter = ({ limit, windowMs = 60_000, handler, skipSucce
   message: { error: RATE_LIMITED_MESSAGE, code: 'rate-limited' },
   skipSuccessfulRequests,
   ...(handler ? { handler } : {}),
+  ...(keyGenerator ? { keyGenerator } : {}),
 })
