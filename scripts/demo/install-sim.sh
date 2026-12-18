@@ -3,6 +3,7 @@ set -eu
 
 INSTALL_DIR="${INSTALL_DIR:-~/freetvarr}"
 INSTALL_ADDRESS="${INSTALL_ADDRESS:-192.168.1.50}"
+INSTALL_VERSION="${INSTALL_VERSION:-$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$(dirname "$0")/../../package.json")}"
 SPINNER=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
 TICK=0.08
 GREEN=$'\033[32m'
@@ -95,7 +96,7 @@ animate() {
 banner
 info "folder: $INSTALL_DIR"
 pause 0.5
-ok "downloaded docker-compose.yml"
+ok "downloaded docker-compose.yml for Freetvarr $INSTALL_VERSION"
 pause 0.4
 ok "wrote .env:"
 say "    PUID=1000"
