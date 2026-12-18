@@ -31,6 +31,7 @@ import {
   sessionValueOf,
   verifyPassword,
 } from '../src/sign-in-store.js'
+import { createFailureWindow, signInClientKeyOf } from '../src/sign-in-limits.js'
 import { resetConfirm, signInGuardDialog } from '../src/web/confirm-copy.js'
 import { TYPE_CURRENT_PASSWORD_MESSAGE, guardBodyOf, guardProblemOf, keepsGuardOpen, passwordFieldsOf, proxyChoicesOf, proxyIdentityText, signInStateText } from '../src/web/sign-in-text.js'
 import { searchSettings } from '../src/web/settings-index.js'
@@ -51,10 +52,10 @@ const storeWithPassword = async ({ envSwitch } = {}) => {
 const passThrough = (req, res, next) => next()
 const rejectAll = (req, res) => res.status(403).json({ error: 'csrf' })
 
-const serve = async ({ store, csrf = passThrough }) => {
+const serve = async ({ store, csrf = passThrough, trustProxy = trustProxyOf([]), failedSignIns }) => {
   const app = express()
   app.set('case sensitive routing', true)
-  app.set('trust proxy', trustProxyOf([]))
+  app.set('trust proxy', trustProxy)
   app.use(express.json())
   app.use(express.urlencoded({ extended: false }))
   app.use(cookieParser())
@@ -67,7 +68,7 @@ const serve = async ({ store, csrf = passThrough }) => {
   app.get('/api/activity/:id', (req, res) => res.json({ id: req.params.id }))
   app.get('/api/headers', (req, res) => res.json({ login: req.get('tailscale-user-login') ?? null }))
   app.post('/api/record', skipCsrfForApiKey(csrf), (req, res) => res.json({ ok: true }))
-  mountSignInRoutes({ app, csrf: skipCsrfForApiKey(csrf), limiter: passThrough, store })
+  mountSignInRoutes({ app, csrf: skipCsrfForApiKey(csrf), limiter: passThrough, store, failedSignIns })
   app.get(['/', '/index.html'], (req, res) => res.type('html').send('<meta name="freetvarr-health">'))
   app.get('/app.js', (req, res) => res.type('js').send(''))
   app.get('/manifest.webmanifest', (req, res) => res.json({}))
@@ -76,7 +77,7 @@ const serve = async ({ store, csrf = passThrough }) => {
   })
   const base = `http://127.0.0.1:${server.address().port}`
   const send = (url, init = {}) => fetch(`${base}${url}`, { redirect: 'manual', ...init })
-  return { send, close: () => new Promise((resolve) => server.close(resolve)) }
+  return { send, base, close: () => new Promise((resolve) => server.close(resolve)) }
 }
 
 const sessionCookieOf = (res) => res.headers.getSetCookie().find((line) => line.startsWith(`${SESSION_COOKIE}=`))
@@ -514,3 +515,64 @@ test('SignInSettingsView: no inline current password field; protected actions go
   assert.match(source, /<confirm-dialog :open="Boolean\(guard\)"/)
   for (const action of ['change-password', 'turn-off', 'proxy', 'api-key']) assert.match(source, new RegExp(`action: '${action}'`), action)
 })
+
+const postLogin = (send, { password = PASSWORD, headers = {} } = {}) => send('/login', {
+  method: 'POST',
+  headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
+  body: new URLSearchParams({ password }).toString(),
+})
+
+test('signInClientKeyOf: one key per IPv4 address and per IPv6 /64', () => {
+  assert.equal(signInClientKeyOf('192.168.1.10'), '192.168.1.10')
+  assert.equal(signInClientKeyOf('::ffff:192.168.1.10'), '192.168.1.10')
+  assert.notEqual(signInClientKeyOf('::ffff:192.168.1.10'), signInClientKeyOf('::ffff:192.168.1.11'))
+  assert.equal(signInClientKeyOf('2001:db8:1:2:aaaa::1'), '2001:db8:1:2::/64')
+  assert.equal(signInClientKeyOf('2001:0db8:0001:0002:bbbb:cccc:dddd:eeee'), '2001:db8:1:2::/64')
+  assert.equal(signInClientKeyOf('fe80::1%en0'), 'fe80:0:0:0::/64')
+  assert.equal(signInClientKeyOf('::1'), '0:0:0:0::/64')
+  assert.equal(signInClientKeyOf('64:ff9b::192.0.2.1'), '64:ff9b:0:0::/64')
+  assert.notEqual(signInClientKeyOf('2001:db8:1:2::1'), signInClientKeyOf('2001:db8:1:3::1'))
+  assert.equal(signInClientKeyOf(undefined), 'unknown')
+})
+
+test('createFailureWindow: fills at the limit and empties after the window', () => {
+  let clock = 0
+  const window = createFailureWindow({ limit: 2, windowMs: 1000, now: () => clock })
+  window.record()
+  assert.equal(window.isFull(), false)
+  window.record()
+  assert.equal(window.isFull(), true)
+  clock = 1001
+  assert.equal(window.isFull(), false)
+})
+
+test('routes: after too many wrong passwords from anywhere, even the right one waits', async () => {
+  const { store } = await storeWithPassword()
+  const { send, close } = await serve({ store, failedSignIns: createFailureWindow({ limit: 2 }) })
+  try {
+    const sameOrigin = { 'sec-fetch-site': 'same-origin' }
+    assert.equal((await postLogin(send, { password: 'wrong password 1', headers: sameOrigin })).status, 401)
+    assert.equal((await postLogin(send, { password: 'wrong password 2', headers: { 'sec-fetch-site': 'cross-site' } })).status, 403)
+    assert.equal((await postLogin(send, { password: 'wrong password 3', headers: sameOrigin })).status, 401)
+    const blocked = await postLogin(send, { headers: sameOrigin })
+    assert.equal(blocked.status, 429)
+    assert.match(await blocked.text(), /Devices that are signed in keep working/)
+    assert.equal(sessionCookieOf(blocked), undefined)
+  } finally {
+    await close()
+  }
+})
+
+test('routes: a direct sign-in form from another origin is refused when Sec-Fetch-Site is missing', async () => {
+  const { store } = await storeWithPassword()
+  const { send, base, close } = await serve({ store, trustProxy: false })
+  try {
+    assert.equal((await postLogin(send, { headers: { origin: 'http://attacker.example' } })).status, 403)
+    assert.equal((await postLogin(send, { headers: { origin: 'null' } })).status, 403)
+    assert.equal((await postLogin(send, { headers: { origin: base } })).status, 303)
+    assert.equal((await postLogin(send)).status, 303)
+  } finally {
+    await close()
+  }
+})
+
