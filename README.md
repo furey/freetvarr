@@ -158,7 +158,7 @@ The author uses an HDHomeRun Flex Quatro and a Synology NAS. The [shopping list]
 In a terminal, run this command in the folder where you want a `freetvarr` folder to appear:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/furey/freetvarr/main/install.sh | sh
+curl -fsSL https://github.com/furey/freetvarr/releases/latest/download/install.sh | sh
 ```
 
 The script creates the `freetvarr` folder, downloads its Docker Compose file, and writes its `.env`. It asks you to confirm who owns the project files; press `Enter` to accept the defaults. It then starts the TVHeadend and Freetvarr Docker containers and outputs the URL of the setup wizard.
