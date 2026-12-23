@@ -61,6 +61,7 @@ before(async () => {
   server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x')
     if (url.pathname.startsWith('/library/sections/')) {
+      await tvh.duringPlexRefresh()
       res.writeHead(tvh.plexStatus)
       return res.end()
     }
@@ -70,6 +71,7 @@ before(async () => {
       return res.end()
     }
     if (req.method === 'POST') tvh.posts.push({ path: url.pathname, form })
+    if (url.pathname === '/api/dvr/entry/remove') await tvh.duringRemove(form.uuid)
     if (url.pathname === '/api/dvr/entry/grid_removed') tvh.removedReads++
     const page = (entries) => {
       const start = Number(url.searchParams.get('start') || 0)
@@ -114,8 +116,11 @@ beforeEach(async () => {
   tvh.posts = []
   tvh.failRemove = new Set()
   tvh.plexStatus = 200
+  tvh.duringPlexRefresh = async () => {}
+  tvh.duringRemove = async () => {}
   usePlaybackCheck(() => false)
-  await db('settings').whereIn('key', ['plex_url', 'plex_token', 'plex_tv_section_id']).delete()
+  await db('settings').whereIn('key', ['plex_url', 'plex_token', 'plex_tv_section_id', 'ad_removal_enabled']).delete()
+  await db('shows').where({ id: 1 }).update({ ad_removal: 'off', delete_after_import: true })
   await db('recordings').delete()
   await db('syncs').delete()
 })
@@ -202,6 +207,12 @@ test('sync: leaves TVHeadend alone when the import fails', async () => {
 
 const removeCalls = () => postedCalls().filter(([p]) => p === '/api/dvr/entry/remove').map(([, uuid]) => uuid)
 
+const connectPlex = () => db('settings').insert([
+  { key: 'plex_url', value: `http://127.0.0.1:${server.address().port}` },
+  { key: 'plex_token', value: 'token' },
+  { key: 'plex_tv_section_id', value: '7' },
+])
+
 const importable = async (uuid) => {
   await fs.writeFile(path.join(RECORDINGS_ROOT, `${uuid}.ts`), 'mpeg-ts-ok')
   return finishedEntry(uuid, { filesize: 10 })
@@ -262,11 +273,7 @@ test('sync: a removal that TVHeadend refused runs again in the next sync', async
 })
 
 test('sync: a remove skipped by the Plex guard runs in the next sync once Plex refreshes', async () => {
-  await db('settings').insert([
-    { key: 'plex_url', value: `http://127.0.0.1:${server.address().port}` },
-    { key: 'plex_token', value: 'token' },
-    { key: 'plex_tv_section_id', value: '7' },
-  ])
+  await connectPlex()
   tvh.finished = [await importable('rec-1')]
   tvh.plexStatus = 500
   const first = await runSync()
@@ -302,4 +309,98 @@ test('sync: back-to-back syncs share one read of the removed recordings', async 
   await runSync()
   await runSync()
   assert.equal(tvh.removedReads, 1)
+})
+
+const setCutSeries = async ({ adRemovalEnabled }) => {
+  await db('shows').where({ id: 1 }).update({ ad_removal: 'cut' })
+  await db('settings').insert({ key: 'ad_removal_enabled', value: String(adRemovalEnabled) })
+}
+
+const recordingRow = (id) => db('recordings').where({ recording_id: id }).first()
+
+const insertWaiting = async ({ ids, ...patch }) => {
+  for (const id of ids) {
+    const filePath = path.join(MEDIA_ROOT, `${id}.ts`)
+    await fs.writeFile(filePath, 'mpeg-ts-ok')
+    await db('recordings').insert({
+      recording_id: id, title: 'The Block', status: 'done', show_id: 1, file_path: filePath, tvh_remove_pending_at: '2026-12-01T00:00:00.000Z', ...patch,
+    })
+  }
+  tvh.finished = ids.map((id) => finishedEntry(id))
+}
+
+test('sync: a waiting recording whose ad cut failed stays in TVHeadend after the series is set to Off', async () => {
+  await insertWaiting({ ids: ['rec-1'], ad_status: 'cut_failed' })
+  await runSync()
+  assert.deepEqual(removeCalls(), [])
+})
+
+test('sync: waiting removals of an earlier version stay when their library file is gone', async () => {
+  await insertWaiting({ ids: ['rec-1'], file_path: path.join(MEDIA_ROOT, 'gone.ts') })
+  await runSync()
+  assert.deepEqual(removeCalls(), [])
+})
+
+test('sync: 40 waiting recordings of a series changed to Cut stay while Enable ad removal is off', async () => {
+  await setCutSeries({ adRemovalEnabled: false })
+  await insertWaiting({ ids: Array.from({ length: 40 }, (_, i) => `rec-${i}`) })
+  await runSync()
+  assert.deepEqual(removeCalls(), [])
+})
+
+const CHANGES_BEFORE_REMOVAL = {
+  'the library file is deleted': async (id) => fs.rm((await recordingRow(id)).file_path),
+  'the library file is empty': async (id) => fs.writeFile((await recordingRow(id)).file_path, ''),
+  'the series goes to Cut and the cut fails': async (id) => {
+    await db('shows').where({ id: 1 }).update({ ad_removal: 'cut' })
+    await db('recordings').where({ recording_id: id }).update({ ad_status: 'cut_failed' })
+  },
+  'an ad scan starts': (id) => db('recordings').where({ recording_id: id }).update({ ad_status: 'scanning' }),
+  'Remove after import is turned off': () => db('shows').where({ id: 1 }).update({ delete_after_import: false }),
+}
+
+for (const [name, change] of Object.entries(CHANGES_BEFORE_REMOVAL)) {
+  test(`sync: a new import stays in TVHeadend when ${name} during the Plex refresh`, async () => {
+    await connectPlex()
+    tvh.finished = [await importable('rec-1')]
+    tvh.duringPlexRefresh = () => change('rec-1')
+    const summary = await runSync()
+    assert.equal(summary.imported, 1)
+    assert.deepEqual(removeCalls(), [])
+    assert.ok((await recordingRow('rec-1')).tvh_remove_pending_at)
+  })
+}
+
+test('sync: each recording is checked again right before its own removal', async () => {
+  await insertWaiting({ ids: ['rec-1', 'rec-2'] })
+  tvh.duringRemove = async (id) => { if (id === 'rec-1') await fs.rm((await recordingRow('rec-2')).file_path) }
+  const summary = await runSync()
+  assert.deepEqual(summary.delete.removed, ['rec-1'])
+  assert.deepEqual(removeCalls(), ['rec-1'])
+})
+
+test('restart: a failed cut whose new scan was interrupted no longer waits for removal', async () => {
+  const { recoverInterruptedCuts, resetInterruptedScans } = await import('../src/commercials.js')
+  await insertWaiting({ ids: ['scan', 'swap'], ad_status: 'scanning' })
+  const { file_path: swapped } = await recordingRow('swap')
+  await fs.rename(swapped, `${swapped}.orig`)
+  await recoverInterruptedCuts()
+  await resetInterruptedScans()
+  assert.equal((await recordingRow('scan')).ad_status, null)
+  await runSync()
+  assert.deepEqual(removeCalls(), [])
+})
+
+test('sync: a waiting removal keeps the TVHeadend copy while the library file is missing', async () => {
+  tvh.finished = [await importable('rec-1')]
+  tvh.failRemove = new Set(['rec-1'])
+  await runSync()
+  const { file_path: filePath } = await recordingRow('rec-1')
+  await fs.rename(filePath, `${filePath}.away`)
+  tvh.failRemove = new Set()
+  await runSync()
+  assert.deepEqual(removeCalls(), [])
+  await fs.rename(`${filePath}.away`, filePath)
+  await runSync()
+  assert.deepEqual(removeCalls(), ['rec-1'])
 })

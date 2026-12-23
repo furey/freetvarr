@@ -12,8 +12,8 @@ import {
   resolveConnection,
   TvheadendError,
 } from './tvheadend.js'
-import { processRecordingAds, pruneCutOriginals, shouldQueueAutoDelete } from './commercials.js'
-import { isMkvPath, isRemuxEnabled, mkvPathOf, remuxRecording } from './remux.js'
+import { isAdJobRunning, processRecordingAds, pruneCutOriginals, shouldQueueAutoDelete } from './commercials.js'
+import { isMkvPath, isRemuxEnabled, isRemuxRunning, mkvPathOf, remuxRecording } from './remux.js'
 import { makeImportProgress } from './progress.js'
 import { sweepLibraryStates } from './library-files.js'
 import { findArtwork, pruneRecordingArtwork, removeArtwork } from './artwork.js'
@@ -378,7 +378,10 @@ const pad = (n) => String(n).padStart(2, '0')
 export const classifyImport = ({ expectedSize, actualSize, tolerance = SIZE_TOLERANCE_BYTES }) => {
   const expectedKnown = Number.isFinite(expectedSize) && expectedSize > 0
   const actualKnown = Number.isFinite(actualSize) && actualSize >= 0
-  const shortfall = expectedKnown && actualKnown ? expectedSize - actualSize : 0
+  if (!actualKnown) {
+    return { dbStatus: 'partial', summaryKey: 'failed', sizeToStore: null, error: UNREADABLE_IMPORT_ERROR }
+  }
+  const shortfall = expectedKnown ? expectedSize - actualSize : 0
   if (shortfall > tolerance) {
     return {
       dbStatus: 'partial',
@@ -390,7 +393,7 @@ export const classifyImport = ({ expectedSize, actualSize, tolerance = SIZE_TOLE
   return {
     dbStatus: 'done',
     summaryKey: 'imported',
-    sizeToStore: actualKnown ? actualSize : expectedSize,
+    sizeToStore: actualSize,
     error: null,
   }
 }
@@ -501,7 +504,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
   summary.steps.imports = Date.now() - importsStartedAt
   startRecordingPictures(conn)
 
-  const retries = showId == null ? await pendingRemovals({ finished, shows, queued: deletables }) : []
+  const retries = showId == null ? await pendingRemovals({ finished, queued: deletables }) : []
   deletables.push(...retries)
   if (imported.tv > 0 || retries.length > 0) summary.plex = await timeStep('plexTv', () => notifyPlexSectionRefresh())
   if (imported.oneOff > 0) summary.plexOneOffs = await timeStep('plexOneOffs', () => refreshSection('plex_oneoff_section_id'))
@@ -1038,23 +1041,41 @@ const markRemovedByTvheadend = async ({ conn, finished }) => {
   return ids.length
 }
 
-const pendingRemovals = async ({ finished, shows, queued }) => {
+const pendingRemovals = async ({ finished, queued }) => {
   const finishedIds = new Set(finished.map((entry) => entry.uuid))
   const queuedIds = new Set(queued.map((d) => d.recording_id))
-  const showById = new Map(shows.map((show) => [show.id, show]))
-  const rows = await db('recordings')
+  const waiting = await db('recordings')
     .whereNotNull('tvh_remove_pending_at')
     .whereNull('deleted_from_tvh_at')
     .where({ status: 'done' })
-    .select('recording_id', 'title', 'show_id', 'ad_status')
-  return rows
-    .filter((row) => finishedIds.has(row.recording_id) && !queuedIds.has(row.recording_id))
-    .filter((row) => {
-      const show = showById.get(row.show_id)
-      return Boolean(show?.delete_after_import)
-        && shouldQueueAutoDelete({ show, adResult: { status: row.ad_status } })
-    })
-    .map((row) => ({ recording_id: row.recording_id, title: row.title }))
+    .select('recording_id', 'title')
+  const removable = []
+  for (const row of waiting) {
+    if (!finishedIds.has(row.recording_id) || queuedIds.has(row.recording_id)) continue
+    if (await canRemoveFromTvh(row.recording_id)) removable.push(row)
+  }
+  return removable
+}
+
+const canRemoveFromTvh = async (recordingId) => {
+  const row = await db('recordings').where({ recording_id: recordingId }).first()
+  if (row?.status !== 'done' || row.deleted_from_tvh_at || !row.file_path) return false
+  const show = await db('shows').where({ id: row.show_id, enabled: true }).first()
+  if (!show?.delete_after_import) return false
+  if (!shouldQueueAutoDelete({ show, adResult: { status: row.ad_status } })) return false
+  return (await hasReadableContent(row.file_path)) && !isAdJobRunning(recordingId) && !isRemuxRunning(recordingId)
+}
+
+const hasReadableContent = async (filePath) => {
+  const handle = await fs.open(filePath, 'r').catch(() => null)
+  if (!handle) return false
+  try {
+    return (await handle.read(Buffer.alloc(1), 0, 1, 0)).bytesRead > 0
+  } catch {
+    return false
+  } finally {
+    await handle.close().catch(() => {})
+  }
 }
 
 const markRemovalPending = async (ids) => {
@@ -1084,17 +1105,21 @@ const runAutoDelete = async (deletables, plex) => {
   if (ready.length === 0) return { skipped: true, reason: 'playing now', candidates: ids.length, playing }
 
   try {
-    const result = await removeTvhRecordings({ recordingIds: ready })
+    const result = await removeTvhRecordings({
+      recordingIds: ready,
+      mayRemove: async (id) => (await canRemoveFromTvh(id)) && !isRecordingPlaying(id),
+    })
     const now = new Date().toISOString()
     await db('recordings').whereIn('recording_id', result.removed)
       .update({ deleted_from_tvh_at: now, tvh_remove_pending_at: null })
     await db('recordings').whereIn('recording_id', result.unknown).update({ tvh_remove_pending_at: null })
-    await markRemovalPending(result.failed)
+    await markRemovalPending([...result.failed, ...(result.held ?? [])])
     return {
       triggered: true,
       removed: result.removed,
       unmapped: result.unknown,
       ...(result.failed.length ? { failed: result.failed } : {}),
+      ...(result.held?.length ? { held: result.held } : {}),
       ...(playing.length ? { playing } : {}),
       removed_at: now,
     }
@@ -1220,6 +1245,7 @@ const HOLD_REASONS = {
   recordedOff: 'Recorded with Add to library off',
   noRule: 'No series folder for this title, and Import every recording is off',
 }
+const UNREADABLE_IMPORT_ERROR = 'Freetvarr could not read the library file after the import. The next sync imports it again.'
 const SIZE_TOLERANCE_BYTES = 1_000_000
 const PROGRESS_TICK_MS = 1000
 const SYNC_ITEMS_CAP = 100
