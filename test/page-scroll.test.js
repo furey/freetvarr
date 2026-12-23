@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { installWindowPinning, isInnerPageScroll, isStatusBarTap, maxScrollTopOf, pageScrollRoot, pageScroller, restYOf } from '../src/web/shared/page-scroll.js'
+import { installStatusTap, installWindowPinning, isInnerPageScroll, isStatusBarTap, maxScrollTopOf, pageScrollRoot, pageScroller, restYOf } from '../src/web/shared/page-scroll.js'
 
 const MODE_SCRIPT = readFileSync(new URL('../src/web/page-scroll-mode.js', import.meta.url), 'utf8')
 
@@ -117,3 +117,50 @@ test('with status tap on, the window goes back to 1 px after the keyboard closes
   listeners.focusout()
   assert.equal(win.scrollY, 1)
 })
+
+const statusTapDocOf = () => {
+  const listeners = {}
+  const appScrolls = []
+  let nowMs = 0
+  const win = {
+    scrollY: 1,
+    performance: { now: () => nowMs },
+    scrollTo: (x, y) => { win.scrollY = y },
+    requestAnimationFrame: (run) => { run(); return 0 },
+    cancelAnimationFrame: () => {},
+    addEventListener: (type, fn) => { listeners[type] = fn },
+    removeEventListener: () => {},
+  }
+  const doc = {
+    defaultView: win,
+    documentElement: { dataset: { pageScroll: 'inner', statusTap: 'auto' } },
+    getElementById: () => ({ scrollTo: (options) => appScrolls.push(options) }),
+  }
+  const dropWindow = () => { win.scrollY = 0; listeners.scroll() }
+  return { doc, win, listeners, appScrolls, dropWindow, wait: (ms) => { nowMs += ms } }
+}
+
+test('status tap: a window that drops with no touch scrolls the page to the top', () => {
+  const { doc, win, appScrolls, dropWindow, wait } = statusTapDocOf()
+  installStatusTap(doc)
+  wait(5000)
+  dropWindow()
+  assert.equal(appScrolls.length, 1)
+  assert.equal(win.scrollY, 1)
+})
+
+for (const type of ['touchstart', 'touchmove', 'touchend', 'focusout', 'resize']) {
+  test(`status tap: a window that drops just after ${type} keeps the page where it is`, () => {
+    const { doc, win, listeners, appScrolls, dropWindow, wait } = statusTapDocOf()
+    installStatusTap(doc)
+    wait(5000)
+    listeners[type]()
+    wait(400)
+    dropWindow()
+    assert.deepEqual(appScrolls, [])
+    assert.equal(win.scrollY, 1)
+    wait(2000)
+    dropWindow()
+    assert.equal(appScrolls.length, 1)
+  })
+}

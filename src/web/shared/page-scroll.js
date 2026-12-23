@@ -38,16 +38,21 @@ export const windowRestYOf = (doc = document) => restYOf({ statusTap: isStatusTa
 
 export const restYOf = ({ statusTap }) => (statusTap ? STATUS_TAP_REST_Y : 0)
 
-export const isStatusBarTap = ({ windowY, restY }) => restY > 0 && windowY < restY
+export const isStatusBarTap = ({ windowY, restY, quietMs = Infinity }) => restY > 0 && windowY < restY && quietMs > TOUCH_SETTLE_MS
 
 export const installStatusTap = (doc = document) => {
   if (!isStatusTapOn(doc)) return () => {}
   const win = doc.defaultView
   let frame = 0
+  let lastPageInputAt = -Infinity
+  const notePageInput = () => { lastPageInputAt = win.performance.now() }
   const settle = () => {
     frame = 0
-    if (!isStatusBarTap({ windowY: win.scrollY, restY: STATUS_TAP_REST_Y })) return
-    doc.getElementById('app')?.scrollTo({ top: 0, behavior: 'smooth' })
+    if (win.scrollY >= STATUS_TAP_REST_Y) return
+    const quietMs = win.performance.now() - lastPageInputAt
+    if (isStatusBarTap({ windowY: win.scrollY, restY: STATUS_TAP_REST_Y, quietMs })) {
+      doc.getElementById('app')?.scrollTo({ top: 0, behavior: 'smooth' })
+    }
     win.scrollTo(0, STATUS_TAP_REST_Y)
   }
   const onWindowScroll = () => {
@@ -57,12 +62,16 @@ export const installStatusTap = (doc = document) => {
   win.requestAnimationFrame(rest)
   win.addEventListener('load', rest, { once: true })
   win.addEventListener('scroll', onWindowScroll, { passive: true })
+  PAGE_INPUT_EVENTS.forEach((type) => win.addEventListener(type, notePageInput, { passive: true, capture: true }))
   return () => {
     win.cancelAnimationFrame(frame)
+    PAGE_INPUT_EVENTS.forEach((type) => win.removeEventListener(type, notePageInput, { capture: true }))
     win.removeEventListener('scroll', onWindowScroll)
   }
 }
 
 const STATUS_TAP_REST_Y = 1
+const TOUCH_SETTLE_MS = 1000
+const PAGE_INPUT_EVENTS = ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'focusin', 'focusout', 'resize']
 
 export const maxScrollTopOf = ({ scrollHeight, clientHeight }) => Math.max(0, scrollHeight - clientHeight)
