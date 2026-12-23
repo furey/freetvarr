@@ -35,8 +35,7 @@ It only works on your home network. If you ever need a new password, press Yello
 1. In the **TVHeadend** step, type the box's address in **TVHeadend address**, for example `http://192.168.1.20:9981`. Replace anything that's already there.
 2. Type the username (`apps`) and the password, then press **Save and next**.
 3. Press **Next** in the **Channels** and **Guide** steps, because the box looks after those.
-4. In the **Folders** step, ignore any message about where TVHeadend saves recordings, because the box's login can't look that up. If the other two folders are fine, press **Next**.
-5. Carry on with the [rest of setup](/guide/getting-started#_2-run-setup) as usual.
+4. Carry on with the [rest of setup](/guide/getting-started#_2-run-setup) as usual.
 
 ### If you already use Freetvarr {#already-installed}
 

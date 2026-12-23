@@ -39,6 +39,12 @@ test('folderRows: a mismatch or failure shows as a problem', () => {
   assert.equal(rows[2].ok, false)
 })
 
+test('folders of a Freetvbox: the path its login cannot read is no problem and has no row', () => {
+  const check = { folders: FOLDERS, library: { ok: true }, recordings: { ok: true }, tvh: { ok: true, unreadable: true } }
+  assert.deepEqual(storageCheckOutcome(check).problems, [])
+  assert.deepEqual(folderRows(check).map((row) => row.key), ['library', 'recordings'])
+})
+
 test('storageCheckOutcome: problems point at Change folders', () => {
   const outcome = storageCheckOutcome({
     folders: FOLDERS,

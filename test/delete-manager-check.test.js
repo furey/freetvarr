@@ -28,8 +28,20 @@ test('recheckManagers: keeps the stored link for an app that is not connected', 
     lookup: lookupOf({}, []),
     kindOfTarget: () => 'movie',
     kindOfRow: () => null,
+    addressedApps: ['radarr'],
   })
   assert.equal(checked.targets[0].manager, 'radarr')
+})
+
+test('recheckManagers: a stored link to an app with no saved address no longer stops the delete', async () => {
+  const target = { recordingId: 'plex-1', filePath: '/media/A/x.mkv', manager: 'sonarr', managerFileId: 5, managerSeriesId: 3 }
+  const checked = await recheckManagers({
+    targets: [target], recordingRows: [], lookup: lookupOf({}, []), kindOfTarget: () => 'movie', kindOfRow: () => null, addressedApps: ['radarr'],
+  })
+  assert.equal(checked.targets[0].manager, null)
+  assert.equal(checked.targets[0].managerSeriesId, null)
+  assert.deepEqual(checked.targets[0].uncheckedApps, ['sonarr', 'radarr'])
+  assert.equal(target.manager, 'sonarr')
 })
 
 test('recheckManagers: a recording Sonarr manages becomes a Sonarr target; one still recording is left to the recording delete', async () => {
@@ -56,4 +68,18 @@ test('recheckManagers: an unreachable app blocks the delete with a plain reason'
   assert.match(checked.blocked, /nothing was deleted/)
   assert.match(checked.blocked, /Sonarr/)
   assert.match(checked.blocked, /ECONNREFUSED/)
+})
+
+test('recheckManagers: names the apps it could not ask about an unlinked file', async () => {
+  const uncheckedFor = async ({ kind, checked }) => (await recheckManagers({
+    targets: [{ recordingId: 'plex-1', filePath: '/media/A/x.mkv', manager: null }],
+    recordingRows: [],
+    lookup: lookupOf({}, checked),
+    kindOfTarget: () => kind,
+    kindOfRow: () => null,
+  })).targets[0].uncheckedApps
+  assert.deepEqual(await uncheckedFor({ kind: 'episode', checked: [] }), ['sonarr'])
+  assert.deepEqual(await uncheckedFor({ kind: 'movie', checked: [] }), ['radarr'])
+  assert.deepEqual(await uncheckedFor({ kind: 'episode', checked: ['sonarr'] }), [])
+  assert.deepEqual(await uncheckedFor({ kind: null, checked: ['radarr'] }), ['sonarr'])
 })

@@ -30,6 +30,8 @@ export const arrSettingOf = ({ app, url, savedKey, fileConfig, interfaces }) => 
   }
 }
 
+export const addressedAppsOf = (settings) => ARR_APPS.filter((app) => settings[app]?.url)
+
 export const saveArrSettings = async (patch) => {
   const cleared = []
   for (const app of ARR_APPS) {
@@ -113,7 +115,7 @@ export const loadDiscoveryHosts = async () => discoveryHostsOf({
 export const buildManagerIndex = async ({ settings, clientFor = arrClientFor } = {}) => {
   const chosen = settings ?? await loadArrSettings()
   const [sonarr, radarr] = await Promise.all([clientFor('sonarr', { settings: chosen }), clientFor('radarr', { settings: chosen })])
-  if (!sonarr && !radarr) return new Map()
+  if (!sonarr && !radarr) return null
   const index = new Map()
   if (sonarr) {
     for (const series of await sonarr.series()) {
@@ -123,7 +125,7 @@ export const buildManagerIndex = async ({ settings, clientFor = arrClientFor } =
   if (radarr) {
     for (const movie of await radarr.movies()) addEntry(index, radarrEntryOf(movie))
   }
-  return index
+  return { files: index, apps: [sonarr && 'sonarr', radarr && 'radarr'].filter(Boolean) }
 }
 
 export const listSonarrSeries = async ({ clientFor = arrClientFor } = {}) => {

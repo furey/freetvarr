@@ -74,6 +74,11 @@ test('folderFixOutcomeOf: says how many videos Freetvarr did not record move wit
   assert.match(folderFixOutcomeOf({ folderExists: true, recordings: 2, otherVideos: 1 }), /\b1 video\b/)
 })
 
+test('folderFixOutcomeOf: warns that an app with no saved address loses the files it saved', () => {
+  assert.match(folderFixOutcomeOf({ folderExists: true, recordings: 2, otherVideos: 1, unsetManager: 'Sonarr' }), /If you still use Sonarr, rename the series there instead/)
+  assert.doesNotMatch(folderFixOutcomeOf({ folderExists: true, recordings: 2, otherVideos: 1 }), /Sonarr/)
+})
+
 test('candidateMetaOf: marks the current show', () => {
   assert.equal(candidateMetaOf({ candidate: OFFICE_UK, current: { tvmazeId: '1214' } }), 'UK · BBC Two · 2001–2003 · Current')
   assert.equal(candidateMetaOf({ candidate: OFFICE_US, current: { tvmazeId: '1214' } }), 'US · NBC · 2005–2013')

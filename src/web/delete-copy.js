@@ -135,16 +135,19 @@ const copyLinesOf = ({ copies, single, withRecording, unmonitor, episodeLabel })
   const disk = copies.filter((copy) => copy.route === 'disk' && !copy.outside)
   const diskLines = !disk.length ? [] : single
     ? [{ title: withRecording ? 'The other copy' : 'The file', detail: `${sizeText(sumOf(disk))}${coversText(disk[0])}`.replace(/^ · /, ''), path: disk[0].filePath }]
-    : [{ title: `${filesText(disk.length)} from the disk`, detail: sizeText(sumOf(disk)) || 'No app manages them' }]
+    : [{ title: `${filesText(disk.length)} from the disk`, detail: sizeText(sumOf(disk)) || (disk.some(hasUncheckedApps) ? '' : 'No app manages them') }]
   return [...managed, ...diskLines]
 }
 
 const copyNotesOf = ({ copies, single }) => {
-  const disk = copies.filter((copy) => copy.route === 'disk' && !copy.outside)
+  const onDisk = copies.filter((copy) => copy.route === 'disk' && !copy.outside)
+  const unchecked = onDisk.filter(hasUncheckedApps)
+  const disk = onDisk.filter((copy) => !hasUncheckedApps(copy))
   const linked = copies.filter((copy) => copy.hardlinked)
   const outside = copies.filter((copy) => copy.outside)
   const unconnected = copies.filter((copy) => copy.route === 'not-connected')
   return [
+    unchecked.length ? uncheckedNoteOf({ copies: unchecked, single }) : '',
     disk.length ? (single && disk.length === 1
       ? 'No app manages this file, so Freetvarr deletes it from the disk. Plex removes the episode at its next scan.'
       : `No app manages ${filesText(disk.length)}, so Freetvarr deletes them from the disk. Plex removes them at its next scan.`) : '',
@@ -155,6 +158,19 @@ const copyNotesOf = ({ copies, single }) => {
     unconnected.length ? `${appNameOf(unconnected[0].manager)} is not connected, so Freetvarr leaves its files alone. Connect it in Settings → RECORDING → Sonarr and Radarr.` : '',
   ].filter(Boolean)
 }
+
+const uncheckedNoteOf = ({ copies, single }) => {
+  const one = copies.length === 1
+  const them = one ? 'it' : 'them'
+  const names = ARR_ROUTES.filter((app) => copies.some((copy) => copy.uncheckedApps.includes(app))).map(appNameOf)
+  const again = names.length === 1 ? names[0] : 'that app'
+  return `Freetvarr deletes ${single && one ? 'this file' : filesText(copies.length)} from the disk for good.`
+    + ` If ${one ? 'it' : 'they'} came from ${names.join(' or ')}, ${again} may download ${them} again.`
+    + ` To prevent that, first connect ${again} in Settings → RECORDING → Sonarr and Radarr.`
+    + ` Plex removes ${them} at its next scan.`
+}
+
+const hasUncheckedApps = (copy) => Boolean(copy.uncheckedApps?.length)
 
 const undoTextOf = ({ copies, plainRecordings, tvheadendRecordings, recycleBin }) => {
   const isRecycled = (copy) => ARR_ROUTES.includes(copy.route) && Boolean(recycleBin[copy.route]?.on)

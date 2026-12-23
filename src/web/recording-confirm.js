@@ -1,11 +1,14 @@
+import { shortDayOf } from './show-page.js'
+
 export const SCAN_REALTIME_FACTOR = 0.5
 export const TOMBSTONE_DAYS = 30
 
-export const removeFromTvhConfirm = ({ recording }) => ({
+export const removeFromTvhConfirm = ({ recording, timeZone, nowMs = Date.now() }) => ({
   title: 'Remove from TVHeadend',
   body: [
     'TVHeadend deletes its copy of the recording.',
     libraryCopyText(recording),
+    ...cutCopyLines({ recording, timeZone, nowMs }),
     'TVHeadend keeps a note that it recorded this episode, so a series recording does not record it again.'
       + ' TVHeadend also deletes any re-record it has scheduled for this episode.',
     'This takes a few seconds. You cannot undo it.',
@@ -68,6 +71,19 @@ const clearHeldRowConfirm = ({ recording }) => ({
   busyLabel: 'Clearing…',
   danger: true,
 })
+
+const cutCopyLines = ({ recording, timeZone, nowMs }) => {
+  if (!recording.ad_cut_at || recording.library_file_present === false) return []
+  const keptUntilMs = recording.ad_backup_uncut ? Date.parse(recording.ad_backup_kept_until) : NaN
+  if (!Number.isFinite(keptUntilMs)) {
+    return ['Freetvarr cut the ads from your library copy. TVHeadend has the only copy of the original recording.']
+  }
+  const kept = keptUntilMs > nowMs
+    ? `It keeps the original until ${shortDayOf({ ms: keptUntilMs, timeZone })}.`
+    : 'It deletes the original it kept at the next sync.'
+  return [`Freetvarr cut the ads from your library copy. ${kept}`
+    + ' After that, you cannot get back anything the cut removed.']
+}
 
 const libraryCopyText = (recording) => {
   if (!recording.file_path) return ''

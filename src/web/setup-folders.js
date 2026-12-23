@@ -42,7 +42,7 @@ export const folderRows = ({ folders, library, recordings, tvh }) => [
     ok: !tvhFolderProblem({ result: tvh || {}, configured: folders.tvhRecordingsPath }),
     value: tvhFolderValue({ result: tvh || {} }),
   },
-]
+].filter((row) => row.key !== 'tvh' || !tvh?.unreadable)
 
 export const PLEX_SECTION_ROWS = [
   { kind: 'tv', label: 'TV library', setting: 'plex_tv_section_id', type: 'show', empty: 'Pick a library' },
@@ -105,6 +105,7 @@ const folderProblem = ({ result, path, name, access }) => {
 }
 
 const tvhFolderProblem = ({ result, configured }) => {
+  if (result.unreadable) return null
   if (!result.ok) {
     return {
       text: 'Freetvarr could not ask TVHeadend where it saves recordings.',

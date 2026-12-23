@@ -481,7 +481,7 @@ export const RecordingsView = {
     }
 
     const askRemoveFromTvh = (r) => askConfirm({
-      dialog: removeFromTvhConfirm({ recording: r }),
+      dialog: removeFromTvhConfirm({ recording: r, timeZone: tz.value }),
       icon: 'trash-icon',
       run: () => deleteFromTvh(r),
     })

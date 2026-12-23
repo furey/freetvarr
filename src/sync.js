@@ -490,12 +490,12 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
       }
       if (summaryKey === 'imported') imported[kind]++
       if (adResult) accumulateAdSummary(summary, adResult)
-      if (
-        summaryKey === 'imported'
-        && folder?.delete_after_import
-        && shouldQueueAutoDelete({ show: folder, adResult })
-      ) {
-        deletables.push({ recording_id: item.id, title: item.title })
+      if (summaryKey === 'imported' && folder?.delete_after_import) {
+        if (await canRemoveFromTvh({ recordingId: item.id, isNewImport: true })) {
+          deletables.push({ recording_id: item.id, title: item.title, isNewImport: true })
+        } else {
+          await markRemovalPending([item.id])
+        }
       }
     } catch (err) {
       summary.failed++
@@ -964,8 +964,7 @@ const importItem = async ({ item, show, filePath, takenPath, sourceStat, expecte
 
   let adResult = null
   if (outcome.dbStatus === 'done' && show && show.ad_removal !== 'off') {
-    const adRemovalEnabled = (await getSetting('ad_removal_enabled')) === 'true'
-    if (adRemovalEnabled) {
+    if (await isAdRemovalEnabled()) {
       job.fact('Ad removal', show.ad_removal === 'cut' ? 'Cut ads' : 'Mark ads')
       adResult = await processRecordingAds({ filePath, mode: show.ad_removal, recordingId: item.id })
     }
@@ -1057,6 +1056,8 @@ const importFile = async ({ sourcePath, filePath, size, recordingId }) => {
   }
 }
 
+const isAdRemovalEnabled = async () => (await getSetting('ad_removal_enabled')) === 'true'
+
 const accumulateAdSummary = (summary, adResult) => {
   if (!summary.ads) summary.ads = { scanned: 0, detected: 0, cut: 0, failed: 0, adSeconds: 0 }
   summary.ads.scanned++
@@ -1096,17 +1097,18 @@ const pendingRemovals = async ({ finished, queued }) => {
   const removable = []
   for (const row of waiting) {
     if (!finishedIds.has(row.recording_id) || queuedIds.has(row.recording_id)) continue
-    if (await canRemoveFromTvh(row.recording_id)) removable.push(row)
+    if (await canRemoveFromTvh({ recordingId: row.recording_id })) removable.push(row)
   }
   return removable
 }
 
-const canRemoveFromTvh = async (recordingId) => {
+const canRemoveFromTvh = async ({ recordingId, isNewImport = false }) => {
   const row = await db('recordings').where({ recording_id: recordingId }).first()
   if (row?.status !== 'done' || row.deleted_from_tvh_at || !row.file_path) return false
   const show = await db('shows').where({ id: row.show_id, enabled: true }).first()
   if (!show?.delete_after_import) return false
-  if (!shouldQueueAutoDelete({ show, adResult: { status: row.ad_status } })) return false
+  const adRemovalEnabled = await isAdRemovalEnabled()
+  if (!shouldQueueAutoDelete({ show, adResult: { status: row.ad_status }, adRemovalEnabled, isNewImport })) return false
   return (await hasReadableContent(row.file_path)) && !isAdJobRunning(recordingId) && !isRemuxRunning(recordingId)
 }
 
@@ -1149,9 +1151,10 @@ const runAutoDelete = async (deletables, plex) => {
   if (ready.length === 0) return { skipped: true, reason: 'playing now', candidates: ids.length, playing }
 
   try {
+    const newImports = new Set(deletables.filter((d) => d.isNewImport).map((d) => d.recording_id))
     const result = await removeTvhRecordings({
       recordingIds: ready,
-      mayRemove: async (id) => (await canRemoveFromTvh(id)) && !isRecordingPlaying(id),
+      mayRemove: async (id) => (await canRemoveFromTvh({ recordingId: id, isNewImport: newImports.has(id) })) && !isRecordingPlaying(id),
     })
     const now = new Date().toISOString()
     await db('recordings').whereIn('recording_id', result.removed)

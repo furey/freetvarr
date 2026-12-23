@@ -17,7 +17,7 @@ import { runLibraryChange } from './library-busy.js'
 import { groupKeyOf, withPlexRows } from './library.js'
 import { isPlexItemId } from './plex-library.js'
 import { loadLibraryItemRows, removePartsByFile, loadPartsByFile } from './plex-library-store.js'
-import { arrClientFor, loadArrSettings } from './arr-store.js'
+import { addressedAppsOf, arrClientFor, loadArrSettings } from './arr-store.js'
 import { recycleBinOf } from './arr-client.js'
 import { createArrLookup } from './arr-files.js'
 import { recheckManagers } from './delete-manager-check.js'
@@ -99,6 +99,7 @@ const planDeletion = async ({ request, choices, context }) => {
     kindOfTarget: kindOfTargetIn({ rows, roots: context.roots }),
     kindOfRow: (row) => recordingKindOf({ row, roots: context.roots }),
     activeIds: context.tvh.activeIds,
+    addressedApps: addressedAppsOf(await loadArrSettings()),
   })
   return {
     rows,
