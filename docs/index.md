@@ -41,7 +41,7 @@ features:
     link: /guide/tv-guide
     linkText: More about the guide
   - title: Recordings on your TV
-    illustration: series-folders
+    illustration: recordings
     details: >-
       Shows are filed by season and episode, so they turn up in Plex, Jellyfin or Kodi
       just like the rest of your library.
@@ -69,14 +69,14 @@ features:
     link: /guide/plex
     linkText: More about Plex
   - title: Away from home
-    illustration: authless-lan
+    illustration: away-from-home
     details: >-
       Remembered a show while you're out? Set it to record from your phone. It connects
       through Tailscale, which is free for personal use.
     link: /guide/away-from-home
     linkText: How to set it up
   - title: Yours to keep
-    illustration: free-to-run
+    illustration: yours-to-keep
     details: >-
       You buy a TV tuner once and that's it. There's no subscription, and no company can
       switch your recorder off.
