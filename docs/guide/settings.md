@@ -67,7 +67,7 @@ The **Guide** page chooses where your TV listings come from. It's explained in [
 | [Activity](/guide/syncs)                      | What's running now, and past syncs                                                 |
 | [Schedule](/guide/syncs#scheduled-and-manual) | Your time zone, and how often Freetvarr syncs                                      |
 | [TVHeadend](/guide/tvheadend-by-hand)         | Its address and login, and a list of your tuners                                   |
-| [Sign-in](/guide/sign-in)                     | A password for Freetvarr, and an API key                                           |
+| [Manage sign-in](/guide/sign-in)              | A password for Freetvarr, and an API key                                           |
 
 ## Reset Freetvarr {#reset}
 

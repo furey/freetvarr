@@ -143,7 +143,7 @@ const ENTRIES = [
   { label: 'Current password', page: 'sign-in', description: 'Asked for before a sign-in change.', tags: ['old password', 'confirm'] },
   { label: 'New password', page: 'sign-in', setting: 'sign-in-password', description: 'Changes the household password.', tags: ['change password', 'login'] },
   { label: 'Confirm password', page: 'sign-in', setting: 'sign-in-password', description: 'Repeats the password, or the new password.', tags: ['type it again', 'confirm new password', 'repeat password'] },
-  { label: 'Signed-in devices', page: 'sign-in', setting: 'sign-in-devices', description: 'Signs out other devices, or this one.', tags: ['sign out', 'log out', 'lost phone'] },
+  { label: 'Signed-in devices', page: 'sign-in', setting: 'sign-in-devices', description: 'Signs out other devices.', tags: ['sign out', 'log out', 'lost phone'] },
   { label: 'Sign-in proxy', page: 'sign-in', setting: 'sign-in-proxy', description: 'Trusts the sign-in of Tailscale Serve, Authelia, or Authentik.', tags: ['tailscale', 'authelia', 'authentik', 'remote-user', 'forward auth', 'reverse proxy'] },
   { label: 'Trust the sign-in of', page: 'sign-in', setting: 'sign-in-proxy', description: 'The proxy whose sign-in Freetvarr trusts.', tags: ['tailscale', 'remote-user'] },
   { label: 'API key', page: 'sign-in', setting: 'sign-in-api-key', description: 'A key for apps that cannot show the sign-in page.', tags: ['token', 'bearer', 'tv app', 'apple tv'] },

@@ -143,7 +143,7 @@ By default Tailscale signs a device out after 180 days, and your address would s
 
 ### HTTPS name: Skip the password
 
-If you use Freetvarr's [password](/guide/sign-in), people on your tailnet can skip it: pick **Tailscale** in Settings → SYSTEM → **Sign-in** → **Trust the sign-in of**.
+If you use Freetvarr's [password](/guide/sign-in), people on your tailnet can skip it: pick **Tailscale** in Settings → SYSTEM → **Manage sign-in** → **Trust the sign-in of**.
 
 > [!WARNING]<br>
 > Don't do this if a Cloudflare Tunnel or another proxy to Freetvarr runs on the same computer, or if Freetvarr runs on a Mac or a Windows PC. Somebody could then get in without the password. [Sign-in proxy](/guide/sign-in#sign-in-proxy) explains why.
@@ -180,7 +180,7 @@ A [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/
 > A tunnel puts Freetvarr on the public internet. Set up [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/) first, so that people sign in with Cloudflare before anything reaches Freetvarr. Don't rely on Freetvarr's own password instead.
 
 1. Create the Cloudflare Access application and its sign-in rule for the name, such as `tv.example.com`.
-2. In Freetvarr, set **Trust the sign-in of** to **Nobody** in Settings → SYSTEM → **Sign-in**, if you use sign-in. Otherwise cloudflared (the program that runs the tunnel) can pass on a made-up header that skips the password.
+2. In Freetvarr, set **Trust the sign-in of** to **Nobody** in Settings → SYSTEM → **Manage sign-in**, if you use sign-in. Otherwise cloudflared (the program that runs the tunnel) can pass on a made-up header that skips the password.
 3. Add the name to Settings → SYSTEM → Setup → **Allowed hostnames**.
 4. Create the tunnel to Freetvarr's address.
 5. Open the name in a private window, and check that Cloudflare asks you to sign in.

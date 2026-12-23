@@ -51,7 +51,7 @@ The ones that need the most care are [3.0.0](#_3-0-0) and [2.0.0](#_2-0-0). If y
 [Release notes for 3.5.0](https://github.com/furey/freetvarr/releases/tag/3.5.0)
 
 - **Capitals in addresses matter now.** `/API/...` or `/Index.html` no longer opens a page. If a bookmark or a reverse proxy rule has capitals in the path, change it to lowercase.
-- **You can set a household password** ([Sign-in](/guide/sign-in)). It's off until you turn it on in Settings → SYSTEM → Sign-in, so your devices keep working as they are.
+- **You can set a household password** ([Sign-in](/guide/sign-in)). It's off until you turn it on in Settings → SYSTEM → Manage sign-in, so your devices keep working as they are.
 
 ### 3.2.0
 

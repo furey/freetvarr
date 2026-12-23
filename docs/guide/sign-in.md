@@ -14,7 +14,7 @@ Freetvarr has no password to begin with. Anyone who can reach it on your network
 
 ## Turn on sign-in
 
-1. Open Settings → SYSTEM → **Sign-in**.
+1. Open Settings → SYSTEM → **Manage sign-in**.
 2. Turn on **Ask for a password**.
 3. Type a password of at least 8 characters, then type it again.
 4. Press **Save password**.
@@ -38,7 +38,7 @@ To keep those, turn sign-in off while you set a new password. Anyone on your net
 
 1. Add the line `FREETVARR_LOGIN=off` to the `.env` file next to `docker-compose.yml`.
 2. In that folder, run `docker compose up -d freetvarr`.
-3. Set a new password in Settings → SYSTEM → **Sign-in**.
+3. Set a new password in Settings → SYSTEM → **Manage sign-in**.
 4. Remove the line from `.env`.
 5. Run `docker compose up -d freetvarr` again.
 
@@ -56,7 +56,7 @@ To clear the count straight away, run `docker restart freetvarr`. If the wrong p
 
 ## Sign out
 
-If you lose a phone, press **Sign out other devices** in Settings → SYSTEM → **Sign-in**. It signs out everything except the device you're using. **Sign out** only signs out the one you're using.
+If you lose a phone, press **Sign out other devices** in Settings → SYSTEM → **Manage sign-in**. It signs out everything except the device you're using. To sign that one out, press **Sign out** at the bottom of the Settings list.
 
 ## Turn off sign-in
 

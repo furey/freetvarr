@@ -38,7 +38,7 @@ test('SETTINGS_GROUPS: each group lists its pages in order', () => {
   assert.deepEqual(labelsOf('about'), ['About Freetvarr', 'System diagram'])
   assert.deepEqual(labelsOf('watching'), ['Playback', 'Channels', 'Guide', 'Film and TV info', 'For you', 'Watch on TV'])
   assert.deepEqual(labelsOf('recording'), ['Series rules', 'Title matches', 'Media library', 'Ad removal', 'Plex', 'Sonarr and Radarr', 'Recording log'])
-  assert.deepEqual(labelsOf('system'), ['Setup', 'Health', 'Activity', 'Schedule', 'TVHeadend', 'Sign-in'])
+  assert.deepEqual(labelsOf('system'), ['Setup', 'Health', 'Activity', 'Schedule', 'TVHeadend', 'Manage sign-in'])
   assert.deepEqual(labelsOf('danger'), ['Reset'])
 })
 

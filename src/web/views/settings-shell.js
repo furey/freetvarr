@@ -20,7 +20,7 @@ import { SeriesView } from '/views/series-view.js'
 import { SettingsView } from '/views/settings-view.js'
 import { SetupSettingsView } from '/views/setup-settings-view.js'
 import { SignInSettingsView } from '/views/sign-in-settings-view.js'
-import { loadSignInState } from '/shared/sign-in-state.js'
+import { canSignOutOf, loadSignInState, signInState, signOut } from '/shared/sign-in-state.js'
 import { SuggestionsSettingsView } from '/views/suggestions-settings-view.js'
 import { SystemDiagramView } from '/views/system-diagram-view.js'
 
@@ -69,7 +69,10 @@ export const SettingsShell = {
               <chevron-glyph class="settings-nav-chevron ui-only-phone" />
             </a>
           </div>
-        </template></template>
+        </template>
+        <div v-if="canSignOut" class="settings-nav-list settings-nav-sign-out">
+          <button type="button" class="settings-nav-link" @click="signOut"><span class="settings-nav-label">Sign out</span></button>
+        </div></template>
       </nav>
       <main v-if="page" v-page-reveal="{ key: page.id }" class="settings-content" :data-settings-page="page.id" :data-settings-section="page.section || null">
         <a href="#/settings" class="settings-back ui-only-phone" @click="backToSettings"><back-glyph /> Settings</a>
@@ -108,6 +111,7 @@ export const SettingsShell = {
     const intro = computed(() => PAGE_INTROS[page.value?.id] || '')
     const healthBadge = computed(() => healthBadgeOf(health.value))
     const healthRowName = computed(() => healthRowNameOf({ label: 'Health', badge: healthBadge.value, sentence: health.value.sentence }))
+    const canSignOut = computed(() => canSignOutOf(signInState.value))
     let stopWatchingJobs = () => {}
     onMounted(() => {
       stopWatchingJobs = watchRunningJobs()
@@ -132,6 +136,8 @@ export const SettingsShell = {
       healthBadge,
       healthRowName,
       runningJobs,
+      canSignOut,
+      signOut,
       canReplayIntro,
       replayIntro,
       backToSettings,

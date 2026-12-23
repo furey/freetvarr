@@ -31,7 +31,10 @@ ${STYLESHEETS.map((href) => `    <link rel="stylesheet" href="${href}${versionQu
         <div class="ui-group">
           <div class="settings-row">
             <label class="field-label" for="sign-in-password">Password</label>
-            <input id="sign-in-password" class="field-input${error ? ' is-invalid' : ''}" type="password" name="password" autocomplete="current-password" required autofocus${error ? ' aria-invalid="true" aria-describedby="sign-in-error"' : ''} data-sign-in="field" />
+            <div class="sign-in-password">
+              <input id="sign-in-password" class="field-input${error ? ' is-invalid' : ''}" type="password" name="password" autocomplete="current-password" required autofocus${error ? ' aria-invalid="true" aria-describedby="sign-in-error"' : ''} autocapitalize="none" autocorrect="off" spellcheck="false" data-sign-in="field" />
+              <button type="button" class="ui-icon-button sign-in-reveal" aria-label="Show password" aria-pressed="false" data-sign-in="reveal">${EYE_ICON}</button>
+            </div>
             <p id="sign-in-error" class="status-readout field-status err" role="alert" data-sign-in="error"${error ? '' : ' hidden'}>${escapeHtml(error)}</p>
           </div>
         </div>
@@ -50,6 +53,8 @@ ${STYLESHEETS.map((href) => `    <link rel="stylesheet" href="${href}${versionQu
 `
 
 const STYLESHEETS = ['/tailwind.css', '/styles/base.css', '/styles/brand.css', '/styles.css', '/styles/settings.css', '/styles/sign-in.css']
+
+const EYE_ICON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path class="sign-in-reveal-slash" d="M2.5 13.5l11-11"/></svg>`
 
 const versionQueryOf = (build) => (build ? `?v=${encodeURIComponent(build)}` : '')
 

@@ -46,6 +46,19 @@
   transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 
+.settings-nav-sign-out {
+  margin-top: 24px;
+}
+
+.settings-nav-sign-out .settings-nav-link {
+  width: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .settings-nav-link:hover {
   color: var(--color-text-1);
   text-decoration: none;

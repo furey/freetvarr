@@ -45,7 +45,7 @@ export const SETTINGS_GROUPS = [
       { id: 'activity', label: 'Activity', view: 'system' },
       { id: 'schedule', label: 'Schedule', view: 'settings', section: 'schedule' },
       { id: 'tvheadend', label: 'TVHeadend', view: 'settings', section: 'tvheadend' },
-      { id: 'sign-in', label: 'Sign-in', view: 'sign-in' },
+      { id: 'sign-in', label: 'Manage sign-in', view: 'sign-in' },
     ],
   },
   {

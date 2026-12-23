@@ -45,12 +45,11 @@ export const SignInSettingsView = {
           </div>
           <div v-if="state.password_set" class="settings-row" data-setting="sign-in-devices">
             <span class="settings-row-title">Signed-in devices</span>
-            <p class="settings-row-meta">Sign out other devices after you change the password, or when a device is lost. This device stays signed in.</p>
+            <p class="settings-row-meta">Sign out other devices after you change the password, or when a device is lost. This device stays signed in. To sign it out, press Sign out at the bottom of the Settings list.</p>
             <div class="settings-row-actions">
               <button type="button" :class="['ui-button', { 'is-pending': busy === 'others' }]" :disabled="Boolean(busy)" @click="signOutOthers">
                 <template v-if="busy === 'others'"><span class="spinner" aria-hidden="true"></span> Signing out…</template><template v-else>Sign out other devices</template>
               </button>
-              <button v-if="state.signed_in_via === 'cookie'" type="button" class="ui-button" :disabled="Boolean(busy)" @click="signOut">Sign out</button>
             </div>
           </div>
         </div>
@@ -243,15 +242,6 @@ export const SignInSettingsView = {
       onError: (err) => toast({ text: `Devices not signed out: ${err.message}`, kind: 'error' }),
     })
 
-    const signOut = async () => {
-      try {
-        const { path } = await api('POST', '/api/sign-out')
-        window.location.assign(path)
-      } catch (err) {
-        toast({ text: `Not signed out: ${err.message}`, kind: 'error' })
-      }
-    }
-
     const deleteKey = () => runAlone({
       action: 'delete-key',
       run: async () => {
@@ -268,7 +258,7 @@ export const SignInSettingsView = {
       state, loaded, loadError: signInLoadError, fields, askForPassword, stateText, proxyChoices, identityText,
       password, repeat, busy, newKey, statusText, statusKind, minLength: MIN_PASSWORD_LENGTH,
       guard, guardPassword, guardError, guardBusy, guardInput,
-      onToggle, savePassword, signOutOthers, signOut, saveProxy, askNewKey, deleteKey, submitGuard, closeGuard,
+      onToggle, savePassword, signOutOthers, saveProxy, askNewKey, deleteKey, submitGuard, closeGuard,
     }
   },
 }

@@ -11,7 +11,7 @@ const elementOf = (props = {}) => {
   return {
     attributes,
     classes,
-    classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
+    classList: { add: (name) => classes.add(name), toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
     setAttribute: (name, value) => { attributes[name] = value },
     focusCount: 0,
     focus() { this.focusCount += 1 },
@@ -23,7 +23,8 @@ const readError = (text) => text
 
 const signInForm = ({ respond, tookMs = 0 }) => {
   const parts = {
-    field: elementOf({ value: 'open sesame', readOnly: false }),
+    field: elementOf({ value: 'open sesame', readOnly: false, type: 'password' }),
+    reveal: elementOf({ disabled: false, addEventListener(type, listener) { this.press = listener } }),
     button: elementOf({ disabled: false }),
     error: elementOf({ id: 'sign-in-error', hidden: true, textContent: '' }),
     progress: elementOf({ textContent: '' }),
@@ -160,4 +161,25 @@ test('sign-in form: a page restored while it checked is on again, and the old an
   assert.equal(page.parts.error.hidden, true)
   assert.equal(page.parts.field.value, 'open sesame')
   assert.deepEqual(page.went, [])
+})
+
+test('sign-in form: the eye button shows and hides the password, and says which it will do', () => {
+  const { parts: { field, reveal } } = signInForm({ respond: accepted })
+  assert.equal(reveal.classes.has('is-ready'), true)
+  reveal.press()
+  assert.deepEqual([field.type, reveal.attributes['aria-label'], reveal.attributes['aria-pressed']], ['text', 'Hide password', 'true'])
+  reveal.press()
+  assert.deepEqual([field.type, reveal.attributes['aria-label'], reveal.attributes['aria-pressed']], ['password', 'Show password', 'false'])
+})
+
+test('sign-in form: a shown password is hidden again when the check starts', async () => {
+  const page = signInForm({ respond: refusal })
+  page.parts.reveal.press()
+  const { done } = page.press()
+  await settle()
+  assert.equal(page.parts.field.type, 'password')
+  assert.equal(page.parts.reveal.disabled, true)
+  page.release()
+  await done
+  assert.equal(page.parts.reveal.disabled, false)
 })

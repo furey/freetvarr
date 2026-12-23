@@ -2,15 +2,22 @@ import { holdCheck } from './pending.js'
 
 export const attachSignIn = ({ form, send = postForm, readBody = bodyOf, readError = errorTextOf, hold = holdCheck, go = openPage }) => {
   const partOf = (name) => form.querySelector(`[data-sign-in="${name}"]`)
-  const [field, button, error, progress] = ['field', 'button', 'error', 'progress'].map(partOf)
+  const [field, button, error, progress, reveal] = ['field', 'button', 'error', 'progress', 'reveal'].map(partOf)
   let checking = false
   let latestAttempt = 0
+
+  const showPassword = (on) => {
+    field.type = on ? 'text' : 'password'
+    reveal.setAttribute('aria-pressed', String(on))
+    reveal.setAttribute('aria-label', on ? 'Hide password' : 'Show password')
+  }
 
   const showChecking = (on) => {
     checking = on
     form.setAttribute('aria-busy', String(on))
     form.classList.toggle('is-checking', on)
     field.readOnly = on
+    reveal.disabled = on
     button.disabled = on
     button.classList.toggle('is-pending', on)
     progress.textContent = on ? 'Checking the password…' : ''
@@ -31,6 +38,7 @@ export const attachSignIn = ({ form, send = postForm, readBody = bodyOf, readErr
     if (checking) return
     const attempt = ++latestAttempt
     const request = { url: form.action, body: readBody(form) }
+    showPassword(false)
     showChecking(true)
     const outcome = await hold(() => outcomeOf({ send, request, readError }))
     if (attempt !== latestAttempt) return
@@ -45,6 +53,8 @@ export const attachSignIn = ({ form, send = postForm, readBody = bodyOf, readErr
   }
 
   form.addEventListener('submit', submit)
+  reveal.addEventListener('click', () => showPassword(field.type === 'password'))
+  reveal.classList.add('is-ready')
   return { reset }
 }
 
