@@ -32,7 +32,7 @@ export const GuideSettingsView = {
   template: `
     <div v-page-reveal class="settings-page guide-settings">
       <teleport defer to="#settings-page-info">
-        <info-button title="Guide" doc="guide/settings#guide" piece="guide">
+        <info-button title="Guide" doc="guide/tv-guide#where-the-listings-come-from" piece="guide">
           <p>Freetvarr merges the free guide sources for your country into one guide, and serves it to TVHeadend at <code>/guide/xmltv.xml</code>. In Australia and New Zealand, Freeview gives the listings for the next 8 to 9 days, and i.mjh.nz gives the channel names and the days after. In other countries, TVHeadend keeps its own guide, and this page lists XMLTV feeds that other people publish for your country.</p>
           <p>Each time it builds the merged guide, Freetvarr scores each source on each channel: the hours of the next 2 days it covers, how many days ahead it goes, how many listings have a description, and how many listings the other source agrees with.</p>
         </info-button>

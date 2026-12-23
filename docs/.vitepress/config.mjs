@@ -72,10 +72,6 @@ export default withMermaid(defineConfig({
   sitemap: { hostname: site },
   scrollOffset: { selector: '.ftv-bar-ruler', padding: 16 },
 
-  rewrites: {
-    'DEEP_DIVE.md': 'deep-dive.md'
-  },
-
   markdown: {
     config: (md) => {
       md.use(keepLastWordsTogether)
@@ -137,6 +133,7 @@ export default withMermaid(defineConfig({
           { text: 'Recordings', link: '/guide/recordings' },
           { text: 'Series rules and folders', link: '/guide/series' },
           { text: 'For you', link: '/guide/for-you' },
+          { text: 'Film and TV info', link: '/guide/film-tv-info' },
           { text: 'Ad removal', link: '/guide/ad-removal' }
         ]
       },
@@ -144,8 +141,7 @@ export default withMermaid(defineConfig({
         text: 'On your TV and phone',
         items: [
           { text: 'Plex', link: '/guide/plex' },
-          { text: 'Jellyfin and Kodi', link: '/guide/jellyfin-and-kodi' },
-          { text: 'TV apps', link: '/guide/tv-apps' },
+          { text: 'Watch on your TV', link: '/guide/tv-apps' },
           { text: 'Away from home', link: '/guide/away-from-home' },
           { text: 'Sign-in', link: '/guide/sign-in' }
         ]
@@ -155,6 +151,7 @@ export default withMermaid(defineConfig({
         items: [
           { text: 'Settings', link: '/guide/settings' },
           { text: 'Updating Freetvarr', link: '/guide/updating' },
+          { text: 'Version notes', link: '/guide/version-notes' },
           { text: 'Health', link: '/guide/doctor' },
           { text: 'Activity', link: '/guide/syncs' },
           { text: 'Troubleshooting', link: '/guide/troubleshooting' }
@@ -165,7 +162,6 @@ export default withMermaid(defineConfig({
         items: [
           { text: 'Configuration', link: '/guide/configuration' },
           { text: 'TVHeadend by hand', link: '/guide/tvheadend-by-hand' },
-          { text: 'Remove from TVHeadend', link: '/guide/remove-from-tvheadend' },
           { text: 'Sonarr and Radarr', link: '/guide/sonarr-radarr' },
           { text: 'Custom channels', link: '/guide/custom-channels' }
         ]

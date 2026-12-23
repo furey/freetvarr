@@ -410,7 +410,7 @@ export const SettingsView = {
         <section id="section-film-tv-info" class="settings-section">
           <p class="settings-intro">Pictures, ratings, reviews, cast, and genres from online film and TV databases.</p>
           <teleport v-if="section === 'film-tv-info'" defer to="#settings-page-info">
-            <info-button title="Film and TV info" doc="guide/tv-guide#missing-pictures" piece="metadata">
+            <info-button title="Film and TV info" doc="guide/film-tv-info#missing-pictures" piece="metadata">
               <p>Most programme pictures come from the TV guide. When a guide picture is missing, Freetvarr uses the show's poster from your Plex library, then from TVmaze, a free online TV database. For films and other shows TVmaze does not list, it finds the matching Wikipedia article through Wikidata and uses its picture, or the TMDB poster when you add a TMDB key.</p>
               <p>Films and drama series also get a score on the programme sheet. Film scores come from TMDB users. Show scores come from TMDB users when you add a TMDB key and TMDB has enough votes, and from TVmaze users otherwise. With a TMDB key, the sheet also shows a line from a TMDB review.</p>
               <p>A recorded show's page lists its cast and crew from TMDB and TVmaze, reality hosts included. More info on the programme sheet, the Info sheet, and the player shows the same cast and crew. Films without a TMDB key get cast and crew names from Wikidata, with no photos.</p>

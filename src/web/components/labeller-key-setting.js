@@ -8,7 +8,7 @@ export const LabellerKeySetting = {
     <div class="settings-group" data-setting="labeller-key">
       <div class="settings-group-head">
         <h3 class="ui-group-label">Category labeller</h3>
-        <info-button title="Category labeller" doc="guide/for-you#category-labeller">
+        <info-button title="Category labeller" doc="guide/film-tv-info#category-labeller">
           <p>Freetvarr takes the categories of a show from the first of these that has an answer:</p>
           <div class="ui-group">
             <div class="settings-row"><span class="settings-toggle-text"><strong>1. Your changes</strong><span class="settings-row-meta">Change categories on a show</span></span></div>
@@ -36,7 +36,7 @@ export const LabellerKeySetting = {
           <p v-else-if="saved.text" :class="['status-readout', 'field-status', saved.kind]" role="status">{{ saved.text }}<template v-if="saved.address"> <code>{{ saved.address }}</code>{{ saved.after }}</template></p>
           <p class="settings-hint">
             Optional. With a TypeSafe key, Freetvarr uses Jev, a classification model, for more accurate show categories.
-            <a href="https://furey.github.io/freetvarr/guide/for-you#category-labeller" target="_blank" rel="noopener noreferrer">How to get a TypeSafe key</a>
+            <a href="https://furey.github.io/freetvarr/guide/film-tv-info#category-labeller" target="_blank" rel="noopener noreferrer">How to get a TypeSafe key</a>
           </p>
           <div class="field-action-more">
             <button type="button" :class="['ui-button', { 'is-pending': busy === 'save' }]" :disabled="busy || !typedKey" @click="saveKey">

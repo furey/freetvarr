@@ -51,7 +51,7 @@ Setup fills in what it can find, so mostly you're checking its guesses.
 3. **Channels**: check the tuner and the transmitter your aerial points at, then press **Find channels**. The scan takes a few minutes. Press **Next** when it finishes.
 4. **Guide**: check your region and press **Set up guide**. Setup picks the listings for each channel. Check any that it isn't sure of, then press **Save and next**.
 5. **Folders**: press **Next** if the checks pass. If one fails, its message says what to do.
-6. **Plex**: check the libraries it found and press **Next**. If you don't use Plex, press **Skip Plex**.
+6. **Plex**: check the libraries it found and press **Next**. If you don't use Plex, press **Next**, or **Skip Plex** if setup found one.
 
 Press **Start watching** and you're done. If you run out of time, press **Finish later**. You can come back to any of this in Settings → SYSTEM → Setup.
 

@@ -22,7 +22,7 @@ export const TmdbKeySetting = {
           <p v-if="statusText" :class="['status-readout', 'field-status', statusKind]" role="status">{{ statusText }}</p>
           <p class="settings-hint">
             Adds film posters, film ratings, and reviews from TMDB. TMDB pictures replace the Wikipedia ones. The key is free:
-            <a href="https://furey.github.io/freetvarr/guide/tv-guide#tmdb-key" target="_blank" rel="noopener noreferrer">How to get a TMDB key</a> shows what to enter in TMDB's form.
+            <a href="https://furey.github.io/freetvarr/guide/film-tv-info#tmdb-key" target="_blank" rel="noopener noreferrer">How to get a TMDB key</a> shows what to enter in TMDB's form.
             Paste either the API key or the API read access token; both work. The key stays on this server.
           </p>
           <div class="field-action-more">

@@ -29,8 +29,8 @@ features:
   - title: Live TV
     illustration: live-tv
     details: >-
-      Watch free-to-air channels in any browser at home. Pause, rewind, or go back to the
-      start of a show that's already on.
+      Watch free-to-air channels in any browser at home. Pause and rewind, or go back to
+      the start of a show that's being recorded.
     link: /guide/live-tv
     linkText: More about live TV
   - title: TV guide
