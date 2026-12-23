@@ -112,7 +112,7 @@ export const SuggestionsSettingsView = {
             <button type="button" class="ui-button ui-button-destructive suggestions-clear" :disabled="!loaded" @click="askClear">Clear</button>
           </div>
         </div>
-        <p class="suggestions-footnote">Your viewing history stays on this box. It is never sent anywhere. {{ lookupText }} The Genres switch is in <a href="#/settings/film-tv-info">Film and TV info</a>. No tracking, no analytics, and Freetvarr is <a :href="repoHref" target="_blank" rel="noopener noreferrer">open source</a>.</p>
+        <p class="suggestions-footnote">Your viewing history stays on this box. {{ lookupText }} The Genres switch is in <a href="#/settings/film-tv-info">Film and TV info</a>. No tracking, no analytics, and Freetvarr is <a :href="repoHref" target="_blank" rel="noopener noreferrer">open source</a>.</p>
       </div>
 
       <ui-sheet :open="hiddenOpen" title="Hidden shows and categories" subtitle="Home and For you leave these out. Show one again to get suggestions for it." @close="hiddenOpen = false">

@@ -8,7 +8,7 @@ export const FREETVBOX_GUIDE_TEXT = 'Freetvbox sets up the guide on the box.'
 
 export const FREETVBOX_TVHEADEND_TEXT = 'This TVHeadend runs on a Freetvbox, so Freetvarr makes no changes to it.'
 
-export const FREETVBOX_LOGIN_WHERE = 'The box shows it on the TV under Settings → Network → Let other apps use recordings, or in the web app on the Status page.'
+export const FREETVBOX_LOGIN_WHERE = 'On the TV, it’s in Settings → Recordings → Share recordings and live TV → Let other apps use recordings. In the web app, it’s in Settings → Recordings.'
 
 export const FREETVBOX_LOGIN_HINT = `Enter the login for other apps. ${FREETVBOX_LOGIN_WHERE}`
 
@@ -23,7 +23,7 @@ export const FREETVBOX_PROBLEMS = {
   },
   'apps-off': {
     detail: 'Other apps are turned off on the box.',
-    fix: 'On the box, turn on Let other apps use recordings under Settings → Network.',
+    fix: 'On the box, turn on Let other apps use recordings under Settings → Recordings → Share recordings and live TV.',
   },
   'not-home': {
     detail: 'The box answers only devices on your home network.',
@@ -40,7 +40,7 @@ export const FREETVBOX_WARNINGS = {
 
 export const FREETVBOX_NO_ANSWER = {
   detail: 'The box did not say which tuners are in use.',
-  fix: 'Check that the box is on, then run Doctor again.',
+  fix: 'Check that the box is on, then run the checks again in Health.',
 }
 
 export const freetvboxTunersText = (tunerCount) => `Freetvbox box: ${tunerCount === 1 ? '1 tuner' : `${tunerCount} tuners`}.`

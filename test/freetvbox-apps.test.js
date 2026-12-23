@@ -583,7 +583,7 @@ test('wizard: the Channels and Guide steps show that Freetvbox handles them', ()
   assert.equal(freetvboxStatusText({ box: true, tunerCount: 4, problem: null }), 'Freetvbox box: 4 tuners.')
   assert.equal(
     freetvboxStatusText({ box: true, tunerCount: null, problem: FREETVBOX_PROBLEMS['apps-off'] }),
-    'Other apps are turned off on the box. On the box, turn on Let other apps use recordings under Settings → Network.',
+    'Other apps are turned off on the box. On the box, turn on Let other apps use recordings under Settings → Recordings → Share recordings and live TV.',
   )
 })
 
@@ -610,15 +610,15 @@ test('Doctor on a box: one box check; rights, open access, tuners, and guide sou
   const refused = byId(await runDoctor({ deps: doctorDeps({ state: 'login-refused', box: true }), timeoutMs: 2000 }))['tvh.box']
   assert.deepEqual([refused.status, refused.detail], ['fail', 'The box refused the login for other apps.'])
   const off = byId(await runDoctor({ deps: doctorDeps({ state: 'apps-off', box: true }), timeoutMs: 2000 }))['tvh.box']
-  assert.deepEqual([off.status, off.detail, off.fix], ['fail', 'Other apps are turned off on the box.', 'On the box, turn on Let other apps use recordings under Settings → Network.'])
+  assert.deepEqual([off.status, off.detail, off.fix], ['fail', 'Other apps are turned off on the box.', 'On the box, turn on Let other apps use recordings under Settings → Recordings → Share recordings and live TV.'])
   assert.deepEqual(freetvboxCheck({ state: 'absent', box: false }), { status: 'hidden' })
   assert.equal(freetvboxCheck({ state: 'ok', box: true, reply: { ...IDLE, tunerCount: 2 } }).detail, 'Freetvbox box: 2 tuners.')
   assert.equal(
     FREETVBOX_PROBLEMS['login-refused'].fix,
-    'Enter the username and password of the login for other apps. The box shows it on the TV under Settings → Network → Let other apps use recordings, or in the web app on the Status page.',
+    'Enter the username and password of the login for other apps. On the TV, it’s in Settings → Recordings → Share recordings and live TV → Let other apps use recordings. In the web app, it’s in Settings → Recordings.',
   )
-  assert.match(FREETVBOX_LOGIN_HINT, /or in the web app on the Status page\.$/)
-  assert.match(FREETVBOX_TV_LOGIN_TEXT, /or in the web app on the Status page\.$/)
+  assert.match(FREETVBOX_LOGIN_HINT, /In the web app, it’s in Settings → Recordings\.$/)
+  assert.match(FREETVBOX_TV_LOGIN_TEXT, /In the web app, it’s in Settings → Recordings\.$/)
 })
 
 test('client: a tuner read after a quiet spell waits for the box, so a full box is never reported idle', async () => {
