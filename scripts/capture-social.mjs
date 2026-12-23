@@ -7,6 +7,7 @@ import { startLoopback } from './capture-loopback.mjs'
 
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 const { MIST_FRAG, MIST_VERT } = await import(`${REPO_ROOT}docs/.vitepress/theme/mist-shader.js`)
+const { flatSvg, illustrations } = await import(`${REPO_ROOT}scripts/build-illustrations.mjs`)
 const FREETVARR_URL = (process.env.FREETVARR_URL || 'http://localhost:3733').replace(/\/$/, '')
 
 const DOCS_URL = 'furey.github.io/freetvarr'
@@ -55,7 +56,7 @@ const cards = [
     headlineSize: 104,
     tagline: 'Keep recording free-to-air TV and watching it on your TV.',
     url: `${DOCS_URL}/guide/leaving-fetch`,
-    drawing: 'leaving-fetch'
+    drawing: 'freetvbox'
   }
 ]
 
@@ -179,16 +180,13 @@ const drawMist = ({ mist, vert, frag }) => {
 
 const loadAssets = async () => {
   const fontDir = `${REPO_ROOT}docs/.vitepress/theme/fonts`
-  const drawingDir = `${REPO_ROOT}scripts/social`
-  const [figtree, mono, leavingFetch] = await Promise.all([
+  const [figtree, mono] = await Promise.all([
     readFile(`${fontDir}/figtree-latin-variable.woff2`),
-    readFile(`${fontDir}/geist-mono-latin-500-normal.woff2`),
-    readFile(`${drawingDir}/leaving-fetch.svg`, 'utf8')
+    readFile(`${fontDir}/geist-mono-latin-500-normal.woff2`)
   ])
   return {
     figtree: figtree.toString('base64'),
-    mono: mono.toString('base64'),
-    drawings: { 'leaving-fetch': leavingFetch }
+    mono: mono.toString('base64')
   }
 }
 
@@ -328,6 +326,9 @@ h1 {
 </html>`
 }
 
+const drawingSvg = (id) =>
+  flatSvg({ illustration: illustrations.find((illustration) => illustration.id === id), theme: 'dark' })
+
 const drawingCopyHtml = (card) => [
   card.eyebrow ? `<p class="eyebrow">${card.eyebrow}</p>` : '',
   `<h1>${card.headline}</h1>`,
@@ -397,7 +398,7 @@ h1 em { font-style: normal; color: #3ba4ff; }
 <body>
   ${mistHtml(card)}
   <div class="copy">${drawingCopyHtml(card)}</div>
-  <div class="drawing">${assets.drawings[card.drawing]}</div>
+  <div class="drawing">${drawingSvg(card.drawing)}</div>
   <div class="footer">${wordmarkHtml('small')}<span class="url">${card.url}</span></div>
 </body>
 </html>`
