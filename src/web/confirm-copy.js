@@ -113,7 +113,7 @@ const GUARD_DIALOGS = {
   proxy: ({ header }) => ({
     title: proxyActionLabel(header),
     body: [header
-      ? 'People that this proxy signed in skip the password. Pick it only when it is the only way into Freetvarr\'s port.'
+      ? 'People that this proxy signed in skip the password. Read the warning on this page first.'
       : 'Everyone signs in with the password again.'],
     confirmLabel: header ? `Turn on ${proxyLabelOf(header)}` : 'Turn off the proxy',
     busyLabel: 'Saving…',

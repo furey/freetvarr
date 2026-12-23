@@ -64,7 +64,7 @@ export const SignInSettingsView = {
               <ui-segmented fill aria-labelledby="sign-in-proxy-label" :model-value="state.trusted_header || ''"
                 :options="proxyChoices" :disabled="Boolean(busy)" @update:model-value="saveProxy" />
               <p class="settings-hint">Skips the password for people that a proxy on this computer already signed in. Tailscale Serve sends the Tailscale login of each person on your tailnet, and of each person you shared the device with. Authelia and Authentik send Remote-User. Freetvarr trusts the header only on requests from this computer, or from an address in FREETVARR_TRUSTED_PROXIES.</p>
-              <p class="ui-banner is-warning">Pick a proxy only when it is the only way into Freetvarr's port. Another proxy on this computer, such as cloudflared, the DSM reverse proxy, or Caddy, passes on a header that a browser sends, and that browser then skips the password.</p>
+              <p class="ui-banner is-warning">Leave this on Nobody if another proxy or tunnel to Freetvarr runs on this computer, such as cloudflared, the DSM reverse proxy, or Caddy. Do the same if Freetvarr runs on a Mac, on Windows, or in Docker Desktop. In both cases, somebody could get in without the password.</p>
               <p v-if="identityText" class="settings-hint">{{ identityText }}</p>
             </div>
           </div>
