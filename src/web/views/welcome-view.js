@@ -1075,7 +1075,7 @@ export const WelcomeView = {
     const secureReady = computed(() => !secureInputProblem.value)
 
     const readBootstrap = async (url) => {
-      const status = await api('GET', `/api/tvh-bootstrap/status?url=${encodeURIComponent(url)}`).catch(() => null)
+      const status = await api('POST', '/api/tvh-bootstrap/status', { url }).catch(() => null)
       if (url !== tvhUrl.value.trim()) return
       bootstrap.value = status
       if (status?.fresh && !securePrefixes.value) {

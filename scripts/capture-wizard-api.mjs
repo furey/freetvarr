@@ -140,7 +140,7 @@ const wizardApi = (sim) => {
     'GET /api/recordings': () => ({ recordings: [], total: 0, page: 1, pageSize: 50 }),
     'POST /api/tvh-detect': () => delay(DISCOVER_DELAY_MS).then(() => discoveredTvheadend(sim)),
     'POST /api/tvh-test': ({ body }) => testConnection({ sim, body }),
-    'GET /api/tvh-bootstrap/status': ({ url }) => bootstrapStatus({ sim, url }),
+    'POST /api/tvh-bootstrap/status': ({ body }) => bootstrapStatus({ sim, url: body?.url }),
     'GET /api/tvh-bootstrap/progress': () => bootstrapProgress(sim),
     'POST /api/tvh-bootstrap/apply': ({ body }) => secureTvheadend({ sim, body }),
     'GET /api/tvh-setup/status': () => channelStatus(sim),
@@ -215,7 +215,7 @@ const bootstrapStatus = ({ sim, url }) => {
   const prefixes = suggestedPrefixes(sim)
   return {
     ok: true,
-    url: url.searchParams.get('url') || TVH_URL,
+    url: url || TVH_URL,
     fresh: !sim.secured,
     reason: sim.secured ? 'secured' : 'open-default-entry',
     accessEntries: sim.secured ? null : 1,

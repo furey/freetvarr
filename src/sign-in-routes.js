@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { GUIDE_FEED_PATH } from './guide-feed.js'
 import { RATE_LIMITED_MESSAGE, createRateLimiter } from './rate-limits.js'
+import { createFailureWindow, signInClientKeyOf } from './sign-in-limits.js'
 import { signInPage } from './sign-in-page.js'
 import { SESSION_MAX_AGE_MS, TRUSTED_HEADERS, passwordProblemOf } from './sign-in-store.js'
 
@@ -33,12 +34,16 @@ export const skipCsrfForApiKey = (csrf) => (req, res, next) => (req.signedInVia 
 
 export const trustProxyOf = (trustedProxies = []) => ['loopback', ...trustedProxies]
 
-export const mountSignInRoutes = ({ app, csrf, limiter, store, trustedProxies = [], build = '', now = Date.now }) => {
-  const attemptLimiter = createRateLimiter({ limit: SIGN_IN_ATTEMPT_LIMIT, handler: sendRateLimitedPage({ build }) })
-  const currentPasswordLimiter = createRateLimiter({ limit: SIGN_IN_ATTEMPT_LIMIT, skipSuccessfulRequests: true })
+export const mountSignInRoutes = ({
+  app, csrf, limiter, store, trustedProxies = [], build = '', now = Date.now, failedSignIns = createFailureWindow({ now }),
+}) => {
+  const keyGenerator = (req) => signInClientKeyOf(req.ip)
+  const attemptLimiter = createRateLimiter({ limit: SIGN_IN_ATTEMPT_LIMIT, keyGenerator, handler: sendRateLimitedPage({ build }) })
+  const currentPasswordLimiter = createRateLimiter({ limit: SIGN_IN_ATTEMPT_LIMIT, keyGenerator, skipSuccessfulRequests: true })
   const currentPassword = [currentPasswordLimiter, requireCurrentPassword(store)]
   const summary = (req) => summaryOf({ req, store, trustedProxies })
 
+  app.use(SIGN_IN_PATH, sendOriginOnSignInForms)
   app.use('/api/sign-in', refuseApiKeyWrites)
 
   app.get(SIGN_IN_PATH, (req, res) => {
@@ -47,11 +52,12 @@ export const mountSignInRoutes = ({ app, csrf, limiter, store, trustedProxies = 
     res.type('html').send(signInPage({ build }))
   })
 
-  app.post(SIGN_IN_PATH, attemptLimiter, async (req, res) => {
+  app.post(SIGN_IN_PATH, refuseCrossSiteSignIn({ build }), attemptLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     if (!store.isOn()) return res.redirect(303, SIGN_IN_DONE_PATH)
-    if (isCrossSiteForm(req)) return res.status(403).type('html').send(signInPage({ error: CROSS_SITE_MESSAGE, build }))
+    if (failedSignIns.isFull()) return res.status(429).type('html').send(signInPage({ error: TOO_MANY_FAILURES_MESSAGE, build }))
     if (!(await store.checkPassword(req.body?.password))) {
+      failedSignIns.record()
       return res.status(401).type('html').send(signInPage({ error: WRONG_PASSWORD_MESSAGE, build }))
     }
     setSessionCookie({ req, res, value: store.newSession(now()) })
@@ -194,9 +200,39 @@ const clearSessionCookie = ({ req, res }) => res.clearCookie(SESSION_COOKIE, coo
 
 const cookieOptionsOf = (req) => ({ httpOnly: true, sameSite: 'lax', secure: Boolean(req.secure), path: '/' })
 
+const refuseCrossSiteSignIn = ({ build }) => (req, res, next) => {
+  if (!isCrossSiteForm(req)) return next()
+  res.setHeader('Cache-Control', 'no-store')
+  res.status(403).type('html').send(signInPage({ error: CROSS_SITE_MESSAGE, build }))
+}
+
 const isCrossSiteForm = (req) => {
   const site = req.get('sec-fetch-site')
-  return Boolean(site) && !SAME_SITE_FETCHES.includes(site)
+  if (site) return !SAME_SITE_FETCHES.includes(site)
+  return isDirectRequest(req) && isForeignOrigin(req)
+}
+
+const sendOriginOnSignInForms = (req, res, next) => {
+  res.setHeader('Referrer-Policy', 'same-origin')
+  next()
+}
+
+const isDirectRequest = (req) => !req.app?.get('trust proxy fn')?.(req.socket?.remoteAddress, 0)
+
+const isForeignOrigin = (req) => {
+  const origin = req.get('origin')
+  if (!origin) return false
+  if (origin === 'null') return true
+  const originHost = hostOfUrl(origin)
+  return !originHost || originHost !== hostOfUrl(`http://${req.get('host') ?? ''}`)
+}
+
+const hostOfUrl = (url) => {
+  try {
+    return new URL(url).host.toLowerCase()
+  } catch {
+    return null
+  }
 }
 
 const bearerOf = (header) => /^Bearer\s+(\S+)$/i.exec(String(header ?? '').trim())?.[1] ?? null
@@ -217,3 +253,4 @@ const SIGN_IN_DONE_PATH = '/'
 const SESSION_RENEW_AFTER_MS = 24 * 60 * 60 * 1000
 const SAME_SITE_FETCHES = ['same-origin', 'none']
 const CROSS_SITE_MESSAGE = 'Open Freetvarr itself to sign in.'
+const TOO_MANY_FAILURES_MESSAGE = 'Too many wrong passwords on this Freetvarr in the last hour. Devices that are signed in keep working. Try again later.'

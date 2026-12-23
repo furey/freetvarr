@@ -24,7 +24,7 @@ Freetvarr's Docker Compose file, which the install downloads, runs Freetvarr and
 In a terminal, run this command in the folder where you want a `freetvarr` folder to appear:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/furey/freetvarr/main/install.sh | sh
+curl -fsSL https://github.com/furey/freetvarr/releases/latest/download/install.sh | sh
 ```
 
 <BrowserFrame src="/install-demo.mp4" poster="/install-demo-poster.jpg" ratio="1280 / 960" label="Terminal" single aria-label="The one-line install in a terminal, from the curl command to the address of setup" />
@@ -68,7 +68,7 @@ Use this instead of the script if you prefer to run each command yourself in a t
 2. Download the Docker Compose file:
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/furey/freetvarr/main/docker-compose.example.yml -o docker-compose.yml
+   curl -fsSL https://github.com/furey/freetvarr/releases/latest/download/docker-compose.example.yml -o docker-compose.yml
    ```
 
 3. Optional: write a `.env` with `PUID` and `PGID` set to your user and group (`id -u` and `id -g`), one per line, for example:
@@ -87,6 +87,23 @@ Use this instead of the script if you prefer to run each command yourself in a t
    The first start downloads the Docker images, which takes a few minutes.
 5. In a browser, open `http://<host-ip>:3733` and proceed to [step 2](#_2-run-setup).
 
+::: details Check the downloads (optional)
+
+Each [release](https://github.com/furey/freetvarr/releases) has the files `install.sh`, `docker-compose.example.yml`, `docker-compose.hwaccel.example.yml`, and `SHA256SUMS`. The install script checks the SHA-256 hash of the Docker Compose file that it downloads. If the hash is different, the script stops and changes nothing.
+
+To check a Docker Compose file that you downloaded by hand, run these two commands in the `freetvarr` folder. The two hashes must be the same.
+
+```sh
+curl -fsSL https://github.com/furey/freetvarr/releases/latest/download/SHA256SUMS | grep docker-compose.example.yml
+sha256sum docker-compose.yml
+```
+
+On a Mac, use `shasum -a 256 docker-compose.yml` for the second command.
+
+GitHub also keeps a signed record of the files of each release. To check a file against that record, use the [GitHub CLI](https://cli.github.com/) `2.81.0` or later. Download the file first, then give its path and the version of its release, for example `gh release verify-asset 3.12.1 ./install.sh --repo furey/freetvarr`.
+
+:::
+
 ### Install: NAS container app
 
 Use this instead of the script if your NAS has no SSH access, or if you prefer to manage Freetvarr in the NAS container app.
@@ -95,7 +112,7 @@ Use this instead of the script if your NAS has no SSH access, or if you prefer t
 2. Create two subfolders in it: `config` (settings) and `data` (recordings and your media library).
 3. Optional: save a `.env` in the folder with your NAS user's `PUID` and `PGID`, one per line, for example `PUID=1026` and `PGID=100`.
 4. In the NAS container app, create a Compose project (some apps call it a stack) in the folder you made.
-5. Upload [`docker-compose.example.yml`](https://raw.githubusercontent.com/furey/freetvarr/main/docker-compose.example.yml), or paste its content.
+5. Upload [`docker-compose.example.yml`](https://github.com/furey/freetvarr/releases/latest/download/docker-compose.example.yml), or paste its content.
 6. Start the project. The NAS container app downloads the Docker images and starts the Docker containers.
 7. In a browser, open `http://<nas-ip>:3733` and proceed to [step 2](#_2-run-setup).
 

@@ -3,15 +3,19 @@ set -eu
 
 # Install Freetvarr and TVHeadend with Docker Compose.
 #
-#   curl -fsSL https://raw.githubusercontent.com/furey/freetvarr/main/install.sh | sh
+#   curl -fsSL https://github.com/furey/freetvarr/releases/latest/download/install.sh | sh
 #
 # Makes a folder (./freetvarr, or FREETVARR_DIR), downloads the compose file,
 # writes a .env with your user and group for you to confirm, then starts both
 # services. Re-running it keeps an existing .env and compose file.
 
+RELEASE=""
+COMPOSE_SHA256=""
+
 FREETVARR_DIR="${FREETVARR_DIR:-$PWD/freetvarr}"
-FREETVARR_REF="${FREETVARR_REF:-main}"
-COMPOSE_URL="https://raw.githubusercontent.com/furey/freetvarr/${FREETVARR_REF}/docker-compose.example.yml"
+REPO_URL="https://github.com/furey/freetvarr"
+LATEST_INSTALL_URL="$REPO_URL/releases/latest/download/install.sh"
+COMPOSE_URL="$REPO_URL/releases/download/$RELEASE/docker-compose.example.yml"
 
 use_colour() { [ -t "$1" ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != "dumb" ]; }
 
@@ -118,61 +122,103 @@ host_address() {
   printf '%s' "$address"
 }
 
-command -v docker >/dev/null 2>&1 || fail "docker not found on the PATH. Install Docker first, or sign in over SSH so a NAS Docker is on the PATH."
-docker compose version >/dev/null 2>&1 || fail "docker compose (v2) not found. Install the Docker Compose plugin."
-docker info >/dev/null 2>&1 || fail "cannot reach the Docker daemon. Run this as a user in the docker group, or with sudo."
+download() {
+  curl -fsSL --proto '=https' --proto-redir '=https' "$1" -o "$2"
+}
 
-banner
-case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*) fail "Windows is not supported yet. Run Freetvarr on Linux (a NAS, mini PC, or Raspberry Pi) or a Mac." ;;
-esac
-mkdir -p "$FREETVARR_DIR"
-cd "$FREETVARR_DIR"
-info "folder: $FREETVARR_DIR"
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'
+  elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 < "$1" | awk '{print $NF}'
+  fi
+}
 
-if [ -f docker-compose.yml ]; then
-  info "keeping the existing docker-compose.yml"
-else
-  curl -fsSL "$COMPOSE_URL" -o docker-compose.yml || fail "could not download $COMPOSE_URL"
-  ok "downloaded docker-compose.yml"
-fi
+run_latest_release() {
+  [ -z "${FREETVARR_FORWARDED:-}" ] || fail "the latest release has no install.sh for a version. Download it from $REPO_URL/releases"
+  script="$(mktemp)"
+  trap 'rm -f "$script"' EXIT
+  trap 'exit 130' INT TERM
+  download "$LATEST_INSTALL_URL" "$script" || fail "could not download $LATEST_INSTALL_URL"
+  grep -q '^RELEASE="[0-9]' "$script" || fail "$LATEST_INSTALL_URL is not an install.sh for a version"
+  FREETVARR_FORWARDED=1 sh "$script"
+}
 
-if [ -f .env ]; then
-  env_line="keeping the existing .env"
-else
-  zone="$(host_zone || true)"
-  {
-    say "PUID=${SUDO_UID:-$(id -u)}"
-    say "PGID=${SUDO_GID:-$(id -g)}"
-    say "# TZ=${zone:-Australia/Sydney}"
-  } > .env
-  env_line="wrote .env"
-fi
+download_compose() {
+  partial="$(mktemp ./.docker-compose.XXXXXX)"
+  trap 'rm -f "$partial"' EXIT
+  trap 'exit 130' INT TERM
+  download "$COMPOSE_URL" "$partial" || fail "could not download $COMPOSE_URL"
+  actual="$(sha256_of "$partial")"
+  [ -n "$actual" ] || fail "no SHA-256 tool found (sha256sum, shasum, or openssl). Install one, then run this script again."
+  [ "$actual" = "$COMPOSE_SHA256" ] || fail "the downloaded compose file does not match release $RELEASE (SHA-256 $actual). It was not saved."
+  chmod 644 "$partial"
+  mv "$partial" docker-compose.yml
+}
 
-if ! never_started; then
-  info "$env_line"
-else
-  ok "$env_line:"
-  sed 's/^/    /' .env
-  answer="$(ask_key 'Files will be owned by this PUID and PGID. Start now? [Y/n/e = edit .env first]' "yYnNeE$ESC")"
-  case "$answer" in
-    "$ESC") warn "cancelled. Nothing started. Run this script again when you are ready."; exit 0 ;;
-    n|N) warn "stopped. Edit $FREETVARR_DIR/.env, then run this script again."; exit 0 ;;
-    e|E) "${EDITOR:-vi}" .env < /dev/tty > /dev/tty ;;
+main() {
+  if [ -z "$RELEASE" ]; then
+    run_latest_release
+    exit $?
+  fi
+
+  command -v docker >/dev/null 2>&1 || fail "docker not found on the PATH. Install Docker first, or sign in over SSH so a NAS Docker is on the PATH."
+  docker compose version >/dev/null 2>&1 || fail "docker compose (v2) not found. Install the Docker Compose plugin."
+  docker info >/dev/null 2>&1 || fail "cannot reach the Docker daemon. Run this as a user in the docker group, or with sudo."
+
+  banner
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) fail "Windows is not supported yet. Run Freetvarr on Linux (a NAS, mini PC, or Raspberry Pi) or a Mac." ;;
   esac
-fi
+  mkdir -p "$FREETVARR_DIR"
+  cd "$FREETVARR_DIR"
+  info "folder: $FREETVARR_DIR"
 
-config_path="$(sed -n 's/^CONFIG_PATH=//p' .env)"
-data_path="$(sed -n 's/^DATA_PATH=//p' .env)"
-mkdir -p "${config_path:-./config}" "${data_path:-./data}"
+  if [ -f docker-compose.yml ]; then
+    info "keeping the existing docker-compose.yml"
+  else
+    download_compose
+    ok "downloaded docker-compose.yml for Freetvarr $RELEASE"
+  fi
 
-docker compose pull
-docker compose up -d
+  if [ -f .env ]; then
+    env_line="keeping the existing .env"
+  else
+    zone="$(host_zone || true)"
+    {
+      say "PUID=${SUDO_UID:-$(id -u)}"
+      say "PGID=${SUDO_GID:-$(id -g)}"
+      say "# TZ=${zone:-Australia/Sydney}"
+    } > .env
+    env_line="wrote .env"
+  fi
 
-port="$(sed -n 's/^FREETVARR_PORT=//p' .env)"
-address="$(host_address || true)"
-say ""
-url="http://${address:-<this-host-ip>}:${port:-3733}"
-printf '%s[install]%s %sFreetvarr is starting.%s Open %s%s%s to run the setup wizard.\n' \
-  "$DIM" "$RESET" "$GREEN" "$RESET" "$LINK" "$url" "$RESET"
-info "To update later: cd $FREETVARR_DIR && docker compose pull && docker compose up -d"
+  if ! never_started; then
+    info "$env_line"
+  else
+    ok "$env_line:"
+    sed 's/^/    /' .env
+    answer="$(ask_key 'Files will be owned by this PUID and PGID. Start now? [Y/n/e = edit .env first]' "yYnNeE$ESC")"
+    case "$answer" in
+      "$ESC") warn "cancelled. Nothing started. Run this script again when you are ready."; exit 0 ;;
+      n|N) warn "stopped. Edit $FREETVARR_DIR/.env, then run this script again."; exit 0 ;;
+      e|E) "${EDITOR:-vi}" .env < /dev/tty > /dev/tty ;;
+    esac
+  fi
+
+  config_path="$(sed -n 's/^CONFIG_PATH=//p' .env)"
+  data_path="$(sed -n 's/^DATA_PATH=//p' .env)"
+  mkdir -p "${config_path:-./config}" "${data_path:-./data}"
+
+  docker compose pull
+  docker compose up -d
+
+  port="$(sed -n 's/^FREETVARR_PORT=//p' .env)"
+  address="$(host_address || true)"
+  say ""
+  url="http://${address:-<this-host-ip>}:${port:-3733}"
+  printf '%s[install]%s %sFreetvarr is starting.%s Open %s%s%s to run the setup wizard.\n' \
+    "$DIM" "$RESET" "$GREEN" "$RESET" "$LINK" "$url" "$RESET"
+  info "To update later: cd $FREETVARR_DIR && docker compose pull && docker compose up -d"
+}
+
+main "$@"
