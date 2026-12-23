@@ -18,6 +18,7 @@ import {
   newCardMetaOf,
   onNowMetaOf,
   greetingFor,
+  hasNothingRecorded,
   showHrefOf,
   splitClock,
 } from '/home-feed.js'
@@ -206,7 +207,7 @@ export const HomeView = {
           </div>
         </section>
 
-        <section v-if="!inProgress.length && !newRecordings.length" class="ui-empty" aria-label="Nothing recorded yet">
+        <section v-if="nothingRecorded" class="ui-empty" aria-label="Nothing recorded yet">
           <h2 class="ui-empty-title">Nothing recorded yet</h2>
           <p class="ui-empty-text">Find a show in the TV guide and record it. New recordings show up here.</p>
           <a href="#/guide" class="ui-button ui-button-primary">Find a show in the TV guide</a>
@@ -289,9 +290,9 @@ export const HomeView = {
   setup() {
     homeStore.value = cachedHome(Date.now())
     const home = computed(() => homeStore.value ?? EMPTY_HOME)
-    const inProgress = computed(() => home.value.inProgress)
     const newRecordings = computed(() => home.value.newRecordings)
     const shows = computed(() => home.value.shows)
+    const nothingRecorded = computed(() => hasNothingRecorded(home.value))
     const forYouPayload = computed(() => home.value.forYouPayload)
     const nowEntries = computed(() => home.value.nowEntries)
     const upcoming = computed(() => home.value.upcoming)
@@ -630,7 +631,7 @@ export const HomeView = {
 
     return {
       showArtOf,
-      episodePictureOf, loaded, settled, placeholderHidden, greeting, heroSlides, runSlideAction, inProgress, newRecordings, newRecordingsRow, onNow, tonight,
+      episodePictureOf, loaded, settled, placeholderHidden, greeting, heroSlides, runSlideAction, nothingRecorded, newRecordingsRow, onNow, tonight,
       optionsShow, optionsOpen, load, onOptionsStopped, showFlash, watchChannel, showHref, newCardMeta, newCardLabel,
       clockOf, fallbackStyleOf, onNowMetaOf, tonightMeta: tonightMetaOf,
       forYou, forYouRow, forYouSection, forYouHref: FOR_YOU_HREF, libraryCountText, forYouCountText,

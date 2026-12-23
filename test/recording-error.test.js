@@ -49,6 +49,17 @@ test('diagnoseRecordingError: covers path mismatches, TVHeadend status, and perm
   assert.equal(diagnoseRecordingError("EACCES: permission denied, link '/a' -> '/b'").title, 'Permission denied')
 })
 
+test('diagnoseRecordingError: a full disk opens the full disk steps', () => {
+  assert.equal(diagnoseRecordingError('ENOSPC: no space left on device, copyfile').doc, 'guide/troubleshooting#full-disk')
+})
+
+test('diagnoseRecordingError: a path mismatch names the fields as Settings shows them', () => {
+  const { meaning, steps } = diagnoseRecordingError('TVHeadend file path is outside the recordings mount (Completed OK)')
+  assert.match(steps.join(' '), /As TVHeadend sees it/)
+  assert.match(steps.join(' '), /As Freetvarr sees it/)
+  assert.doesNotMatch([meaning, ...steps].join(' '), /TVHeadend recordings path|Recordings root/)
+})
+
 test('diagnoseRecordingError: falls back to general steps', () => {
   const d = diagnoseRecordingError('something odd')
   assert.equal(d.title, 'Import error')

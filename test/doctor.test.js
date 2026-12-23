@@ -224,7 +224,7 @@ test('runDoctor: the open default access entry warns that anyone can change TVHe
   assert.equal(check.status, 'warn')
   assert.match(check.detail, /0\.0\.0\.0\/0,::\/0/)
   assert.match(check.detail, /anyone.*change TVHeadend/)
-  assert.match(check.fix, /SECURE AND CONNECT/)
+  assert.match(check.fix, /press Secure and connect/)
   assert.equal(check.doc, 'guide/tvheadend-by-hand#_2-secure-tvheadend')
 })
 
@@ -248,7 +248,7 @@ test('runDoctor: an empty hardware tree and no inputs fails the tuner check', as
   const tuners = byId(report)['tvh.tuners']
   assert.equal(tuners.status, 'fail')
   assert.doesNotMatch(tuners.fix, /network_mode/)
-  assert.match(tuners.fix, /SETTINGS → SETUP → CHANNELS/)
+  assert.match(tuners.fix, /Settings → SYSTEM → Setup → Channels/)
   assert.equal(tuners.action.href, '#/settings/system/setup/channels')
   assert.equal(tuners.doc, 'guide/troubleshooting#missing-tuner')
 })
@@ -1031,7 +1031,7 @@ test('guide.sources: skips with no sources, passes with each source score, horiz
 test('guide.sources: before the confirm step it passes and says where to turn the merged guide on', () => {
   const result = guideSourcesCheck({ view: sourcesView({ mergedOn: false, repoint: { state: 'pending' } }), nowMs: SOURCES_NOW })
   assert.equal(result.status, 'pass')
-  assert.match(result.detail, /SETTINGS → GUIDE/)
+  assert.match(result.detail, /Settings → WATCHING → Guide/)
 })
 
 test('guide.sources: warns when the merged file is older than 12 h', () => {

@@ -1,32 +1,49 @@
 import { ref, reactive, onMounted } from '/vendor/vue.esm-browser.prod.js'
-import { arrStatusOf, keyPlaceholderOf, findResultText } from '/arr-text.js'
+import { FIND_ARR_HINT, arrFailureOf, arrRowOf, arrStatusOf, keyPlaceholderOf, findResultText } from '/arr-text.js'
+import { holdCheck } from '/pending.js'
 import { api } from '/shared/api.js'
+import { useEasedRowHeight } from '/shared/composables.js'
+
+const ArrStatusRow = {
+  props: { status: { type: Object, default: null } },
+  template: `
+    <div ref="root" class="settings-row">
+      <div class="arr-status-row" role="status">
+        <span :class="['ui-dot', ARR_DOTS[status?.kind ?? 'none']]" aria-hidden="true"></span>
+        <span class="settings-toggle-text">
+          <span class="settings-row-title"><template v-if="status">{{ status.title }}</template><span v-else class="ui-skeleton is-text" style="--skeleton-w: 6em"></span></span>
+          <span class="settings-row-meta"><meta-line v-if="status" :text="status.detail" /><span v-else class="ui-skeleton is-text" style="--skeleton-w: 14em"></span></span>
+        </span>
+      </div>
+    </div>
+  `,
+  setup() {
+    const root = ref(null)
+    useEasedRowHeight(() => root.value)
+    return { root, ARR_DOTS }
+  },
+}
+
+const ARR_DOTS = { none: 'is-none', ok: 'is-ok', err: 'is-fail' }
 
 export const ArrSettings = {
+  components: { ArrStatusRow },
   template: `
     <div class="settings-group" data-setting="arr-find">
       <div class="ui-group">
         <div class="settings-row">
           <div class="settings-row-actions">
-            <button type="button" :class="['ui-button', { 'is-pending': finding }]" :disabled="finding" @click="find">
-              <template v-if="finding"><span class="spinner" aria-hidden="true"></span> Looking…</template><template v-else><search-icon /> Find Sonarr and Radarr</template>
-            </button>
-            <span v-if="findText" class="status-readout info" role="status">{{ findText }}</span>
+            <check-button class="ui-button" :checking="finding" busy-label="Looking…" @click="find"><search-icon /> Find Sonarr and Radarr</check-button>
+            <check-status class="status-readout info" :text="findText" :checking="finding" />
           </div>
-          <p class="settings-hint">Looks on this server, ports 8989 and 7878.</p>
+          <p class="settings-hint"><rich-text :text="FIND_ARR_HINT" /></p>
         </div>
       </div>
     </div>
     <div class="settings-group" data-setting="sonarr">
       <h3 class="ui-group-label">Sonarr</h3>
       <div class="ui-group">
-        <div v-if="status.sonarr" class="settings-row arr-status-row">
-          <span :class="['ui-dot', status.sonarr.kind === 'ok' ? 'is-ok' : 'is-fail']" aria-hidden="true"></span>
-          <span class="settings-toggle-text">
-            <span class="settings-row-title">{{ status.sonarr.title }}</span>
-            <span v-if="status.sonarr.detail" class="settings-row-meta"><meta-line :text="status.sonarr.detail" /></span>
-          </span>
-        </div>
+        <arr-status-row :status="rowOf('sonarr')" />
         <div class="settings-row" data-setting="sonarr-url">
           <label class="field-label" for="settings-sonarr-url">Sonarr URL</label>
           <input v-no-autofill id="settings-sonarr-url" type="url" class="field-input" v-model="form.sonarr.url"
@@ -39,22 +56,14 @@ export const ArrSettings = {
           <p v-if="saved.sonarr?.keySource === 'config.xml'" class="settings-hint">Read from Sonarr's <code>config.xml</code>.</p>
         </div>
         <div class="settings-row settings-row-actions">
-          <button type="button" :class="['ui-button', 'ui-button-sm', { 'is-pending': testing === 'sonarr' }]" :disabled="Boolean(testing)" @click="test('sonarr')">
-            <template v-if="testing === 'sonarr'"><span class="spinner" aria-hidden="true"></span> Testing…</template><template v-else><pulse-icon /> Test connection</template>
-          </button>
+          <check-button class="ui-button ui-button-sm" :checking="isTesting('sonarr')" :disabled="Boolean(testing)" @click="test('sonarr')"><pulse-icon /> Test connection</check-button>
         </div>
       </div>
     </div>
     <div class="settings-group" data-setting="radarr">
       <h3 class="ui-group-label">Radarr</h3>
       <div class="ui-group">
-        <div v-if="status.radarr" class="settings-row arr-status-row">
-          <span :class="['ui-dot', status.radarr.kind === 'ok' ? 'is-ok' : 'is-fail']" aria-hidden="true"></span>
-          <span class="settings-toggle-text">
-            <span class="settings-row-title">{{ status.radarr.title }}</span>
-            <span v-if="status.radarr.detail" class="settings-row-meta"><meta-line :text="status.radarr.detail" /></span>
-          </span>
-        </div>
+        <arr-status-row :status="rowOf('radarr')" />
         <div class="settings-row" data-setting="radarr-url">
           <label class="field-label" for="settings-radarr-url">Radarr URL</label>
           <input v-no-autofill id="settings-radarr-url" type="url" class="field-input" v-model="form.radarr.url"
@@ -67,9 +76,7 @@ export const ArrSettings = {
           <p v-if="saved.radarr?.keySource === 'config.xml'" class="settings-hint">Read from Radarr's <code>config.xml</code>.</p>
         </div>
         <div class="settings-row settings-row-actions">
-          <button type="button" :class="['ui-button', 'ui-button-sm', { 'is-pending': testing === 'radarr' }]" :disabled="Boolean(testing)" @click="test('radarr')">
-            <template v-if="testing === 'radarr'"><span class="spinner" aria-hidden="true"></span> Testing…</template><template v-else><pulse-icon /> Test connection</template>
-          </button>
+          <check-button class="ui-button ui-button-sm" :checking="isTesting('radarr')" :disabled="Boolean(testing)" @click="test('radarr')"><pulse-icon /> Test connection</check-button>
         </div>
       </div>
     </div>
@@ -95,12 +102,16 @@ export const ArrSettings = {
     const saved = reactive({ sonarr: null, radarr: null })
     const form = reactive({ sonarr: { url: '', apiKey: '' }, radarr: { url: '', apiKey: '' } })
     const status = reactive({ sonarr: null, radarr: null })
+    const openingTest = reactive({ sonarr: false, radarr: false })
     const unmonitor = ref(true)
     const loaded = ref(false)
     const finding = ref(false)
     const findText = ref('')
     const testing = ref('')
     let savedUnmonitor = true
+
+    const isTesting = (app) => testing.value === app || openingTest[app]
+    const rowOf = (app) => arrRowOf({ status: status[app], saved: saved[app] })
 
     const use = (body) => {
       for (const app of apps) {
@@ -116,33 +127,43 @@ export const ArrSettings = {
     const test = async (app) => {
       testing.value = app
       try {
-        await save()
-        status[app] = arrStatusOf({ app, result: await api('POST', `/api/arr/${app}/test`, {}) })
+        const result = await holdCheck(async () => {
+          await save()
+          return api('POST', `/api/arr/${app}/test`, {})
+        })
+        status[app] = arrStatusOf({ app, result })
       } catch (err) {
-        status[app] = { kind: 'err', title: 'Not connected', detail: err.message }
+        status[app] = arrFailureOf(err)
       } finally {
         testing.value = ''
       }
     }
 
     const load = async () => {
-      const body = await api('GET', '/api/arr').catch(() => null)
-      if (!body) return
-      use(body)
-      for (const app of apps) {
-        if (body[app.key].url && body[app.key].hasKey) {
-          api('POST', `/api/arr/${app.key}/test`, {})
-            .then((result) => { status[app.key] = arrStatusOf({ app: app.key, result }) })
-            .catch(() => {})
-        }
+      try {
+        const body = await api('GET', '/api/arr')
+        use(body)
+        await Promise.all(apps.filter(({ key }) => body[key].url && body[key].hasKey).map(({ key }) => testOnOpening(key)))
+      } catch (err) {
+        for (const { key } of apps) status[key] = arrFailureOf(err)
+      }
+    }
+
+    const testOnOpening = async (app) => {
+      openingTest[app] = true
+      try {
+        status[app] = arrStatusOf({ app, result: await api('POST', `/api/arr/${app}/test`, {}) })
+      } catch (err) {
+        status[app] = arrFailureOf(err)
+      } finally {
+        openingTest[app] = false
       }
     }
 
     const find = async () => {
       finding.value = true
-      findText.value = ''
       try {
-        const found = await api('POST', '/api/arr/find', {})
+        const found = await holdCheck(() => api('POST', '/api/arr/find', {}))
         for (const app of apps) {
           if (found[app.key]?.url && !form[app.key].url) form[app.key].url = found[app.key].url
         }
@@ -171,6 +192,6 @@ export const ArrSettings = {
 
     onMounted(load)
     expose({ save, load })
-    return { saved, form, status, unmonitor, loaded, finding, findText, testing, keyPlaceholderOf, find, test }
+    return { saved, form, status, unmonitor, loaded, finding, findText, testing, rowOf, isTesting, FIND_ARR_HINT, keyPlaceholderOf, find, test }
   },
 }

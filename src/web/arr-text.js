@@ -19,6 +19,17 @@ export const keyPlaceholderOf = ({ app, saved }) => {
   return `Paste the key from ${APP_NAMES[app]} → Settings → General`
 }
 
+export const arrFailureOf = (err) => ({ kind: 'err', title: 'Not connected', detail: err.message })
+
+export const arrRowOf = ({ status, saved }) => {
+  if (status) return status
+  if (!saved) return null
+  if (!saved.hasKey) return { kind: 'none', title: 'Not tested', detail: 'Enter the URL and the API key, then press Test connection.' }
+  return { kind: 'none', title: 'Key saved', detail: saved.url || 'Enter the URL, then press Test connection.' }
+}
+
+export const FIND_ARR_HINT = 'Looks on this server, on the servers that run Plex and TVHeadend, and for Docker containers named sonarr and radarr. It tries ports 8989 and 7878, or the port in a config.xml that Freetvarr can read.'
+
 export const findResultText = (found = {}) => {
   const lines = Object.entries(APP_NAMES).map(([app, name]) => {
     const entry = found[app]

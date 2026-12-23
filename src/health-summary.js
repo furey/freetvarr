@@ -6,6 +6,7 @@ import { getRecordingState } from './epg.js'
 import { getActiveSyncId, getMediaRoot, getRecordingsRoot } from './sync.js'
 import { isTvheadendUrlSet } from './tvheadend-unconfigured.js'
 import { syncRowOf } from './sync-history.js'
+import { checkTitleOf } from './web/health-page.js'
 
 export const HEALTH_LEVELS = ['ok', 'warn', 'fail']
 
@@ -161,9 +162,7 @@ const doctorFinding = (check) => {
   return null
 }
 
-const checkSubjectOf = ({ group, title = '' }) => (group === 'tvheadend' && !title.includes('TVHeadend')
-  ? `TVHeadend ${lowerFirst(title)}`
-  : lowerFirst(title))
+const checkSubjectOf = (check) => lowerFirst(checkTitleOf(check))
 
 const lowerFirst = (text) => (/^[A-Z][a-z]/.test(text) && !KEEP_CASE.some((word) => text.startsWith(word))
   ? text.charAt(0).toLowerCase() + text.slice(1)
@@ -181,7 +180,7 @@ const TVHEADEND_FINDINGS = {
   stale: { level: 'warn', sentence: 'TVHeadend is slow to answer.' },
 }
 
-const KEEP_CASE = ['TVHeadend', 'Plex', 'Live TV']
+const KEEP_CASE = ['TVHeadend', 'Freetvbox', 'Plex', 'Live TV']
 
 let summaryCache = null
 let summaryInflight = null

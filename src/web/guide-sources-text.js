@@ -149,7 +149,7 @@ const ADDED_SHOWN = 4
 const REASONS = {
   freetvbox: FREETVBOX_GUIDE_TEXT,
   'no-plan': 'Freetvarr has no merged guide for your time zone yet. TVHeadend keeps the guide it has.',
-  'no-tvheadend': 'Freetvarr could not read TVHeadend. Check the connection under SETTINGS → TVHEADEND.',
+  'no-tvheadend': 'Freetvarr could not read TVHeadend. Check the connection under Settings → SYSTEM → TVHeadend.',
   'no-grabber': 'This TVHeadend cannot download a guide from an address, so it keeps the guide that comes with the broadcast.',
   'custom-grabber': 'TVHeadend reads a guide address that Freetvarr does not merge, so it stays as it is.',
   'no-address': 'Freetvarr found no address that TVHeadend can reach it on.',

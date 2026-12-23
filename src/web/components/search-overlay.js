@@ -115,7 +115,7 @@ export const SearchOverlay = {
       searching: searching.value,
       failed: Boolean(guideFailure.value),
       guideCount: programmes.value.length,
-      recordingCount: shows.value.length,
+      recordings: shows.value,
       minLength: MIN_QUERY_LENGTH,
     }))
     let debounceTimer = null

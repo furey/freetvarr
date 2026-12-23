@@ -19,6 +19,7 @@ export const signInPage = ({ error = '', build = '' } = {}) => `<!doctype html>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href="/fonts/figtree-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
 ${STYLESHEETS.map((href) => `    <link rel="stylesheet" href="${href}${versionQueryOf(build)}" />`).join('\n')}
+    <script type="module" src="/sign-in.js${versionQueryOf(build)}"></script>
   </head>
   <body class="bg-bg text-text-1 font-sans min-h-dvh">
     <main class="sign-in-page">
@@ -30,10 +31,17 @@ ${STYLESHEETS.map((href) => `    <link rel="stylesheet" href="${href}${versionQu
         <div class="ui-group">
           <div class="settings-row">
             <label class="field-label" for="sign-in-password">Password</label>
-            <input id="sign-in-password" class="field-input${error ? ' is-invalid' : ''}" type="password" name="password" autocomplete="current-password" required autofocus${error ? ' aria-invalid="true" aria-describedby="sign-in-error"' : ''} />
-${error ? `            <p id="sign-in-error" class="status-readout field-status err" role="alert">${escapeHtml(error)}</p>\n` : ''}          </div>
+            <input id="sign-in-password" class="field-input${error ? ' is-invalid' : ''}" type="password" name="password" autocomplete="current-password" required autofocus${error ? ' aria-invalid="true" aria-describedby="sign-in-error"' : ''} data-sign-in="field" />
+            <p id="sign-in-error" class="status-readout field-status err" role="alert" data-sign-in="error"${error ? '' : ' hidden'}>${escapeHtml(error)}</p>
+          </div>
         </div>
-        <button type="submit" class="ui-button ui-button-primary sign-in-submit">Sign in</button>
+        <button type="submit" class="ui-button ui-button-primary sign-in-submit" data-sign-in="button">
+          <span class="check-faces">
+            <span class="check-face is-idle">Sign in</span>
+            <span class="check-face is-busy"><span class="spinner" aria-hidden="true"></span>Checking…</span>
+          </span>
+        </button>
+        <p class="ui-visually-hidden" role="status" data-sign-in="progress"></p>
         <p class="settings-hint sign-in-hint">Forgot the password? <a href="${SIGN_IN_DOC_URL}" target="_blank" rel="noopener noreferrer">Turn sign-in off</a> on the computer that runs Freetvarr.</p>
       </form>
     </main>

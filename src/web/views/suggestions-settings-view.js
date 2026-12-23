@@ -10,8 +10,10 @@ import {
   categoriesOnCountOf,
   tierReasonOf,
   tierSummaryOf,
+  withFreshProbe,
 } from '/for-you.js'
 import { api } from '/shared/api.js'
+import { holdCheck } from '/pending.js'
 import { forYouWrite } from '/shared/taste-store.js'
 import { REPO_HREF, privacyLookupTextOf } from '/for-you-privacy.js'
 import { forYouHidden, forYouMutedCategories, forYouShown, keepForYouAnimate, showInRow, unhideShow, unmuteCategory } from '/shared/for-you-session.js'
@@ -77,11 +79,9 @@ export const SuggestionsSettingsView = {
           <div class="settings-row suggestions-level">
             <span class="settings-toggle-text">
               <span class="settings-row-title"><span v-if="!loaded" class="ui-skeleton is-text" style="--skeleton-w: 13em"></span><template v-else>{{ tierSummary }}</template></span>
-              <span class="settings-row-meta"><span v-if="!loaded" class="ui-skeleton is-text" style="--skeleton-w: 16em"></span><template v-else>{{ tierReason }}</template></span>
+              <span class="settings-row-meta"><span v-if="!loaded" class="ui-skeleton is-text" style="--skeleton-w: 16em"></span><template v-else>{{ probeError || tierReason }}</template></span>
             </span>
-            <button type="button" class="ui-button ui-button-secondary suggestions-probe" :disabled="probing || !loaded" @click="checkAgain">
-              {{ probing ? 'Checking…' : 'Check again' }}
-            </button>
+            <check-button class="ui-button ui-button-secondary suggestions-probe" :checking="probing" :disabled="!loaded" busy-label="Checking…" @click="checkAgain">Check again</check-button>
           </div>
           <div class="settings-row">
             <ui-segmented fill class="suggestions-tiers" aria-label="Suggestion level"
@@ -164,6 +164,7 @@ export const SuggestionsSettingsView = {
     const savingCategory = ref('')
     const unhiding = ref('')
     const error = ref('')
+    const probeError = ref('')
     const { confirming, confirmBusy, askConfirm, closeConfirm, runConfirmed } = useConfirm()
 
     const tierSummary = computed(() => tierSummaryOf(settings.value))
@@ -240,12 +241,13 @@ export const SuggestionsSettingsView = {
 
     const checkAgain = async () => {
       probing.value = true
-      error.value = ''
       try {
-        await api('POST', '/api/for-you/probe')
-        settings.value = await api('GET', '/api/for-you/settings')
+        await holdCheck(() => api('POST', '/api/for-you/probe'))
+        const fresh = await api('GET', '/api/for-you/settings')
+        settings.value = withFreshProbe({ settings: settings.value, fresh })
+        probeError.value = ''
       } catch (err) {
-        error.value = `Hardware check failed: ${err.message}`
+        probeError.value = `Hardware check failed: ${err.message}`
       } finally {
         probing.value = false
       }
@@ -294,7 +296,7 @@ export const SuggestionsSettingsView = {
 
     return {
       hiddenCategoryTitleOf, categories, categoriesLoaded, categoriesOpen, categoryGroups, categoriesOnCount, savingCategory, setCategory,
-      settings, hidden, loaded, hiddenLoaded, countLoaded, probing, hiddenOpen, unhiding, error, tierSummary, tierReason, tierOverride, clearCopy, lookupText, repoHref: REPO_HREF,
+      settings, hidden, loaded, hiddenLoaded, countLoaded, probing, probeError, hiddenOpen, unhiding, error, tierSummary, tierReason, tierOverride, clearCopy, lookupText, repoHref: REPO_HREF,
       otherLanguageFilms, languageOptions: OTHER_LANGUAGE_OPTIONS, tierOptions: TIER_OVERRIDES, save, checkAgain, showAgain, askClear, confirming, confirmBusy, closeConfirm, runConfirmed,
     }
   },

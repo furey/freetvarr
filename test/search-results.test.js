@@ -152,3 +152,9 @@ test('showPageHrefOf links a result by its catalogue key, not a key made from th
   assert.equal(showPageHrefOf({ key: 'spicks-folder', title: 'Spicks and Specks' }), '#/recordings/show/spicks-folder')
   assert.equal(showPageHrefOf({ key: 'rocky', title: 'Rocky' }), heroDetailsHrefOf({ showKey: 'rocky', title: 'Rocky' }))
 })
+
+test('searchShowsOf: marks films and one-offs as single titles', () => {
+  const library = buildShowSearch({ keyOf, shows: [{ title: 'Hard Quiz', recordingCount: 2 }, { title: 'Hard Rain', recordingCount: 1, kind: 'movie' }] })
+  const singles = Object.fromEntries(searchShowsOf({ index: library, query: 'hard' }).map(({ title, isSingle }) => [title, isSingle]))
+  assert.deepEqual(singles, { 'Hard Quiz': false, 'Hard Rain': true })
+})

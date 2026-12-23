@@ -42,7 +42,9 @@ test('watchedMessageOf: says what happens next', () => {
   assert.match(watchedMessageOf({ title: 'Utopia', item: { mode: 'record', fulfilledAt: 'x' } }), /now records/)
 })
 
-test('watchForOfferOf: a matching recording hides the offer, and no recording match keeps it', () => {
-  assert.equal(watchForOfferOf({ query: 'Ali G', guideCount: 0, recordingCount: 1 }), null)
-  assert.equal(watchForOfferOf({ query: 'Ali G', guideCount: 0, recordingCount: 0 }), 'Ali G')
+test('watchForOfferOf: a recorded show keeps the offer, and a recorded film or one-off hides it', () => {
+  assert.equal(watchForOfferOf({ query: 'Utopia', recordings: [{ title: 'Utopia' }] }), 'Utopia')
+  assert.equal(watchForOfferOf({ query: 'Ali G', recordings: [{ title: 'Ali G: Who Iz I?', isSingle: true }] }), null)
+  assert.equal(watchForOfferOf({ query: 'Ali G', recordings: [{ isSingle: true }, { isSingle: false }] }), 'Ali G')
+  assert.equal(watchForOfferOf({ query: 'Ali G', recordings: [] }), 'Ali G')
 })
