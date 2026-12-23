@@ -30,11 +30,34 @@ export const themedSvg = ({ id, label, build }) => svgDocument({
   label
 })
 
-export const flatSvg = ({ illustration: { label, build }, theme }) => svgDocument({
-  body: compose({ c: palettes[theme], build }),
-  style: '<style>text{font-family:Figtree,ui-sans-serif,system-ui,sans-serif;font-weight:700}</style>',
-  label
-})
+export const reuseTheBoxSvg = () => {
+  const c = palettes.dark
+  const outline = ` stroke="${c.hi}" stroke-width="11"`
+  const body = [
+    rect({ x: 96, y: 10, w: 388, h: 232, r: 26, fill: c.p, extra: outline }),
+    '<clipPath id="play"><path d="M232 74a14 14 0 0 1 20-13l108 52a14 14 0 0 1 0 26l-108 52a14 14 0 0 1-20-13Z"/></clipPath>',
+    '<g clip-path="url(#play)">',
+    rect({ x: 220, y: 50, w: 160, h: 48, fill: c.b }),
+    rect({ x: 220, y: 105, w: 160, h: 42, fill: c.o }),
+    rect({ x: 220, y: 154, w: 160, h: 50, fill: c.y }),
+    '</g>',
+    path({ d: 'M290 248V300', stroke: c.hi, sw: 11 }),
+    path({ d: 'M12 428H568', stroke: c.hi, sw: 11 }),
+    rect({ x: 8, y: 276, w: 376, h: 138, r: 28, fill: c.p }),
+    rect({ x: 20, y: 288, w: 352, h: 114, r: 22, fill: c.p, extra: outline }),
+    path({ d: 'M66 408v14M326 408v14', stroke: c.hi, sw: 11 }),
+    rect({ x: 54, y: 328, w: 70, h: 34, r: 10, fill: c.b }),
+    rect({ x: 138, y: 328, w: 70, h: 34, r: 10, fill: c.o }),
+    rect({ x: 222, y: 328, w: 70, h: 34, r: 10, fill: c.y }),
+    circle({ cx: 334, cy: 345, r: 12, fill: c.k3 }),
+    rect({ x: 398, y: 200, w: 166, h: 214, r: 28, fill: c.p }),
+    rect({ x: 410, y: 212, w: 142, h: 204, r: 22, fill: c.p, extra: outline }),
+    rect({ x: 436, y: 242, w: 38, h: 118, r: 11, fill: c.o }),
+    rect({ x: 488, y: 242, w: 38, h: 118, r: 11, fill: c.o }),
+    circle({ cx: 455, cy: 386, r: 8, fill: c.y })
+  ].join('')
+  return svgDocument({ body, label: 'A Fetch box back in use, with a TV behind it and a NAS beside it', width: 580, height: 440 })
+}
 
 const illustrationsModule = () => {
   const entries = illustrations.map((illustration) => [
@@ -214,8 +237,8 @@ const label = ({ x, y, size, fill, text, anchor = 'start', op }) =>
 
 const opacity = (op) => (op === undefined ? '' : ` opacity="${op}"`)
 
-const svgDocument = ({ body, style = '', className = '', label }) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" width="320" height="160"${className} role="img" aria-label="${label}">${style}${body}</svg>`
+const svgDocument = ({ body, className = '', label, width = 320, height = 160 }) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"${className} role="img" aria-label="${label}">${body}</svg>`
 
 const scopeIds = ({ id, svg }) => svg.replaceAll('id="', `id="${id}-`).replaceAll('url(#', `url(#${id}-`)
 

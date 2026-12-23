@@ -4,7 +4,7 @@ description: >-
   What to do when Fetch TV charges for or switches off your Gen 3 box: keep a
   Fetch Mighty with Freetvbox, free, or replace the box with a TV tuner.
 image: /social/leaving-fetch.png
-imageAlt: 'A step-by-step guide: Leaving Fetch TV? Keep recording free-to-air TV and watching it on your TV.'
+imageAlt: 'Leaving Fetch TV? Don’t throw it away. Reuse it. A Fetch box back in use, with a TV behind it and a NAS beside it.'
 ---
 
 # Leaving Fetch TV
