@@ -22,80 +22,73 @@ hero:
       text: What it is
       link: /guide/
     - theme: alt
-      text: Technical deep dive
-      link: /deep-dive
+      text: Leaving Fetch TV
+      link: /guide/leaving-fetch
 
 features:
   - title: Live TV
     illustration: live-tv
     details: >-
-      Watch any channel in the browser, on a phone or a desktop. Pause, rewind,
-      start a show over while it records, or watch up to four channels with Multiview.
-    link: /guide/player
-    linkText: The player
-  - title: Free to run
-    illustration: free-to-run
-    details: >-
-      Just a tuner you own and a free XMLTV guide (a TV guide file format).
-      No subscription, no levy, and no company that can switch your recorder off.
-    link: /guide/hardware-requirements
-    linkText: What to buy
+      Watch free-to-air channels in any browser at home. Pause, rewind, or go back to the
+      start of a show that's already on.
+    link: /guide/live-tv
+    linkText: More about live TV
   - title: TV guide
     illustration: tv-guide
     details: >-
-      A 7-day programme guide in the browser: schedule and cancel recordings,
-      record a series, see which tuner records what, or add a show to your
-      watchlist before it's even in the guide.
+      See what's on for the week ahead. Pick a show and record tonight's episode, or every
+      one from now on.
     link: /guide/tv-guide
-    linkText: Browse and record
-  - title: Series folders
+    linkText: More about the guide
+  - title: Recordings on your TV
     illustration: series-folders
     details: >-
-      Record a series from the TV guide, match it to a folder in your media
-      library, set a season template, and Freetvarr imports new episodes on your
-      schedule.
-    link: /guide/series
-    linkText: Set it up
-  - title: Hardlink imports
-    illustration: hardlink-imports
-    details: >-
-      When recordings and your library share one Docker mount, imports are
-      hardlinks: instant, with no duplicate copy of TVHeadend's <code>.ts</code>
-      file.
-    link: /deep-dive#import-state-machine
-    linkText: The state machine
-  - title: Plex integration
-    illustration: plex-integration
-    details: >-
-      Refreshes your Plex library after each sync that imports something, and
-      keeps watched marks and resume points the same in Plex and Freetvarr.
-    link: /guide/plex
-    linkText: Set up Plex
-  - title: Optional ad removal
+      Shows are filed by season and episode, so they turn up in Plex, Jellyfin or Kodi
+      just like the rest of your library.
+    link: /guide/recordings
+    linkText: More about recordings
+  - title: Ad removal
     illustration: ad-removal
     details: >-
-      Comskip finds the ad breaks. Detect just marks them; Cut removes them at
-      keyframes (no re-encode, no quality loss) and keeps an <code>.orig</code>
-      backup.
-    link: /deep-dive#ad-removal
-    linkText: How it works
-  - title: Removal from TVHeadend
-    illustration: removes-that-work
+      Detect ad breaks in your recordings, or have them cut out altogether. It's off until
+      you want it.
+    link: /guide/ad-removal
+    linkText: More about ad removal
+  - title: For you
+    illustration: for-you
     details: >-
-      With <strong>Remove from TVHeadend after import</strong> on for a series, Freetvarr deletes
-      the file through TVHeadend's DVR API after the import (and the Plex
-      refresh, if you use Plex), and keeps the entry so TVHeadend's duplicate
-      check still sees the episode.
-    link: /guide/remove-from-tvheadend
-    linkText: The rules
-  - title: Home network
+      Suggestions from the week's guide, based on what you watch and record. They're worked
+      out on your own computer.
+    link: /guide/for-you
+    linkText: More about For you
+  - title: Plex
+    illustration: plex-integration
+    details: >-
+      Stop watching in Plex and pick it up in Freetvarr, or the other way round. New
+      recordings show up in Plex by themselves.
+    link: /guide/plex
+    linkText: More about Plex
+  - title: Away from home
     illustration: authless-lan
     details: >-
-      Runs in Docker next to TVHeadend, with its own SQLite database. Built for a trusted home network, with rate limiting, cross-site request
-      blocking, and an optional household password. Add something like Tailscale
-      to reach it from anywhere.
-    link: /guide/sign-in
-    linkText: Sign-in and away from home
+      Remembered a show while you're out? Set it to record from your phone. It connects
+      through Tailscale, which is free for personal use.
+    link: /guide/away-from-home
+    linkText: How to set it up
+  - title: Yours to keep
+    illustration: free-to-run
+    details: >-
+      You buy a TV tuner once and that's it. There's no subscription, and no company can
+      switch your recorder off.
+    link: /guide/hardware-requirements
+    linkText: What you need to buy
+  - title: Your old Fetch Mighty
+    illustration: freetvbox
+    details: >-
+      Put Freetvbox on it for free and keep using it. Freetvarr can use its tuners too, so
+      there's nothing to buy.
+    link: /guide/leaving-fetch
+    linkText: Leaving Fetch TV
 ---
 
 Already have a Plex Pass? Plex's own DVR may be all you need. See [Plex DVR instead](/guide/plex-dvr).

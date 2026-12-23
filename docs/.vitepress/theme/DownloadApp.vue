@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 
 const releaseUrl = 'https://github.com/furey/fetch-my-recordings/releases/latest/download/'
-const pageAddress = 'furey.github.io/freetvarr/guide/leaving-fetch'
+const pageAddress = 'furey.github.io/freetvarr/guide/saving-fetch-recordings'
 
 const downloads = {
   mac: { label: 'Mac (any Mac)', file: 'Fetch-My-Recordings-Mac.dmg' },

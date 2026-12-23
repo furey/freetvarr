@@ -143,7 +143,7 @@ Before you start, get the hardware and install Docker:
 - **[Docker with Compose v2](https://docs.docker.com/compose/)** on that computer. For a network tuner such as an HDHomeRun, Docker on Linux (a NAS or mini PC) is the easiest fit. On a Mac, [Docker Desktop](https://docs.docker.com/desktop/) and [OrbStack](https://orbstack.dev) can't find a network tuner on their own, so enter the tuner's IP address in the Channels step of setup instead. Freetvarr is untested on Windows, and the install script does not run there.
 - **Plex Media Server** is optional. [Sonarr](https://sonarr.tv) and [Radarr](https://radarr.video) are optional too.
 
-The author uses an HDHomeRun Flex Quatro and a Synology NAS. The [shopping list](https://furey.github.io/freetvarr/guide/leaving-fetch#shopping-list) gives these models, the alternatives, Australian prices, and where to buy them.
+The author uses an HDHomeRun Flex Quatro and a Synology NAS. The [shopping list](https://furey.github.io/freetvarr/guide/hardware-requirements#shopping-list) gives these models, the alternatives, Australian prices, and where to buy them.
 
 ## Quick start
 

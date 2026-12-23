@@ -1099,6 +1099,7 @@ kbd {
 }
 
 .VPFeature .link-text-value.link-text-value {
+  white-space: nowrap;
   font-size: 15px;
   font-weight: 700;
   color: var(--ftv-primary-text);

@@ -64,7 +64,7 @@ export default withMermaid(defineConfig({
   lang: 'en-AU',
   title: 'Freetvarr',
   description:
-    'Self-hosted TV for any TVHeadend-compatible tuner. Watch live, browse the TV guide, and record straight into your media library.',
+    'Record free-to-air TV at home and watch it on your TV, phone or computer. Free, self-hosted, and no subscription.',
   appearance: 'dark',
   cleanUrls: true,
   lastUpdated: true,
@@ -102,7 +102,8 @@ export default withMermaid(defineConfig({
 
     nav: [
       { text: 'Guide', link: '/guide/', activeMatch: '/guide/' },
-      { text: 'Reference', link: '/reference/', activeMatch: '/(reference/|deep-dive)' }
+      { text: 'Leaving Fetch TV', link: '/guide/leaving-fetch' },
+      { text: 'Troubleshooting', link: '/guide/troubleshooting' }
     ],
 
     sidebar: [
@@ -110,68 +111,63 @@ export default withMermaid(defineConfig({
         text: 'Start here',
         items: [
           { text: 'What Freetvarr is', link: '/guide/' },
+          { text: 'Hardware requirements', link: '/guide/hardware-requirements' },
           { text: 'Getting started', link: '/guide/getting-started' },
-          { text: 'Updating Freetvarr', link: '/guide/updating' },
-          { text: 'Hardware requirements', link: '/guide/hardware-requirements' }
-        ]
-      },
-      {
-        text: 'Using Freetvarr',
-        items: [
-          { text: 'Home and search', link: '/guide/home' },
-          { text: 'For you', link: '/guide/for-you' },
-          { text: 'Live TV', link: '/guide/live-tv' },
-          { text: 'Player', link: '/guide/player' },
-          { text: 'TV guide', link: '/guide/tv-guide' },
-          { text: 'Recordings', link: '/guide/recordings' },
-          { text: 'Settings', link: '/guide/settings' }
-        ]
-      },
-      {
-        text: 'In Settings',
-        items: [
-          { text: 'Series rules and folders', link: '/guide/series' },
-          { text: 'Health', link: '/guide/doctor' },
-          { text: 'Activity', link: '/guide/syncs' }
-        ]
-      },
-      {
-        text: 'Connect it up',
-        items: [
-          { text: 'Plex', link: '/guide/plex' },
-          { text: 'Jellyfin and Kodi', link: '/guide/jellyfin-and-kodi' },
-          { text: 'Sonarr and Radarr', link: '/guide/sonarr-radarr' },
-          { text: 'Ad removal', link: '/guide/ad-removal' },
-          { text: 'TV apps', link: '/guide/tv-apps' },
-          { text: 'Custom channels', link: '/guide/custom-channels' },
-          { text: 'Remove from TVHeadend', link: '/guide/remove-from-tvheadend' },
-          { text: 'TVHeadend by hand', link: '/guide/tvheadend-by-hand' },
-          { text: 'Freetvbox', link: '/guide/freetvbox' }
-        ]
-      },
-      {
-        text: 'Coming from Fetch',
-        items: [
-          { text: 'Leaving Fetch TV', link: '/guide/leaving-fetch' },
           { text: 'Plex DVR instead', link: '/guide/plex-dvr' },
-          { text: 'From Fetcharr', link: '/guide/from-fetcharr' }
-        ]
-      },
-      {
-        text: 'Help',
-        items: [
-          { text: 'Configuration', link: '/guide/configuration' },
-          { text: 'Away from home', link: '/guide/away-from-home' },
-          { text: 'Sign-in', link: '/guide/sign-in' },
-          { text: 'Troubleshooting', link: '/guide/troubleshooting' },
           { text: 'Windows (untested)', link: '/guide/windows' }
         ]
       },
       {
-        text: 'Reference',
+        text: 'Leaving Fetch TV',
         items: [
-          { text: 'Overview', link: '/reference/' },
-          { text: 'Technical deep dive', link: '/deep-dive' }
+          { text: 'Leaving Fetch TV', link: '/guide/leaving-fetch' },
+          { text: 'Save your Fetch recordings', link: '/guide/saving-fetch-recordings' },
+          { text: 'Convert recordings to MP4', link: '/guide/converting-recordings' },
+          { text: 'Use a Freetvbox', link: '/guide/freetvbox' },
+          { text: 'From Fetcharr', link: '/guide/from-fetcharr' }
+        ]
+      },
+      {
+        text: 'Watch and record',
+        items: [
+          { text: 'Home and search', link: '/guide/home' },
+          { text: 'TV guide', link: '/guide/tv-guide' },
+          { text: 'Live TV', link: '/guide/live-tv' },
+          { text: 'Player', link: '/guide/player' },
+          { text: 'Recordings', link: '/guide/recordings' },
+          { text: 'Series rules and folders', link: '/guide/series' },
+          { text: 'For you', link: '/guide/for-you' },
+          { text: 'Ad removal', link: '/guide/ad-removal' }
+        ]
+      },
+      {
+        text: 'On your TV and phone',
+        items: [
+          { text: 'Plex', link: '/guide/plex' },
+          { text: 'Jellyfin and Kodi', link: '/guide/jellyfin-and-kodi' },
+          { text: 'TV apps', link: '/guide/tv-apps' },
+          { text: 'Away from home', link: '/guide/away-from-home' },
+          { text: 'Sign-in', link: '/guide/sign-in' }
+        ]
+      },
+      {
+        text: 'Look after it',
+        items: [
+          { text: 'Settings', link: '/guide/settings' },
+          { text: 'Updating Freetvarr', link: '/guide/updating' },
+          { text: 'Health', link: '/guide/doctor' },
+          { text: 'Activity', link: '/guide/syncs' },
+          { text: 'Troubleshooting', link: '/guide/troubleshooting' }
+        ]
+      },
+      {
+        text: 'Going further',
+        items: [
+          { text: 'Configuration', link: '/guide/configuration' },
+          { text: 'TVHeadend by hand', link: '/guide/tvheadend-by-hand' },
+          { text: 'Remove from TVHeadend', link: '/guide/remove-from-tvheadend' },
+          { text: 'Sonarr and Radarr', link: '/guide/sonarr-radarr' },
+          { text: 'Custom channels', link: '/guide/custom-channels' }
         ]
       }
     ],
