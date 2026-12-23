@@ -106,7 +106,7 @@ const ENTRIES = [
   { label: 'Show your whole Plex library', page: 'plex', setting: 'plex-whole-library-switch', description: 'Recordings also lists every episode and film in Plex.', tags: ['sonarr', 'radarr'] },
   { label: 'Libraries to show', page: 'plex', setting: 'plex-library-sections', description: 'The Plex libraries that Recordings lists.', tags: ['sections', 'tv shows', 'movies'] },
   { page: 'arr', description: 'Deletes downloaded episodes and films through Sonarr and Radarr.', tags: ['sonarr', 'radarr', 'downloads', 'api key', 'arr'] },
-  { label: 'Find Sonarr and Radarr', page: 'arr', setting: 'arr-find', description: 'Looks for Sonarr and Radarr on this server.', tags: ['discover', 'scan'] },
+  { label: 'Find Sonarr and Radarr', page: 'arr', setting: 'arr-find', description: 'Looks for Sonarr and Radarr on this server and on your Plex and TVHeadend servers.', tags: ['discover', 'scan'] },
   { label: 'Sonarr', page: 'arr', setting: 'sonarr', description: 'The Sonarr address and API key.', tags: ['tv downloads', 'api key'] },
   { label: 'Radarr', page: 'arr', setting: 'radarr', description: 'The Radarr address and API key.', tags: ['film downloads', 'movies', 'api key'] },
   { label: 'API key', page: 'arr', setting: 'sonarr-key', description: 'The key Freetvarr uses to ask Sonarr or Radarr to delete files.', tags: ['config.xml', 'settings general'] },

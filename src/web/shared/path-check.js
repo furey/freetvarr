@@ -1,5 +1,6 @@
 import { ref, reactive } from '/vendor/vue.esm-browser.prod.js'
 import { api } from '/shared/api.js'
+import { holdCheck } from '/pending.js'
 import { FLASH_DEFAULT_MS } from '/shared/composables.js'
 import { createClearTimer } from '/status-timer.js'
 
@@ -22,29 +23,34 @@ export const makeStatus = () => {
 export const usePathCheck = (request) => {
   const checking = ref(false)
   const [text, kind, set] = makeStatus()
+  let latest = 0
   const run = async () => {
+    const asked = ++latest
+    const showIfWanted = (...result) => { if (asked === latest) set(...result, 0) }
     checking.value = true
-    set('Checking…', 'busy', 0)
     try {
-      const result = await request()
-      set(result.text, result.kind, 0)
+      const result = await holdCheck(request)
+      showIfWanted(result.text, result.kind)
     } catch (err) {
-      set(`Check failed: ${err.message}`, 'err', 0)
+      showIfWanted(`Check failed: ${err.message}`, 'err')
     } finally {
       checking.value = false
     }
   }
-  const begin = () => {
-    checking.value = true
-    set('Checking…', 'busy', 0)
+  const show = (result) => set(result.text, result.kind, 0)
+  const clear = () => {
+    latest += 1
+    text.value = ''
   }
-  const show = (result) => {
-    set(result.text, result.kind, 0)
-    checking.value = false
-  }
-  const clear = () => (text.value = '')
-  return reactive({ checking, text, kind, run, begin, show, clear })
+  return reactive({ checking, text, kind, run, show, clear })
 }
+
+export const mediaFolderStatus = async (path) =>
+  describeMediaFolder(await api('POST', '/api/media-root-test', { path }))
+
+export const describeMediaFolder = (r) => (r.ok
+  ? { text: `${r.path} is writable.`, kind: 'ok' }
+  : { text: r.error, kind: 'err' })
 
 export const recordingsFolderStatus = async ({ path, mediaRoot }) =>
   describeRecordingsFolder(await api('POST', '/api/recordings-root-test', { path, media_root: mediaRoot }))

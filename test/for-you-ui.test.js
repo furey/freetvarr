@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { SECTION_TITLES as SERVER_SECTION_TITLES } from '../src/for-you.js'
 import {
+  SECTION_TITLES,
   badgeOf,
   cardMetaOf,
   cardRatingOf,
@@ -88,10 +90,14 @@ test('sectionsOf: hidden shows drop out and scheduled picks move to the end of t
   assert.equal(isScheduled({ item: item(), scheduledKeys }), true)
 })
 
+test('SECTION_TITLES: the app and the server name each row the same', () => {
+  assert.deepEqual(SECTION_TITLES, SERVER_SECTION_TITLES)
+})
+
 test('sectionsOf: a cold-start section splits into a wide row and a poster row', () => {
   const cold = { coldStart: true, sections: [{ key: 'premieres', title: '', items: [item({ kind: 'premiere' }), item({ id: 'm1', seriesKey: 'harvest-moon', title: 'Harvest Moon', kind: 'movie' })] }] }
   const [section] = sectionsOf({ payload: cold })
-  assert.equal(section.title, 'Premieres and movies this week')
+  assert.equal(section.title, 'Premieres this week')
   assert.deepEqual(section.rows.map((row) => row.shape), ['card', 'poster'])
 })
 

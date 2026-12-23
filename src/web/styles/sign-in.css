@@ -48,3 +48,15 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+.sign-in-card.is-checking .field-input {
+  opacity: 0.6;
+}
+
+.sign-in-card.is-checking [data-sign-in="error"] {
+  visibility: hidden;
+}
+
+.sign-in-card .field-input.is-invalid:focus {
+  box-shadow: inset 0 0 0 1px var(--color-live-text);
+}

@@ -251,7 +251,8 @@
 }
 
 .field-row > .setup-hint,
-.field-action-controls + .setup-hint {
+.field-action-controls + .setup-hint,
+.field-row > .check-status .setup-hint {
   margin-top: 8px;
 }
 
@@ -802,4 +803,8 @@
     padding: 0 32px;
     font-size: 16px;
   }
+}
+
+.setup-quiet-link .check-face {
+  justify-content: flex-start;
 }

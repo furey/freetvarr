@@ -42,14 +42,14 @@ test('guide.sources without a listings source: passes on a full EIT guide and po
   assert.equal(result.status, 'pass')
   assert.match(result.detail, /no listings source for the United Kingdom/)
   assert.match(result.detail, /2 of 2 channels have listings for the next 48 h, and the guide runs a median 7 days ahead/)
-  assert.match(result.detail, /SETTINGS → GUIDE lists third-party XMLTV feeds for the United Kingdom/)
+  assert.match(result.detail, /Settings → WATCHING → Guide lists third-party XMLTV feeds for the United Kingdom/)
 })
 
 test('guide.sources without a listings source: warns on a short guide with a fix that names a feed and its licence status', () => {
   const suggestions = suggestionsOf({ country: 'de', timeZone: 'Europe/Berlin' })
   const result = broadcastGuideCheck({ broadcast: broadcastGuideHealthOf({ guide: guideOf([24, 0, 0]), nowMs: NOW }), suggestions })
   assert.equal(result.status, 'warn')
-  assert.match(result.fix, /^SETTINGS → GUIDE lists XMLTV feeds for Germany, such as https:\/\/epgshare01\.online\/epgshare01\/epg_ripper_DE1\.xml\.gz/)
+  assert.match(result.fix, /^Settings → WATCHING → Guide lists XMLTV feeds for Germany, such as https:\/\/epgshare01\.online\/epgshare01\/epg_ripper_DE1\.xml\.gz/)
   assert.match(result.fix, /third-party, licence not checked by Freetvarr/)
   assert.equal(result.action.href, '#/settings/guide')
   assert.equal(broadcastGuideCheck({ broadcast: null, suggestions }).status, 'skip')

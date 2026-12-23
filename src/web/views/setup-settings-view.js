@@ -1,7 +1,7 @@
 import { ref, computed, onMounted, watch } from '/vendor/vue.esm-browser.prod.js'
 import { setupSettingsRows, setupDrawerOf } from '/setup-steps.js'
 import { failedCheck, storageCheckOutcome, folderRows } from '/setup-folders.js'
-import { holdAtLeast } from '/pending.js'
+import { holdAtLeast, holdCheck, runNow } from '/pending.js'
 import { api, fetchSettings } from '/shared/api.js'
 import { routeParams } from '/shared/router.js'
 import { SetupStatusIcon } from '/views/welcome-shared.js'
@@ -51,7 +51,7 @@ export const SetupSettingsView = {
               <p v-for="note in folders?.notes || []" :key="note" class="setup-hint">{{ note }}</p>
               <div class="setup-drawer-actions">
                 <a class="ui-button ui-button-secondary" href="#/settings/storage">Change folders</a>
-                <button type="button" class="ui-button ui-button-primary" :disabled="checkingFolders" @click="checkFolders">{{ checkingFolders ? 'Checking…' : 'Check again' }}</button>
+                <check-button class="ui-button ui-button-primary" :checking="checkingFolders" busy-label="Checking…" @click="checkFoldersAgain">Check again</check-button>
               </div>
             </template>
             <template v-else-if="row.key === 'plex'">
@@ -110,24 +110,24 @@ export const SetupSettingsView = {
       guideStatus.value = await api('GET', '/api/tvh-guide/status').catch(() => ({ suggestion: null }))
     }
 
-    const checkFolders = async () => {
+    const checkFolders = async ({ hold = runNow } = {}) => {
       checkingFolders.value = true
       const paths = {
         mediaRoot: settings.value.media_root || '',
         recordingsRoot: settings.value.recordings_root || '',
         tvhRecordingsPath: settings.value.tvh_recordings_path || '',
       }
-      const [library, recordings, tvh] = await holdAtLeast({
-        task: () => Promise.all([
-          api('POST', '/api/media-root-test', { path: paths.mediaRoot }).catch(failedCheck),
-          api('POST', '/api/recordings-root-test', { path: paths.recordingsRoot, media_root: paths.mediaRoot }).catch(failedCheck),
-          api('POST', '/api/tvh-recordings-path-check', { path: paths.tvhRecordingsPath }).catch(failedCheck),
-        ]),
-      })
+      const [library, recordings, tvh] = await hold(() => Promise.all([
+        api('POST', '/api/media-root-test', { path: paths.mediaRoot }).catch(failedCheck),
+        api('POST', '/api/recordings-root-test', { path: paths.recordingsRoot, media_root: paths.mediaRoot }).catch(failedCheck),
+        api('POST', '/api/tvh-recordings-path-check', { path: paths.tvhRecordingsPath }).catch(failedCheck),
+      ]))
       folders.value = storageCheckOutcome({ folders: paths, library, recordings, tvh })
       folderList.value = folderRows({ folders: paths, library, recordings, tvh })
       checkingFolders.value = false
     }
+
+    const checkFoldersAgain = () => checkFolders({ hold: holdCheck })
 
     const noteChannels = (state) => {
       if (channelStatus.value && state.channels !== channelStatus.value.channels) loadChannels()
@@ -156,7 +156,7 @@ export const SetupSettingsView = {
     })
 
     return {
-      settings, rows, open, toggle, folders, folderList, checkingFolders, checkFolders, hosts,
+      settings, rows, open, toggle, folders, folderList, checkingFolders, checkFoldersAgain, hosts,
       noteChannels, noteGuide, restarting, runFromStart,
     }
   },

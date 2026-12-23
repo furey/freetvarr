@@ -57,7 +57,7 @@ A finished copy goes into your library at Freetvarr's next [regular check](/guid
 
 ## If Freetvarr can't use the box {#health-checks}
 
-Open Settings → SYSTEM → [Health](/guide/doctor) and find the **TVHeadend freetvbox** check.
+Open Settings → SYSTEM → [Health](/guide/doctor) and find the **Freetvbox** check.
 
 | Health says                                       | What to do                                                  |
 | ------------------------------------------------- | ----------------------------------------------------------- |

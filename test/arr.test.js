@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { ArrError, LIST_MAX_BYTES, LIST_TIMEOUT_MS, MAX_BYTES, READ_TIMEOUT_MS, arrConfigOf, createArrClient, pingArr, recycleBinOf } from '../src/arr-client.js'
+import { ARR_DEFAULT_PORTS, ArrError, LIST_MAX_BYTES, LIST_TIMEOUT_MS, MAX_BYTES, READ_TIMEOUT_MS, arrConfigOf, createArrClient, pingArr, recycleBinOf } from '../src/arr-client.js'
 import { arrSettingOf, buildManagerIndex, discoveryHostsOf, findArr } from '../src/arr-store.js'
 import { arrBodyOf, arrPatchFrom } from '../src/arr-routes.js'
+import { FIND_ARR_HINT } from '../src/web/arr-text.js'
 import { createCircuitBreaker } from '../src/outbound-http.js'
 import { createImageCache, imageWidthFrom, wholeLibraryPatchFrom } from '../src/plex-library-routes.js'
 
@@ -173,4 +174,14 @@ test('whole library routes: validate the switch and the library ids; images are 
   clock = 11
   await cache.get({ key: 'a', load })
   assert.equal(loads, 2)
+})
+
+test('FIND_ARR_HINT: names every place the search looks', () => {
+  for (const host of ['sonarr', 'radarr']) {
+    assert.ok(discoveryHostsOf({}).includes(host))
+    assert.match(FIND_ARR_HINT, new RegExp(`\\b${host}\\b`))
+  }
+  for (const port of Object.values(ARR_DEFAULT_PORTS)) assert.match(FIND_ARR_HINT, new RegExp(String(port)))
+  assert.match(FIND_ARR_HINT, /TVHeadend/)
+  assert.match(FIND_ARR_HINT, /Plex/)
 })

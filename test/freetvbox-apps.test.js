@@ -608,6 +608,7 @@ test('Doctor on a box: one box check; rights, open access, tuners, and guide sou
   assert.deepEqual([ok['tvh.box'].status, ok['tvh.box'].detail], ['pass', 'Freetvbox box: 4 tuners.'])
   for (const id of ['tvh.rights', 'tvh.open', 'tvh.tuners', 'guide.sources']) assert.equal(ok[id], undefined, id)
   const refused = byId(await runDoctor({ deps: doctorDeps({ state: 'login-refused', box: true }), timeoutMs: 2000 }))['tvh.box']
+  assert.equal(refused.doc, 'guide/freetvbox#health-checks')
   assert.deepEqual([refused.status, refused.detail], ['fail', 'The box refused the login for other apps.'])
   const off = byId(await runDoctor({ deps: doctorDeps({ state: 'apps-off', box: true }), timeoutMs: 2000 }))['tvh.box']
   assert.deepEqual([off.status, off.detail, off.fix], ['fail', 'Other apps are turned off on the box.', 'On the box, turn on Let other apps use recordings under Settings → Recordings → Share recordings and live TV.'])

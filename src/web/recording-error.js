@@ -62,11 +62,11 @@ const RULES = [
     pattern: /outside the recordings mount/,
     explain: () => ({
       title: 'Recording path does not match',
-      meaning: 'TVHeadend reported a file path that does not start with the TVHeadend recordings path in Settings, so Freetvarr cannot find the file.',
+      meaning: 'TVHeadend reported a file path that does not start with the path in “As TVHeadend sees it” in Settings, so Freetvarr cannot find the file.',
       steps: [
         'In Settings → RECORDING → Media library, press Check TVHeadend to compare the two recordings paths.',
-        'Set TVHeadend recordings path to the folder TVHeadend saves recordings to, inside the TVHeadend Docker container.',
-        'Set Recordings root to the same folder as Freetvarr sees it, inside the Freetvarr Docker container.',
+        'Under Recordings folder, set “As TVHeadend sees it” to the folder TVHeadend saves recordings to, inside the TVHeadend Docker container.',
+        'Set “As Freetvarr sees it” to the same folder, inside the Freetvarr Docker container.',
       ],
       doc: 'guide/configuration#the-two-recordings-paths',
     }),
@@ -157,7 +157,7 @@ const RULES = [
         'Free up space on the disk with your media library.',
         'The next sync imports the recording again.',
       ],
-      doc: 'guide/troubleshooting',
+      doc: 'guide/troubleshooting#full-disk',
     }),
   },
 ]

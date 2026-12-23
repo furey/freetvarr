@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   continueWatchingUrl, newRecordingsUrl, showHrefOf, episodeCodeOf, minutesLeftOf,
   watchedFractionOf, greetingFor, favouriteOnNowOf, tonightOf, tonightMetaOf, splitClock,
-  newCardMetaOf,
+  newCardMetaOf, hasNothingRecorded,
 } from '../src/web/home-feed.js'
 import { knownShowTitleOf } from '../src/web/show-key.js'
 
@@ -87,4 +87,12 @@ test('newCardMetaOf: episode, channel, and when it aired', () => {
   const nowMs = Date.parse('2026-10-19T09:00:00Z')
   const item = episode({ season: 1, episode: 3, channelName: '9HD', airedAt: nowMs - 86_400_000 })
   assert.equal(newCardMetaOf({ episode: item, nowMs, timeZone: 'UTC' }), 'S1 E3 · 9HD · Yesterday')
+})
+
+test('hasNothingRecorded: only true with no recording in the library, new or watched', () => {
+  assert.equal(hasNothingRecorded({ inProgress: [], newRecordings: [], shows: [] }), true)
+  assert.equal(hasNothingRecorded({ inProgress: [], newRecordings: [], shows: [{ counts: { total: 0 } }] }), true)
+  assert.equal(hasNothingRecorded({ inProgress: [], newRecordings: [], shows: [{ counts: { total: 12 } }] }), false)
+  assert.equal(hasNothingRecorded({ inProgress: [], newRecordings: [episode()], shows: [] }), false)
+  assert.equal(hasNothingRecorded({ inProgress: [episode()], newRecordings: [], shows: [] }), false)
 })

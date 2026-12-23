@@ -1,4 +1,5 @@
-import { ref, onMounted, onUnmounted, watch } from '/vendor/vue.esm-browser.prod.js'
+import { ref, onBeforeUpdate, onMounted, onUnmounted, onUpdated, watch } from '/vendor/vue.esm-browser.prod.js'
+import { easeHeightChange } from '/shared/ease-height.js'
 import { syncStatus } from '/shared/sync-status.js'
 import { toast, dismissToast } from '/shared/toast.js'
 
@@ -35,3 +36,9 @@ export const nextPaint = () => new Promise((resolve) => {
 export const FLASH_DEFAULT_MS = 4500
 
 const SYNC_FLASH_SAFETY_MS = 60_000
+
+export const useEasedRowHeight = (rowOf) => {
+  let fromHeight = 0
+  onBeforeUpdate(() => { fromHeight = rowOf()?.offsetHeight ?? 0 })
+  onUpdated(() => easeHeightChange({ el: rowOf(), fromHeight }))
+}

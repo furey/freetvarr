@@ -30,7 +30,7 @@ The big picture at the top changes every few seconds. It might be a recording yo
 
 If you can't see **On now**, you don't have any favourites yet. Press the star beside a channel in [Live TV](/guide/live-tv) or the [TV guide](/guide/tv-guide#favourites).
 
-If you've watched everything, Home can say **Nothing recorded yet**. Everything you've recorded is still in [Recordings](/guide/recordings).
+If you've watched everything, **New recordings** isn't there. Everything you've recorded is still in [Recordings](/guide/recordings).
 
 To record, hide or read about anything on Home, press and hold it on a phone, or press **⋯** on a computer. **Hide this show** keeps a show out of the suggestions for 90 days, and you can [bring it back](/guide/for-you#hide-what-you-dont-want) sooner.
 
@@ -54,7 +54,7 @@ If you call a show something else again, you can add that name yourself. For a s
 
 Press a programme to see its details and record it, or a show to see what you've recorded.
 
-When nothing matches at all, press **Add “title” to watchlist**. Freetvarr can then record the show when it turns up in the guide, or just list it for you. See [Watchlist](/guide/tv-guide#watchlist).
+If a show isn't in the next 7 days of the guide, press **Add “title” to watchlist**, even if you've recorded it before. You won't see the button for a film you already have. Freetvarr can then record the show when it turns up in the guide, or just list it for you. See [Watchlist](/guide/tv-guide#watchlist).
 
 ## Health alert
 

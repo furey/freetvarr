@@ -163,7 +163,7 @@ const TVH_REACH = {
       return {
         status: 'fail',
         detail: 'No TVHeadend address is set.',
-        fix: 'Enter the TVHeadend address in Settings, or use AUTO-DISCOVER.',
+        fix: 'Enter the TVHeadend address in Settings → SYSTEM → TVHeadend, or press Auto-discover TVHeadend there.',
         action: SETTINGS_TVHEADEND,
       }
     }
@@ -176,7 +176,7 @@ const TVH_REACH = {
       return {
         status: 'fail',
         detail: withFullStop(info.unreachable.message),
-        fix: `Freetvarr can't reach TVHeadend at ${ctx.conn.url}. Check the address, or use AUTO-DISCOVER in Settings.`,
+        fix: `Freetvarr can't reach TVHeadend at ${ctx.conn.url}. Check the address in Settings → SYSTEM → TVHeadend, or press Auto-discover TVHeadend there.`,
         action: SETTINGS_TVHEADEND,
       }
     }
@@ -214,7 +214,7 @@ const LATER_CHECKS = [
     id: 'tvh.box',
     group: 'tvheadend',
     title: 'Freetvbox',
-    doc: 'guide/troubleshooting#missing-tuner',
+    doc: 'guide/freetvbox#health-checks',
     boxCheck: true,
     run: async (ctx) => freetvboxCheck(ctx.box),
   },
@@ -257,7 +257,7 @@ const LATER_CHECKS = [
       return {
         status: 'warn',
         detail: `TVHeadend has an access entry with username * and admin rights (${networks}): anyone on your network can change TVHeadend.`,
-        fix: 'If Freetvarr installed TVHeadend for you, press RUN THE WHOLE SETUP FROM THE START under SETTINGS → SETUP, then press SECURE AND CONNECT. If you installed TVHeadend yourself, make an admin user in TVHeadend, then delete the * entry under Configuration → Users → Access Entries.',
+        fix: 'If Freetvarr installed TVHeadend for you, press Run the whole setup from the start under Settings → SYSTEM → Setup, then press Secure and connect. If you installed TVHeadend yourself, make an admin user in TVHeadend, then delete the * entry under Configuration → Users → Access Entries.',
       }
     },
   },
@@ -298,7 +298,7 @@ const LATER_CHECKS = [
         return {
           status: 'fail',
           detail: 'TVHeadend has no channels.',
-          fix: ctx.box.box ? FREETVBOX_CHANNELS_TEXT : 'No channels yet. Scan for channels under SETTINGS → SETUP → CHANNELS, or scan and map services in TVHeadend.',
+          fix: ctx.box.box ? FREETVBOX_CHANNELS_TEXT : 'No channels yet. Scan for channels under Settings → SYSTEM → Setup → Channels, or scan and map services in TVHeadend.',
         }
       }
       return { status: 'pass', detail: `${plural(total, 'channel')} in TVHeadend.` }
@@ -488,7 +488,7 @@ const LATER_CHECKS = [
         return {
           status: 'fail',
           detail: `TVHeadend writes to ${tvhPath}; Freetvarr expects ${configured || 'nothing'}.`,
-          fix: 'Change Recording system path in TVHeadend, or the TVHeadend recordings path in Settings, so the two match.',
+          fix: 'Change Recording system path in TVHeadend, or “As TVHeadend sees it” in Settings → RECORDING → Media library, so the two match.',
           action: SETTINGS_STORAGE,
         }
       }
@@ -579,7 +579,7 @@ const LATER_CHECKS = [
     id: 'disk.free',
     group: 'storage',
     title: 'Free space',
-    doc: 'guide/recordings',
+    doc: 'guide/troubleshooting#full-disk',
     run: async (ctx) => {
       const folders = [...new Set([ctx.settings.recordingsRoot, ctx.settings.mediaRoot].filter(Boolean))]
       const readings = (await Promise.all(folders.map((folder) => diskReading({ folder, statfs: ctx.deps.statfs }))))
@@ -917,7 +917,7 @@ export const guidePicturesCheck = ({
   return {
     status: 'warn',
     detail: `Only ${percentOf(pictured, titles.size)} of guide titles have a picture. ${detail}`,
-    fix: 'Check that Freetvarr can reach the internet, and that Missing pictures is on under SETTINGS → FILM AND TV INFO. Freetvarr fills in pictures after each guide load, so run the check again after the next one.',
+    fix: 'Check that Freetvarr can reach the internet, and that Missing pictures is on under Settings → WATCHING → Film and TV info. Freetvarr fills in pictures after each guide load, so run the check again after the next one.',
     action: OPEN_PICTURE_SETTINGS,
     summary: 'Many guide titles have no picture.',
   }
@@ -929,7 +929,7 @@ export const labellerCheck = (status) => {
     return {
       status: 'fail',
       detail: 'TypeSafe did not accept the saved key, so Freetvarr stopped asking Jev for categories.',
-      fix: 'Paste a new TypeSafe key under SETTINGS → FILM AND TV INFO, or remove the key.',
+      fix: 'Paste a new TypeSafe key under Settings → WATCHING → Film and TV info, or remove the key.',
       action: OPEN_PICTURE_SETTINGS,
       summary: 'TypeSafe did not accept the key.',
     }
@@ -939,7 +939,7 @@ export const labellerCheck = (status) => {
     return {
       status: 'warn',
       detail: `The TypeSafe account is out of credit, so Freetvarr stopped asking Jev. Categories carry on from the other sources. ${labelled}`,
-      fix: 'Add credit under Billing in the TypeSafe console at console.typesafe.ai. Freetvarr tries again once a day, or at once when you save the key again under SETTINGS → FILM AND TV INFO.',
+      fix: 'Add credit under Billing in the TypeSafe console at console.typesafe.ai. Freetvarr tries again once a day, or at once when you save the key again under Settings → WATCHING → Film and TV info.',
       action: OPEN_PICTURE_SETTINGS,
       summary: 'The TypeSafe account is out of credit.',
     }
@@ -977,11 +977,11 @@ export const broadcastGuideCheck = ({ broadcast, suggestions = null }) => {
 export const suggestedFeedsFixOf = (suggestions) => {
   const [first] = suggestions?.feeds ?? []
   if (!first) return 'Enable the XMLTV URL grabber in TVHeadend with a guide address for your country.'
-  return `SETTINGS → GUIDE lists XMLTV feeds for ${suggestions.country}, such as ${first.url} (third-party, licence not checked by Freetvarr). To use one, paste it into the XMLTV URL grabber in TVHeadend.`
+  return `Settings → WATCHING → Guide lists XMLTV feeds for ${suggestions.country}, such as ${first.url} (third-party, licence not checked by Freetvarr). To use one, paste it into the XMLTV URL grabber in TVHeadend.`
 }
 
 const suggestedFeedsPointerOf = (suggestions) => (suggestions?.feeds?.length
-  ? ` SETTINGS → GUIDE lists third-party XMLTV feeds for ${suggestions.country}.`
+  ? ` Settings → WATCHING → Guide lists third-party XMLTV feeds for ${suggestions.country}.`
   : '')
 
 export const guideSourcesCheck = ({ view, grabber = null, nowMs = Date.now(), staleMs = MERGED_STALE_MS }) => {
@@ -995,14 +995,14 @@ export const guideSourcesCheck = ({ view, grabber = null, nowMs = Date.now(), st
     ...(pinnedDegraded.length ? [`You chose ${joinAnd(pinnedDegraded)}, so Freetvarr keeps using it while it is degraded.`] : []),
     ...(grabber && !(grabber.enabled && isGuideFeedUrl(grabber.url)) ? ['The TVHeadend guide grabber does not read the Freetvarr merged guide.'] : []),
   ]
-  const waiting = !view.mergedOn && view.repoint?.state !== 'kept' ? ' The merged guide is not in use yet; turn it on under SETTINGS → GUIDE.' : ''
+  const waiting = !view.mergedOn && view.repoint?.state !== 'kept' ? ' The merged guide is not in use yet; turn it on under Settings → WATCHING → Guide.' : ''
   if (!problems.length) return { status: 'pass', detail: `${detail}${waiting}` }
   return {
     status: 'warn',
     detail: `${problems.join(' ')} ${detail}`,
     fix: pinnedDegraded.length
       ? 'Switch to Automatic, so Freetvarr uses the next source for each channel whose listings are degraded.'
-      : `Open SETTINGS → GUIDE to see each source and channel.${suggestedFeedsPointerOf(view.suggestions)}`,
+      : `Open Settings → WATCHING → Guide to see each source and channel.${suggestedFeedsPointerOf(view.suggestions)}`,
     action: pinnedDegraded.length ? SWITCH_TO_AUTOMATIC : OPEN_GUIDE_SETTINGS,
     summary: problems[0],
   }
@@ -1407,7 +1407,7 @@ const aerialTunersCheck = ({ count, inputs, tunerWord }) => {
     return {
       status: 'warn',
       detail: `TVHeadend sees ${plural(count, tunerWord)}, but none is turned on.`,
-      fix: 'Scan for channels under SETTINGS → SETUP → CHANNELS, or turn the tuner on in TVHeadend under Configuration → DVB Inputs → TV adapters.',
+      fix: 'Scan for channels under Settings → SYSTEM → Setup → Channels, or turn the tuner on in TVHeadend under Configuration → DVB Inputs → TV adapters.',
     }
   }
   const detail = `${plural(count, tunerWord)}: ${inputs.join('; ')}.`
@@ -1430,7 +1430,7 @@ const NETWORK_GRID_LIMIT = 1000
 const iptvOnlyTuners = () => ({
   status: 'warn',
   detail: 'TVHeadend sees no aerial tuner, only custom (IPTV) channels. Live TV and recording still work for custom channels.',
-  fix: 'To watch or record free-to-air channels, connect an aerial tuner, then scan for channels under SETTINGS → SETUP → CHANNELS.',
+  fix: 'To watch or record free-to-air channels, connect an aerial tuner, then scan for channels under Settings → SYSTEM → Setup → Channels.',
   doc: 'guide/custom-channels',
 })
 
@@ -1438,7 +1438,7 @@ const noTunerFix = ({ dockerVm, interfaces }) => {
   const vm = dockerVm()
   if (vm) {
     return {
-      fix: `Docker on a Mac or Windows PC (${vm}) cannot find a network tuner by itself. Enter the tuner's address under SETTINGS → SETUP → CHANNELS, or run Freetvarr on Linux (a NAS, mini PC, or Raspberry Pi).`,
+      fix: `Docker on a Mac or Windows PC (${vm}) cannot find a network tuner by itself. Enter the tuner's address under Settings → SYSTEM → Setup → Channels, or run Freetvarr on Linux (a NAS, mini PC, or Raspberry Pi).`,
       action: OPEN_SETUP_CHANNELS,
     }
   }
@@ -1446,7 +1446,7 @@ const noTunerFix = ({ dockerVm, interfaces }) => {
     ? 'Set network_mode: host on the tvheadend and freetvarr services.'
     : 'Check that the tuner is on and connected to your network.'
   return {
-    fix: `${network} Or enter the tuner's address under SETTINGS → SETUP → CHANNELS. For a USB or PCIe tuner, pass /dev/dvb into the tvheadend service.`,
+    fix: `${network} Or enter the tuner's address under Settings → SYSTEM → Setup → Channels. For a USB or PCIe tuner, pass /dev/dvb into the tvheadend service.`,
     action: OPEN_SETUP_CHANNELS,
   }
 }
