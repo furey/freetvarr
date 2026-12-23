@@ -80,9 +80,9 @@ export const createProgrammeRatings = ({
   const settingsFor = async ({ title, kind, year }) => {
     const key = showTitleKey(title)
     if (!key) return null
-    const [ratingsOn, reviewsOn] = await Promise.all([ratingsEnabled(), reviewsEnabled()])
+    const [ratingsOn, reviewsSwitchedOn, apiKey] = await Promise.all([ratingsEnabled(), reviewsEnabled(), tmdbKey()])
+    const reviewsOn = reviewsSwitchedOn && Boolean(apiKey)
     if (!ratingsOn && !reviewsOn) return null
-    const apiKey = await tmdbKey()
     const ratingKind = artworkKindOf(kind)
     if (ratingKind && !apiKey) return null
     const ids = await externalIdsOf({ externalIdsFor, title, kind: ratingKind })
