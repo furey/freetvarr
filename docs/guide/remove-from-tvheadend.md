@@ -44,9 +44,10 @@ Freetvarr removes a recording only after it imports the file, and only when thes
 
 - **The Plex guard.** If Plex is set up and the library refresh after the import failed, Freetvarr skips the remove and the recording stays in TVHeadend for now. To turn this off, switch off **Wait for Plex before removing recordings from TVHeadend** in Settings → RECORDING → Plex.
 - **Playing now.** While someone plays a recording, Freetvarr does not remove it from TVHeadend.
+- **The library file.** Freetvarr reads the library file before each remove. If the file is missing, empty, or unreadable, TVHeadend keeps its copy.
 - **The cut guard.** For a show whose ad removal is in **Cut** mode (Freetvarr cuts the ad breaks out of its copy), the TVHeadend copy is the last untouched original once Freetvarr has rewritten the local file. The remove waits for the cut to pass its checks. A failed cut keeps the original ([Ad removal](/guide/ad-removal)).
 
-A remove that Freetvarr skipped, or that TVHeadend refused, runs again at each sync until it works, while **Remove after import** stays on for that series. Episodes imported before you turned the switch on stay in TVHeadend.
+A remove that Freetvarr skipped, or that TVHeadend refused, runs again at each sync until it works, while **Remove after import** stays on for that series. If Freetvarr restarts during an ad scan of such a recording, it stops trying, and you remove the recording yourself. Episodes imported before you turned the switch on stay in TVHeadend.
 
 Removed recordings stay in the [recording log](/guide/recordings#not-in-tvheadend) until you clear them. The **TVHeadend** filter set to **Not in TVHeadend** lists them.
 

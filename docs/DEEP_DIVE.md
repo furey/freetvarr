@@ -384,12 +384,12 @@ flowchart TD
   rerun --> link
 ```
 
-| Route group         | Routes                                                                                        | Limiter                                                       |
-| ------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Route group         | Routes                                                                                        | Limiter                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Bootstrap           | `POST /api/tvh-bootstrap/status`, `GET .../progress`, `POST .../apply`, `POST .../undo`       | `bootstrapStatusLimiter` (status), `bootstrapLimiter` (writes) |
-| Tuners and channels | `GET /api/tvh-setup/status`, `GET .../progress`, `POST .../tuner-address`, `POST .../apply`   | Same                                                          |
-| Guide               | `GET /api/tvh-guide/status`, `GET .../progress`, `POST .../apply`, `GET` and `POST .../links` | Same                                                          |
-| TV app login        | `GET`, `POST`, and `DELETE /api/tv-login`                                                     | `bootstrapLimiter` (writes)                                   |
+| Tuners and channels | `GET /api/tvh-setup/status`, `GET .../progress`, `POST .../tuner-address`, `POST .../apply`   | Same                                                           |
+| Guide               | `GET /api/tvh-guide/status`, `GET .../progress`, `POST .../apply`, `GET` and `POST .../links` | Same                                                           |
+| TV app login        | `GET`, `POST`, and `DELETE /api/tv-login`                                                     | `bootstrapLimiter` (writes)                                    |
 
 The setup and guide `apply` routes answer `202`. Every `apply` route answers `409` while a run is active.
 
@@ -883,7 +883,7 @@ flowchart TD
   dest --> imp["row: importing<br>importFile"]
   imp -->|throws| failed["row: failed<br>error, no file_path"]
   imp --> classify{"classifyImport"}
-  classify -->|"shortfall over 1 MB"| partial["row: partial"]
+  classify -->|"shortfall over 1 MB<br>or unreadable file"| partial["row: partial"]
   classify -->|"else"| done["row: done"]
   done --> ads{"ad removal on<br>for the folder?"}
   ads -->|yes| adrun["processRecordingAds"]
@@ -1135,7 +1135,9 @@ The user guide covers the switches ([Remove from TVHeadend](/guide/remove-from-t
 
 An item goes on the removal list of a sync when it imported `done` in this sync, its series folder has `delete_after_import`, and `shouldQueueAutoDelete` passes. With `ad_removal_enabled` off, a `cut` folder keeps the TVHeadend copy. `runAutoDelete` skips the removal when the setting `delete_after_plex_refresh_only` is on (the default) and the TV section refresh did not return `triggered`, unless Plex is not set up. It sets `deleted_from_tvh_at` on each removed row.
 
-A recording that has a playback session (`usePlaybackCheck`, wired to the playback sessions in `src/server.js`) is not removed. Each row that is skipped (the Plex guard or a playback session) or that TVHeadend refused gets `tvh_remove_pending_at` (migration `0042`). Each later sync that is not limited to one show adds the rows with `tvh_remove_pending_at` that are `done`, still in the finished list, and whose folder still has `delete_after_import` (in `cut` mode only with a stored `ad_status` of `cut` or `no_breaks`), and refreshes the Plex TV section before it removes them. A removal clears the marker. Rows imported before the switch was on never get the marker, so turning the switch on removes no older episodes.
+Right before each removal, `canRemoveFromTvh` reads the `recordings` row and the `shows` row again. It holds the recording when the row is not `done`, `delete_after_import` is off, `shouldQueueAutoDelete` fails, an ad scan or an MKV remux runs on it, or the first byte of the library file cannot be read.
+
+A recording that has a playback session (`usePlaybackCheck`, wired to the playback sessions in `src/server.js`) is not removed. Each row that is skipped (the Plex guard, a playback session, or `canRemoveFromTvh`) or that TVHeadend refused gets `tvh_remove_pending_at` (migration `0042`). Each later sync that is not limited to one show adds the rows with `tvh_remove_pending_at` that are `done`, still in the finished list, and pass `canRemoveFromTvh` (in `cut` mode only with a stored `ad_status` of `cut` or `no_breaks`; never with `cut_failed` or `scanning`), and refreshes the Plex TV section before it removes them. A removal clears the marker, and so does a restart that interrupts an ad scan or a cut of the row. Rows imported before the switch was on never get the marker, so turning the switch on removes no older episodes.
 
 ### Stop a recording
 
