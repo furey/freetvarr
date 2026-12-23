@@ -315,6 +315,13 @@ test('both switches off means no lookup at all', async () => {
   assert.equal(client.calls.length, 0)
 })
 
+test('ratings off without a TMDB key means no lookup, even while the stored reviews switch is on', async () => {
+  const { ratings, client } = ratingsWith({ routes: UTOPIA_ROUTES, hints: UTOPIA_HINTS, apiKey: null, ratingsOn: false, reviewsOn: true })
+  assert.equal((await ratings.ratingsFor('Utopia')).status, 'none')
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.equal(client.calls.length, 0)
+})
+
 test('callers share one lookup, an expired hit still answers while it refreshes, and failures back off', async () => {
   let calls = 0
   let fail = false
