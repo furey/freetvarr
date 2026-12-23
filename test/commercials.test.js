@@ -213,9 +213,12 @@ test('resolveComskipIni: override and default are different paths', () => {
   )
 })
 
-test('shouldQueueAutoDelete: non-cut modes always allow delete', () => {
+test('shouldQueueAutoDelete: non-cut modes allow delete unless a cut failed or is running', () => {
   for (const ad_removal of ['off', 'detect']) {
-    for (const status of ['cut', 'no_breaks', 'detected', 'cut_failed', 'detect_failed', undefined]) {
+    for (const status of ['cut_failed', 'scanning']) {
+      assert.equal(shouldQueueAutoDelete({ show: { ad_removal }, adResult: { status }, adRemovalEnabled: false }), false, `${ad_removal} × ${status}`)
+    }
+    for (const status of ['cut', 'no_breaks', 'detected', 'detect_failed', undefined]) {
       const adResult = status === undefined ? null : { status }
       assert.equal(
         shouldQueueAutoDelete({ show: { ad_removal }, adResult }),
@@ -228,12 +231,21 @@ test('shouldQueueAutoDelete: non-cut modes always allow delete', () => {
 
 test('shouldQueueAutoDelete: cut mode allows delete only on cut or no_breaks', () => {
   const show = { ad_removal: 'cut' }
-  assert.equal(shouldQueueAutoDelete({ show, adResult: { status: 'cut' } }), true)
-  assert.equal(shouldQueueAutoDelete({ show, adResult: { status: 'no_breaks' } }), true)
-  assert.equal(shouldQueueAutoDelete({ show, adResult: { status: 'detected' } }), false)
-  assert.equal(shouldQueueAutoDelete({ show, adResult: { status: 'cut_failed' } }), false)
-  assert.equal(shouldQueueAutoDelete({ show, adResult: { status: 'detect_failed' } }), false)
-  assert.equal(shouldQueueAutoDelete({ show, adResult: null }), false)
+  for (const adRemovalEnabled of [true, false]) {
+    for (const status of ['cut', 'no_breaks']) {
+      assert.equal(shouldQueueAutoDelete({ show, adResult: { status }, adRemovalEnabled }), true, status)
+    }
+    for (const status of ['detected', 'cut_failed', 'detect_failed', 'scanning']) {
+      assert.equal(shouldQueueAutoDelete({ show, adResult: { status }, adRemovalEnabled, isNewImport: true }), false, status)
+    }
+  }
+})
+
+test('shouldQueueAutoDelete: cut mode with no scan allows delete only for a new import while Enable ad removal is off', () => {
+  const show = { ad_removal: 'cut' }
+  assert.equal(shouldQueueAutoDelete({ show, adResult: null, adRemovalEnabled: true, isNewImport: true }), false)
+  assert.equal(shouldQueueAutoDelete({ show, adResult: null, adRemovalEnabled: false, isNewImport: true }), true)
+  assert.equal(shouldQueueAutoDelete({ show, adResult: null, adRemovalEnabled: false }), false)
 })
 
 const withEpisode = async (run) => {

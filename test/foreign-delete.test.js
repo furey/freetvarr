@@ -86,7 +86,7 @@ test('previewForeign: reports size, hard links, files outside the library, and t
   await fs.link(linked, path.join(dir, 'other.ts'))
   const files = await previewForeign({
     targets: [
-      { recordingId: 'plex-1', filePath: single, manager: null },
+      { recordingId: 'plex-1', filePath: single, manager: null, uncheckedApps: ['sonarr'] },
       { recordingId: 'plex-2', filePath: linked, manager: null },
       { recordingId: 'plex-3', filePath: '/elsewhere/c.ts', manager: null },
     ],
@@ -99,6 +99,7 @@ test('previewForeign: reports size, hard links, files outside the library, and t
     [0, true, false, 0],
     [0, false, true, 0],
   ])
+  assert.deepEqual(files.map((file) => file.uncheckedApps), [['sonarr'], [], []])
   await fs.rm(dir, { recursive: true, force: true })
 })
 

@@ -4,7 +4,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
-import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, codedErrorText } from '../src/path-check.js'
+import { checkRecordingsFolder, checkMediaRoot, checkTvhRecordingsPath, compareRecordingPaths, codedErrorText } from '../src/path-check.js'
 
 const tempDir = () => fs.mkdtemp(path.join(os.tmpdir(), 'freetvarr-path-check-'))
 
@@ -112,4 +112,14 @@ test('codedErrorText: adds the error code once', () => {
   )
   assert.equal(codedErrorText({ code: 'EIO', message: 'i/o error' }), 'EIO: i/o error')
   assert.equal(codedErrorText({ message: 'boom' }), 'error: boom')
+})
+
+test('checkTvhRecordingsPath: a Freetvbox login cannot read the path, which is no failure; any other TVHeadend still fails', async () => {
+  const refused = async () => { throw new Error('TVHeadend HTTP 403') }
+  const check = (patch) => checkTvhRecordingsPath({ configured: '/recordings', readStorage: refused, onFreetvbox: async () => true, ...patch })
+  assert.deepEqual(await check({}), { ok: true, unreadable: true })
+  assert.deepEqual(await check({ readStorage: async () => '' }), { ok: true, unreadable: true })
+  await assert.rejects(check({ onFreetvbox: async () => false }), /403/)
+  assert.equal((await check({ readStorage: async () => '/recordings' })).matches, true)
+  assert.deepEqual(await check({ readStorage: async () => '', onFreetvbox: async () => false }), { ok: true, tvhPath: '', configured: '/recordings', matches: false })
 })

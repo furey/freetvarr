@@ -46,6 +46,8 @@ Before anything goes, Freetvarr lists what it will delete, and whether that happ
 > [!WARNING]<br>
 > Files that you added yourself are deleted from the disk for good. For a single episode, the dialog shows the full path. For several, it shows only how many files and their size.
 
+If Freetvarr knows that a file came from Sonarr or Radarr but that app has no API key or isn't answering, it won't delete the file. If you've stopped using the app, clear its address in Settings → RECORDING → Sonarr and Radarr. Freetvarr can then delete the file from the disk for good.
+
 If Sonarr or Radarr can't delete a file, it stays where it is and the app goes on monitoring it.
 
 New episodes still download after you delete old ones. To stop the whole show, choose **Delete all episodes** and tick **Remove the series from Sonarr too**. That also adds it to Sonarr's list of excluded series, so an import list won't bring it back.

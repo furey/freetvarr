@@ -59,7 +59,9 @@ export const resetConfirm = ({ mediaRoot }) => ({
       + ' The next time you open Freetvarr, setup starts from the beginning.',
     `Your video files in ${mediaRoot || '/media/tv'} and the other library folders stay where they are,`
       + ' and so do the recordings and settings in TVHeadend.',
-    'The first sync after setup imports the recordings still in TVHeadend again.',
+    'The first sync after setup imports the recordings still in TVHeadend again.'
+      + ' If Freetvarr cut the ads from one, or saved it as MKV, you get a second copy.',
+    'Freetvarr stops deleting the originals it kept from before an ad cut. Their file names end in .orig. Delete them yourself.',
     'Freetvarr keeps the TV login it made. You can still delete it, or restore open access, after setup.',
     'Freetvarr also keeps the Allowed hostnames and the sign-in password.',
     'You cannot undo this.',

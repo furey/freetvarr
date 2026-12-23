@@ -42,7 +42,7 @@ const harness = ({ settings = { enabled: true, sectionIds: ['2', '1'] }, pending
     saveScannedItems: async (args) => state.saved.push(args),
     loadPendingPushes: async () => pending,
     clearPendingPush: async (args) => state.cleared.push(args),
-    loadManagerIndex: async () => index,
+    loadManagerIndex: async () => (typeof index === 'function' ? index() : index),
     createManagerLookup: () => lookup,
     saveManagerFields: async (updates) => state.managerUpdates.push(...updates),
     saveExternalIds: async (args) => state.externalIds.push(args),
@@ -101,17 +101,33 @@ test('afterSync: a failed push stays waiting; a rejected token stops the run', a
 
 test('afterSync: a full pass links Sonarr and Radarr files by path; an empty index clears old links', async () => {
   const index = new Map([['/data/media/tv/Show/Season 01/Show - S01E01.mkv', { manager: 'sonarr', path: '/data/media/tv/Show/Season 01/Show - S01E01.mkv', fileId: 11, itemId: null, seriesId: 3 }]])
-  const linked = harness({ index })
+  const linked = harness({ index: { files: index, apps: ['sonarr'] } })
   await linked.scan.afterSync({ client: linked.client, full: true, job: job() })
   assert.deepEqual(linked.state.managerUpdates.map((update) => [update.rating_key, update.manager, update.manager_file_id]), [['1', 'sonarr', 11], ['2', null, null]])
-  const cleared = harness({ index: new Map() })
+  const cleared = harness({ index: { files: new Map(), apps: ['sonarr', 'radarr'] } })
   await cleared.scan.afterSync({ client: cleared.client, full: true, job: job() })
   assert.equal(cleared.state.managerUpdates.every((update) => update.manager === null), true)
 })
 
+test('afterSync: a full pass clears no link when no app is connected or an app does not answer', async () => {
+  const none = harness({ index: null })
+  await none.scan.afterSync({ client: none.client, full: true, job: job() })
+  assert.deepEqual(none.state.managerUpdates, [])
+  const silent = harness({ index: async () => { throw new Error('Sonarr did not answer (ECONNREFUSED)') } })
+  await silent.scan.afterSync({ client: silent.client, full: true, job: job() })
+  assert.deepEqual(silent.state.managerUpdates, [])
+})
+
+test('afterSync: a full pass with only Radarr connected keeps the Sonarr links of episodes', async () => {
+  const movies = [{ ratingKey: '9', title: 'Heat', Media: [{ Part: [{ id: '9', file: '/data/media/movies/Heat (1995)/Heat (1995).mkv' }] }] }]
+  const { scan, client, state } = harness({ index: { files: new Map(), apps: ['radarr'] }, movies })
+  await scan.afterSync({ client, full: true, job: job() })
+  assert.deepEqual(state.managerUpdates.map((update) => [update.rating_key, update.manager]), [['9', null]])
+})
+
 test('managerUpdatesOf: matches another container path by its last folders', () => {
   const index = new Map([['/tv/Show/Season 01/x.mkv', { manager: 'sonarr', path: '/tv/Show/Season 01/x.mkv', fileId: 1, seriesId: 2 }]])
-  const [update] = managerUpdatesOf({ rows: [{ rating_key: '1', part_id: 'a', file_path: '/data/media/tv/Show/Season 01/x.mkv' }], index })
+  const [update] = managerUpdatesOf({ rows: [{ rating_key: '1', part_id: 'a', file_path: '/data/media/tv/Show/Season 01/x.mkv' }], index: { files: index, apps: ['sonarr'] } })
   assert.equal(update.manager, 'sonarr')
 })
 

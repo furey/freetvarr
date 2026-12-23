@@ -131,13 +131,15 @@ test('findArr: tries each host on the config port and reports whether a key is r
   assert.deepEqual(discoveryHostsOf({ plexUrl: 'http://192.168.1.254:32400', tvhUrl: 'http://192.168.1.254:9981' })[0], '192.168.1.254')
 })
 
-test('buildManagerIndex: maps Sonarr episode files and Radarr movie files by path; nothing connected gives an empty index', async () => {
+test('buildManagerIndex: maps Sonarr episode files and Radarr movie files by path; nothing connected gives no index', async () => {
   const sonarr = { series: async () => [{ id: 3, path: '/data/media/tv/Show' }], episodeFiles: async () => [{ id: 11, relativePath: 'Season 01/x.mkv' }] }
   const radarr = { movies: async () => [{ id: 4, path: '/data/media/movies/Heat (1995)', movieFile: { id: 21, path: '/data/media/movies/Heat (1995)/Heat.mkv' } }, { id: 5, movieFile: null }] }
-  const index = await buildManagerIndex({ settings: {}, clientFor: async (app) => ({ sonarr, radarr }[app]) })
+  const { files: index, apps } = await buildManagerIndex({ settings: {}, clientFor: async (app) => ({ sonarr, radarr }[app]) })
+  assert.deepEqual(apps, ['sonarr', 'radarr'])
   assert.deepEqual(index.get('/data/media/tv/Show/Season 01/x.mkv'), { manager: 'sonarr', path: '/data/media/tv/Show/Season 01/x.mkv', fileId: 11, itemId: null, seriesId: 3 })
   assert.equal(index.get('/data/media/movies/Heat (1995)/Heat.mkv').itemId, 4)
-  assert.equal((await buildManagerIndex({ settings: {}, clientFor: async () => null })).size, 0)
+  assert.deepEqual((await buildManagerIndex({ settings: {}, clientFor: async (app) => (app === 'radarr' ? radarr : null) })).apps, ['radarr'])
+  assert.equal(await buildManagerIndex({ settings: {}, clientFor: async () => null }), null)
 })
 
 test('arr routes: validate URLs and keys, and never send the key back', () => {

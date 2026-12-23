@@ -2,6 +2,7 @@ import { ref, reactive } from '/vendor/vue.esm-browser.prod.js'
 import { api } from '/shared/api.js'
 import { FLASH_DEFAULT_MS } from '/shared/composables.js'
 import { createClearTimer } from '/status-timer.js'
+import { FREETVBOX_RECORDING_PATH_TEXT } from '/freetvbox-text.js'
 
 export const makeStatus = () => {
   const text = ref('')
@@ -69,6 +70,7 @@ export const tvhRecordingsPathStatus = async ({ path, fill }) =>
 
 export const describeTvhRecordingsPath = ({ r, fill }) => {
   if (r.ok === false) return { text: r.error, kind: 'err' }
+  if (r.unreadable) return { text: FREETVBOX_RECORDING_PATH_TEXT, kind: 'info' }
   if (!r.tvhPath) {
     return { text: 'TVHeadend has no recording path. Set one in its DVR profile.', kind: 'err' }
   }

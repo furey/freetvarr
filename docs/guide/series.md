@@ -98,7 +98,7 @@ If the folder already exists, you'll need to rename it as well.
 2. Check the new name and the number of other videos that move with it.
 3. Press **Rename folder** again.
 
-If [Sonarr](https://sonarr.tv/) also saves episodes in that folder, rename the series in Sonarr instead. A rename in Freetvarr makes Sonarr lose track of its files. Freetvarr only stops you when Sonarr is [connected](/guide/sonarr-radarr) and Plex lists the files, so check for yourself if either isn't set up.
+If [Sonarr](https://sonarr.tv/) also saves episodes in that folder, rename the series in Sonarr instead. A rename in Freetvarr makes Sonarr lose track of its files. Freetvarr only stops you when Sonarr's address is saved in [Settings](/guide/sonarr-radarr) and Plex lists the files, so check for yourself if either isn't set up.
 
 ### Choose the folder yourself {#edit-a-series-folder}
 
@@ -132,9 +132,11 @@ To turn it on:
 
 It applies to new imports only. Freetvarr waits if someone is watching the recording, or if Plex didn't answer when it was told about the episode, and tries again at the next sync.
 
-If an ad cut fails, TVHeadend's copy stays until you remove it yourself, even if you cut the ads later. It also stays if the series is set to **Cut** while **Enable ad removal** is off.
+If the series is set to **Cut** and a cut fails, TVHeadend's copy stays. If you cut the ads later and that works, Freetvarr removes TVHeadend's copy at the next sync.
 
-You can also remove a single copy by hand. Nothing warns you if the episode has had its ads cut, and once the 7 days are up, TVHeadend's copy is the only uncut one, so check that first. Then open Settings → RECORDING → **Recording log**, press the recording, and press **Remove from TVHeadend**.
+If the series is set to **Cut** while **Enable ad removal** is off, Freetvarr tries to remove TVHeadend's copy only once, right after the import. If that doesn't work, the copy stays until you remove it yourself.
+
+You can also remove a single copy by hand. Open Settings → RECORDING → **Recording log**, press the recording, and press **Remove from TVHeadend**. If the episode has had its ads cut, the dialog says so. Once the 7 days are up, TVHeadend's copy is the only uncut one.
 
 TVHeadend remembers that it recorded the episode, so a numbered repeat won't record again. To let it, delete the entry under **Removed Recordings** on TVHeadend's own web page. If a remove fails, see [TVHeadend 401 or 403](/guide/troubleshooting#tvheadend-401-or-403) or [Permission errors](/guide/troubleshooting#permission-errors).
 

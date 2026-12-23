@@ -280,7 +280,7 @@ export const pruneCutOriginals = async ({ nowMs = Date.now() } = {}) => {
 }
 
 export const resetInterruptedScans = async () =>
-  db('recordings').where({ ad_status: 'scanning' }).update({ ad_status: null })
+  db('recordings').where({ ad_status: 'scanning' }).update({ ad_status: null, tvh_remove_pending_at: null })
 
 export const recoverInterruptedCuts = async () => {
   const rows = await db('recordings').whereNotNull('file_path')
@@ -305,7 +305,7 @@ const putInterruptedBackupBack = async ({ row, backupPath }) => {
     await fs.rm(skipMarkerPath(row.file_path), { force: true })
     const { size } = await fs.stat(restoredPath)
     await db('recordings').where({ recording_id: row.recording_id })
-      .update(restorePatchOf({ before: row, size, filePath: restoredPath }))
+      .update({ ...restorePatchOf({ before: row, size, filePath: restoredPath }), tvh_remove_pending_at: null })
   } catch (err) {
     console.error(`[ads] failed to restore ${backupPath}: ${err.message}`)
   }
@@ -397,9 +397,12 @@ export const computeScanPercent = ({ elapsedMs, expectedScanMs }) => {
 export const resolveComskipIni = ({ configIniExists }) =>
   configIniExists ? CONFIG_COMSKIP_INI : DEFAULT_COMSKIP_INI
 
-export const shouldQueueAutoDelete = ({ show, adResult }) => {
+export const shouldQueueAutoDelete = ({ show, adResult, adRemovalEnabled, isNewImport = false }) => {
+  const status = adResult?.status ?? null
+  if (INTERRUPTED_CUT_STATUSES.includes(status)) return false
   if (show.ad_removal !== 'cut') return true
-  return adResult?.status === 'cut' || adResult?.status === 'no_breaks'
+  if (status === null) return isNewImport && !adRemovalEnabled
+  return status === 'cut' || status === 'no_breaks'
 }
 
 const detectBreaks = async ({ filePath, workdir, recordingId }) => {

@@ -143,7 +143,7 @@ import { castableMediaHeaders } from './cast-media.js'
 import { createProgrammeTrailers, isVideoId, knownTrailerVideo, libraryTrailerProgrammesOf } from './programme-trailers.js'
 import { helmetOptions } from './security-headers.js'
 import { createGuideSourceService, createMergedFeedSwitch, mountGuideSourceRoutes } from './guide-source-routes.js'
-import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, rootSettingsProblem } from './path-check.js'
+import { checkRecordingsFolder, checkMediaRoot, checkTvhRecordingsPath, rootSettingsProblem } from './path-check.js'
 import { applyDefaultFavourites } from './default-favourites.js'
 import { countryForTimeZone } from './zone-countries.js'
 import {
@@ -1750,8 +1750,7 @@ app.post('/api/recordings-root-test', doubleCsrfProtection, async (req, res) => 
 
 app.post('/api/tvh-recordings-path-check', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
   try {
-    const tvhStorage = await getRecordingStorage()
-    res.json({ ok: true, ...compareRecordingPaths({ configured: req.body?.path, tvhStorage }) })
+    res.json(await checkTvhRecordingsPath({ configured: req.body?.path, readStorage: getRecordingStorage, onFreetvbox }))
   } catch (err) {
     const status = err instanceof TvheadendError ? 502 : 500
     res.status(status).json({ ok: false, error: err.message })
