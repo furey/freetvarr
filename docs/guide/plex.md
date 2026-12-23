@@ -7,8 +7,6 @@ description: >-
 
 # Plex
 
-<Illustration name="plex-integration" />
-
 [Plex](https://www.plex.tv/) puts your recordings on the TV, with apps for most TVs, phones and tablets. You don't need it, because Freetvarr files your recordings either way ([Watch on your TV](/guide/tv-apps) covers Jellyfin and Kodi). But if you use Plex, new recordings turn up there by themselves, and you can stop watching in Plex and carry on in Freetvarr, or the other way round.
 
 If you don't have Plex, start below. If it's already running somewhere, go to [Already have Plex](#already-have-plex).

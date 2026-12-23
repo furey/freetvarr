@@ -7,8 +7,6 @@ description: >-
 
 # Hardware requirements
 
-<Illustration name="hardware" />
-
 You need a TV tuner, and a computer that stays on to run Freetvarr.
 
 Any tuner that works with [TVHeadend](https://tvheadend.org/) (the free software that drives the tuner and records) will do: a network tuner, a USB stick, a PCIe card or a satellite tuner. If you're buying one, get a network tuner. It plugs into your aerial and your router, so it works with any computer in the house, including a NAS. I use an [HDHomeRun](https://www.silicondust.com/hdhomerun/) Flex Quatro, and it's the only tuner I've tested.

@@ -154,48 +154,6 @@ const freetvbox = (c) => [
   remote({ c, x: 262, y: 26, h: 110 })
 ].join('')
 
-const tvApps = (c) => [
-  screen({ c, x: 24, y: 16, w: 208, h: 112 }),
-  rect({ x: 42, y: 32, w: 172, h: 38, r: 8, fill: c.k2 }),
-  rect({ x: 42, y: 82, w: 50, h: 30, r: 8, fill: c.b }),
-  rect({ x: 103, y: 82, w: 50, h: 30, r: 8, fill: c.o }),
-  rect({ x: 98, y: 77, w: 60, h: 40, r: 12, fill: 'none', extra: ` stroke="${c.hi}" stroke-width="4"` }),
-  rect({ x: 164, y: 82, w: 50, h: 30, r: 8, fill: c.y }),
-  remote({ c, x: 260, y: 26, h: 112 })
-].join('')
-
-const leavingFetch = (c) => [
-  rect({ x: 16, y: 96, w: 122, h: 42, r: 9, fill: c.k2 }),
-  circle({ cx: 120, cy: 117, r: 5, fill: c.k3 }),
-  path({ d: 'M76 82C86 40 138 22 186 40', stroke: c.hi, sw: 7 }),
-  path({ d: 'M174 24l16 17-20 12', stroke: c.hi, sw: 7 }),
-  rect({ x: 208, y: 48, w: 92, h: 24, r: 8, fill: c.b }),
-  rect({ x: 208, y: 81, w: 92, h: 24, r: 8, fill: c.o }),
-  rect({ x: 208, y: 114, w: 92, h: 24, r: 8, fill: c.y })
-].join('')
-
-const hardware = (c) => [
-  path({ d: 'M66 104V118a8 8 0 0 0 8 8H232', stroke: c.hi, sw: 6 }),
-  aerial({ c, x: 66, y: 50, foot: 106, size: 0.9 }),
-  rect({ x: 120, y: 104, w: 82, h: 40, r: 10, fill: c.p }),
-  rect({ x: 124, y: 108, w: 74, h: 34, r: 9, fill: c.b }),
-  circle({ cx: 142, cy: 125, r: 6, fill: c.w }),
-  rect({ x: 226, y: 30, w: 76, h: 112, r: 12, fill: c.p, extra: ` stroke="${c.hi}" stroke-width="6"` }),
-  rect({ x: 240, y: 46, w: 20, h: 66, r: 6, fill: c.o }),
-  rect({ x: 268, y: 46, w: 20, h: 66, r: 6, fill: c.o }),
-  circle({ cx: 250, cy: 126, r: 4, fill: c.y })
-].join('')
-
-const sonarrRadarr = (c) => [
-  rect({ x: 26, y: 46, w: 44, h: 72, r: 9, fill: c.b }),
-  rect({ x: 81.5, y: 47.5, w: 41, h: 69, r: 8, fill: 'none', extra: ` stroke="${c.k3}" stroke-width="3" stroke-dasharray="7 7"` }),
-  rect({ x: 134, y: 46, w: 44, h: 72, r: 9, fill: c.y }),
-  path({ d: 'M16 128H188', stroke: c.hi, sw: 6 }),
-  '<g transform="rotate(16 256 46)">', rect({ x: 236, y: 12, w: 40, h: 64, r: 9, fill: c.o }), '</g>',
-  path({ d: 'M218 78H294L286 136a7 7 0 0 1-7 6H233a7 7 0 0 1-7-6Z', fill: c.p, stroke: c.hi, sw: 6 }),
-  path({ d: 'M246 96l2 28M266 96l-2 28', stroke: c.hi, sw: 5 })
-].join('')
-
 export const illustrations = [
   { id: 'live-tv', label: 'A TV and a phone playing the same live show', build: live },
   { id: 'tv-guide', label: 'A TV guide grid with a line at the current time and one programme set to record', build: tvGuide },
@@ -205,11 +163,7 @@ export const illustrations = [
   { id: 'plex-integration', label: 'A TV and a phone stopped at the same point in the same show', build: plex },
   { id: 'away-from-home', label: 'A phone sets a recording on a computer at home', build: away },
   { id: 'yours-to-keep', label: 'A hand that holds a recorder', build: yoursToKeep },
-  { id: 'freetvbox', label: 'A Fetch Mighty that runs Freetvbox, with its remote, below a TV', build: freetvbox },
-  { id: 'tv-apps', label: 'A show on a TV, with a remote beside it', build: tvApps },
-  { id: 'leaving-fetch', label: 'A set-top box left behind for a tuner and storage you own', build: leavingFetch },
-  { id: 'hardware', label: 'An aerial wired to a TV tuner, and the tuner wired to a NAS', build: hardware },
-  { id: 'sonarr-radarr', label: 'An episode taken off a shelf and dropped into a recycle bin', build: sonarrRadarr }
+  { id: 'freetvbox', label: 'A Fetch Mighty that runs Freetvbox, with its remote, below a TV', build: freetvbox }
 ]
 
 const guideRows = [
@@ -233,17 +187,6 @@ const remote = ({ c, x, y, h }) => [
   rect({ x: x + 11, y: y + 46, w: 14, h: 7, r: 3, fill: c.b }),
   rect({ x: x + 11, y: y + 60, w: 14, h: 7, r: 3, fill: c.y })
 ].join('')
-
-const aerial = ({ c, x, y, foot, size }) => {
-  const heights = [54, 46, 38, 30, 22]
-  const colours = [c.b, c.o, c.y, c.b, c.o]
-  const gap = 22 * size
-  const left = x - gap * 2
-  return [
-    path({ d: `M${x} ${y}V${foot}M${left - 8 * size} ${y}H${x + gap * 2 + 8 * size}`, stroke: c.hi, sw: 6 }),
-    ...heights.map((h, i) => rect({ x: left + i * gap - 5 * size, y: y - (h * size) / 2, w: 10 * size, h: h * size, r: 4 * size, fill: colours[i] }))
-  ].join('')
-}
 
 const heart = ({ x, y, fill }) =>
   path({ d: `M${x} ${y + 18}L${x - 18} ${y}a11.5 11.5 0 0 1 18-14a11.5 11.5 0 0 1 18 14Z`, fill, stroke: fill, sw: 4 })

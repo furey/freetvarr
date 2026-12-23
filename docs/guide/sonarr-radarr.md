@@ -7,8 +7,6 @@ description: >-
 
 # Sonarr and Radarr
 
-<Illustration name="sonarr-radarr" />
-
 If you use [Sonarr](https://sonarr.tv/) or [Radarr](https://radarr.video/) to download shows and films, their files appear in Freetvarr's Recordings too, once [Plex](/guide/plex#your-whole-library) is connected. Connect Sonarr and Radarr here too, so that when you delete one of those files in Freetvarr, the app that downloaded it doesn't fetch it again. If you don't use either, you can skip this page.
 
 > [!WARNING]<br>

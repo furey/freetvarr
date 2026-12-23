@@ -7,8 +7,6 @@ description: >-
 
 # Watch on your TV
 
-<Illustration name="tv-apps" />
-
 Freetvarr records your shows, and an app on your TV plays them. The same app can show your live channels, with the TV guide. I'm planning a Freetvarr app for Apple TV and Android TV, but for now you use one of these:
 
 | App                               | What to know                                                                                                                                                                                     |

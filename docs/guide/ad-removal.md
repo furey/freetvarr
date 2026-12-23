@@ -7,8 +7,6 @@ description: >-
 
 # Ad removal
 
-<Illustration name="ad-removal" />
-
 Freetvarr can find the ad breaks in your recordings, so you can skip them or have them cut out. It's off until you turn it on.
 
 The breaks are found by [Comskip](https://www.kaashoek.com/comskip/), a free tool that comes with Freetvarr. It isn't always right, and it does better on some channels than others, so start by skipping, and only switch to cutting on shows where it gets the breaks right.
