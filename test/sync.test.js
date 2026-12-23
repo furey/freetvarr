@@ -236,10 +236,12 @@ test('classifyImport: shortfall within tolerance still counts as done', () => {
   assert.equal(o.dbStatus, 'done')
 })
 
-test('classifyImport: unknown actual size trusts the expected size', () => {
+test('classifyImport: a library file that cannot be read → partial / failed', () => {
   const o = classifyImport({ expectedSize: 1000, actualSize: null })
-  assert.equal(o.dbStatus, 'done')
-  assert.equal(o.sizeToStore, 1000)
+  assert.equal(o.dbStatus, 'partial')
+  assert.equal(o.summaryKey, 'failed')
+  assert.equal(o.sizeToStore, null)
+  assert.match(o.error, /could not read/)
 })
 
 test('matchShow: a title match you made matches at word boundaries only', () => {
