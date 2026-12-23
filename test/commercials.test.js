@@ -213,9 +213,12 @@ test('resolveComskipIni: override and default are different paths', () => {
   )
 })
 
-test('shouldQueueAutoDelete: non-cut modes always allow delete', () => {
+test('shouldQueueAutoDelete: non-cut modes allow delete unless a cut failed or is running', () => {
   for (const ad_removal of ['off', 'detect']) {
-    for (const status of ['cut', 'no_breaks', 'detected', 'cut_failed', 'detect_failed', undefined]) {
+    for (const status of ['cut_failed', 'scanning']) {
+      assert.equal(shouldQueueAutoDelete({ show: { ad_removal }, adResult: { status } }), false, `${ad_removal} × ${status}`)
+    }
+    for (const status of ['cut', 'no_breaks', 'detected', 'detect_failed', undefined]) {
       const adResult = status === undefined ? null : { status }
       assert.equal(
         shouldQueueAutoDelete({ show: { ad_removal }, adResult }),

@@ -498,7 +498,7 @@ export const autorecFieldsOf = ({ episodesToKeep, leadTime, lagTime } = {}) => (
   ...(lagTime != null ? { stop_extra: lagTime } : {}),
 })
 
-export const removeRecordings = async ({ recordingIds } = {}) => {
+export const removeRecordings = async ({ recordingIds, mayRemove = async () => true } = {}) => {
   const ids = (recordingIds || []).map(String).filter(Boolean)
   if (ids.length === 0) {
     throw new TvheadendError('No recordingIds provided.', { stage: 'remove', code: 'no-ids' })
@@ -509,6 +509,7 @@ export const removeRecordings = async ({ recordingIds } = {}) => {
   const removed = []
   const unknown = []
   const failed = []
+  const held = []
   for (const id of ids) {
     if (!known.has(id)) {
       unknown.push(id)
@@ -516,6 +517,10 @@ export const removeRecordings = async ({ recordingIds } = {}) => {
     }
     const rerecords = upcoming.filter((e) => e.parentId === id)
     try {
+      if (!(await mayRemove(id))) {
+        held.push(id)
+        continue
+      }
       await removeKeepingHistory({ uuid: id, rerecords, conn })
       removed.push(id)
     } catch (err) {
@@ -524,13 +529,13 @@ export const removeRecordings = async ({ recordingIds } = {}) => {
     }
   }
   if (removed.length === 0 && failed.length > 0) throw failed[0].error
-  if (removed.length === 0) {
+  if (removed.length === 0 && held.length === 0) {
     throw new TvheadendError(
       `Recording(s) not in TVHeadend's finished list: ${unknown.join(', ')}.`,
       { stage: 'remove', code: 'not-found' },
     )
   }
-  return { ok: true, removed, unknown, failed: failed.map((f) => f.id) }
+  return { ok: true, removed, unknown, failed: failed.map((f) => f.id), ...(held.length ? { held } : {}) }
 }
 
 export const getState = async () => {
