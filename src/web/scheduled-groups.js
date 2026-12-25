@@ -3,6 +3,7 @@ import { formatClock, formatDate } from './time-format.js'
 import { showKeyOf } from './show-key.js'
 import { showImageUrlOf } from './artwork-stamps.js'
 import { recordingLeftText } from './recording-time-left.js'
+import { shownProgrammeFieldsOf } from './programme-match.js'
 
 const LATER_DAYS = 6
 const MINUTE_MS = 60_000
@@ -209,6 +210,7 @@ const rowOf = ({ entry, state, timeZone, showDay }) => {
     channelName: entry.channelName || '',
     title: entry.name,
     showKey: showKeyOf(entry.name),
+    shown: shownProgrammeFieldsOf(entry),
     startMs,
     time,
     period,

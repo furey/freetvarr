@@ -1,5 +1,7 @@
 import { findSeriesLink } from './series-link.js'
 import { localDayNumber } from './guide-time.js'
+import { airingOf, isShownUnderSameId, sameStartProgrammeOf } from './programme-match.js'
+import { normaliseTitle } from './simulcast.js'
 
 export const programmeIdOf = (programme) => String(programme.program_id ?? programme.programId)
 
@@ -10,6 +12,33 @@ export const scheduledByProgramIdOf = (futureRecordings = []) => {
   }
   return map
 }
+
+export const recordingOfProgramme = ({ programme, recordingsByProgramId }) => {
+  if (recordingsByProgramId.size === 0) return null
+  const sameId = recordingsByProgramId.get(programmeIdOf(programme))
+  const shown = airingOf(programme)
+  if (sameId && (!canCompare(shown, airingOf(sameId)) || isShownUnderSameId({ shown, item: sameId }))) return sameId
+  return sameStartProgrammeOf({ shown, items: recordingsByAiringOf(recordingsByProgramId).get(airingKeyOf(shown)) })
+}
+
+const canCompare = (...airings) => airings.every(({ channelId, title, start, end }) =>
+  channelId != null && title && start != null && end != null)
+
+const recordingsByAiringOf = (recordingsByProgramId) => {
+  if (!airingIndexes.has(recordingsByProgramId)) {
+    const index = new Map()
+    for (const recording of recordingsByProgramId.values()) {
+      const key = airingKeyOf(airingOf(recording))
+      index.set(key, [...(index.get(key) || []), recording])
+    }
+    airingIndexes.set(recordingsByProgramId, index)
+  }
+  return airingIndexes.get(recordingsByProgramId)
+}
+
+const airingKeyOf = ({ channelId, title }) => `${channelId}|${normaliseTitle(title)}`
+
+const airingIndexes = new WeakMap()
 
 export const seriesLinkSetOf = (seriesTags = []) => {
   const set = new Set()
@@ -22,10 +51,10 @@ export const seriesLinkSetOf = (seriesTags = []) => {
 
 export const programmeStateOf = ({ programme, scheduledByProgramId, activeRecordingSet, seriesLinks, repeatByProgramId = new Map() }) => {
   if (programme.past) return programme.recorded ? 'recorded' : ''
-  const scheduled = scheduledByProgramId.get(programmeIdOf(programme))
+  const scheduled = recordingOfProgramme({ programme, recordingsByProgramId: scheduledByProgramId })
   if (scheduled && activeRecordingSet.has(String(scheduled.programId))) return 'recording'
   if (scheduled) return 'scheduled'
-  if (repeatByProgramId.has(programmeIdOf(programme))) return 'repeat'
+  if (recordingOfProgramme({ programme, recordingsByProgramId: repeatByProgramId })) return 'repeat'
   if (seriesLinkOfProgramme({ programme, seriesLinks })) return 'series'
   return ''
 }
@@ -36,7 +65,8 @@ export const seriesLinkOfProgramme = ({ programme, seriesLinks }) =>
 
 export const twinCoverOf = ({ programme, scheduledByProgramId, activeRecordingSet, seriesLinks }) => {
   if (programme.past) return null
-  for (const twin of programme.twins || []) {
+  for (const listedTwin of programme.twins || []) {
+    const twin = { ...listedTwin, title: programme.title, start: programme.start, end: programme.end }
     const state = programmeStateOf({ programme: twin, scheduledByProgramId, activeRecordingSet, seriesLinks })
     if (TWIN_COVER_STATES.includes(state)) return { state, twin }
   }
@@ -54,7 +84,7 @@ export const twinCoverTextOf = ({ cover, seriesScheduled = false }) => {
 const TWIN_COVER_STATES = ['recording', 'scheduled', 'series']
 
 export const isSeriesScheduledOf = ({ programme, scheduledByProgramId, seriesLinks }) => {
-  const scheduled = scheduledByProgramId.get(programmeIdOf(programme))
+  const scheduled = recordingOfProgramme({ programme, recordingsByProgramId: scheduledByProgramId })
   return Boolean(scheduled?.seriesLinkId != null && seriesLinks.has(String(scheduled.seriesLinkId)))
 }
 

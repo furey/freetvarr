@@ -13,6 +13,7 @@ import {
   sheetIntroOf,
   stepOption,
 } from '/show-page.js'
+import { shownProgrammeFieldsOf } from '/programme-match.js'
 import { api, fetchSettings } from '/shared/api.js'
 import { episodeRecordingFor, stopOutcomeFor } from '/shared/recording-helpers.js'
 import { refreshAfterRecordingChange } from '/shared/recording-now.js'
@@ -276,6 +277,7 @@ export const RecordingOptionsSheet = {
       channel_id: match.channelId ?? match.channel_id,
       program_id: match.program_id,
       epg_program_id: match.epg_program_id ?? match.program_id,
+      ...shownProgrammeFieldsOf(match),
       lead_time: lead.value,
       lag_time: lag.value,
       episodes_to_keep: keep.value,

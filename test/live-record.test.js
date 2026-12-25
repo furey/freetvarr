@@ -4,6 +4,7 @@ import {
   NO_LISTING_TITLE,
   isOnAir,
   liveRecordButton,
+  activeByProgramIdOf,
   recordingProgramIdsOf,
   liveSeriesButton,
   otherSeriesChannelId,
@@ -29,13 +30,13 @@ test('liveRecordButton disables when the cached programme has ended', () => {
 })
 
 test('liveRecordButton offers RECORD for a programme on air', () => {
-  const button = liveRecordButton({ program, nowMs: 1_500, recordingProgramIds: new Set(['7']) })
+  const button = liveRecordButton({ program, nowMs: 1_500, recordingsByProgramId: activeByProgramIdOf([{ programId: 7 }]) })
   assert.deepEqual([button.disabled, button.label], [false, 'RECORD'])
   assert.match(button.title, /already aired is not included/)
 })
 
 test('liveRecordButton offers STOP REC while this programme records', () => {
-  const button = liveRecordButton({ program, nowMs: 1_500, recordingProgramIds: new Set(['42']) })
+  const button = liveRecordButton({ program, nowMs: 1_500, recordingsByProgramId: activeByProgramIdOf([{ programId: 42 }]) })
   assert.deepEqual([button.disabled, button.recording, button.label], [false, true, 'STOP REC'])
   assert.match(button.ariaLabel, /Stop recording/)
 })

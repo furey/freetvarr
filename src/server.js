@@ -176,6 +176,7 @@ import {
   watchGuidePictures,
   pruneGuidePictures,
   getGuideSnapshot,
+  shownRecordingsOf,
   episodePictureOrder,
   publishStillsChange,
   pruneFrameGrabs,
@@ -203,7 +204,7 @@ import {
 } from './commercials.js'
 import { resetInterruptedRemuxes } from './remux.js'
 import { snapshotProgress } from './progress.js'
-import { getRecordingNow, onRecordingFinished, recordingImageSource } from './recording-now.js'
+import { getRecordingNow, onRecordingFinished, recordingImageSource, useShownRecordings } from './recording-now.js'
 import { CHANNEL_LOGO_WIDTHS, HERO_IMAGE_WIDTHS, heroWidthFrom, thumbnailWidthFrom } from './image-thumbnails.js'
 import {
   LIVE_ROOT,
@@ -272,7 +273,7 @@ import { mountRecordingTvhRoutes } from './recording-tvh-routes.js'
 import { showFieldErrorOf } from './show-fields.js'
 import { clearableRows, mountRecordingLogRoutes, whereInLog } from './recording-log-routes.js'
 import { recordOptionsFrom } from './recording-padding.js'
-import { recordRequestError, seriesRequestError } from './record-requests.js'
+import { recordRequestError, seriesRequestError, shownProgrammeOf } from './record-requests.js'
 import { POSTER_SHAPE, showImageShapeFrom } from './show-poster.js'
 import { artworkKindOf, MISSES_RETRIED_AFTER_MS } from './artwork-match.js'
 import { listWatchlist, mountWatchlist } from './watchlist.js'
@@ -873,10 +874,11 @@ app.post('/api/epg/record', epgLimiter, doubleCsrfProtection, async (req, res) =
     const result = await recordProgram({
       channelId: channel_id,
       programId: program_id,
+      shown: shownProgrammeOf(req.body),
       ...options,
       addToLibrary: add_to_library !== false,
     })
-    if (result.uuid) saveRecordingPicture({ recordingId: result.uuid, eventId: program_id }).catch(() => null)
+    if (result.uuid) saveRecordingPicture({ recordingId: result.uuid, eventId: program_id, title: req.body.title ?? null }).catch(() => null)
     res.json({ ok: true, ...result })
   } catch (err) {
     epgError(res, err, 'record')
@@ -887,7 +889,7 @@ app.post('/api/epg/cancel', epgLimiter, doubleCsrfProtection, async (req, res) =
   const { program_id } = req.body || {}
   if (program_id == null) return res.status(400).json({ error: 'program_id is required' })
   try {
-    res.json({ ok: true, ...(await cancelProgram({ programId: program_id })) })
+    res.json({ ok: true, ...(await cancelProgram({ programId: program_id, shown: shownProgrammeOf(req.body) })) })
   } catch (err) {
     epgError(res, err, 'cancel')
   }
@@ -907,6 +909,7 @@ app.post('/api/epg/record-series', epgLimiter, doubleCsrfProtection, async (req,
       seriesLink: series_link,
       channelId: channel_id,
       programId: program_id,
+      shown: shownProgrammeOf(req.body),
       anyChannel: any_channel === true,
       paused: paused === true,
       ...options,
@@ -1011,11 +1014,13 @@ app.get('/api/epg/programme', async (req, res) => {
   if (!channelId) return res.status(400).json({ error: 'channel is required' })
   if (!Number.isFinite(startMs)) return res.status(400).json({ error: 'start must be a time in milliseconds' })
   try {
-    res.json(await getProgrammeSheet({ channelId, startMs }))
+    res.json(await getProgrammeSheet({ channelId, startMs, shown: shownProgrammeOf({ ...req.query, channel_id: channelId }) }))
   } catch (err) {
     epgError(res, err, 'programme')
   }
 })
+
+useShownRecordings(shownRecordingsOf)
 
 app.get('/api/recording-now', (req, res) => sendTvheadendRead({
   res,

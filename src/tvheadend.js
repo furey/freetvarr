@@ -5,6 +5,7 @@ import { deleteSetting, getSetting, setSetting } from './db.js'
 import { authorizationFor, createChallengeCache } from './http-auth.js'
 import { keepsStoppedRecording, recordedMsOf } from './web/stop-recording.js'
 import { isHdChannelName } from './web/simulcast.js'
+import { airingOf, isShiftedFrom, isShownUnderSameId, programmeIn } from './web/programme-match.js'
 import { TVHEADEND_UNCONFIGURED_CODE } from './tvheadend-unconfigured.js'
 import { cleanGuideText } from './consumer-advice.js'
 import { anchorAutorecTitle, anchoredTitlesOf, autorecMatchFieldsOf, literalTitleOf } from './autorec-match.js'
@@ -286,12 +287,13 @@ export const listAutorecs = async (conn) => {
 const isTitleEditable = (autorec) =>
   autorec.comment === CREATOR_TAG && !autorec.fulltext && !autorec.mergetext && Boolean(anchoredTitlesOf(autorec.title))
 
-export const scheduleRecording = async ({ programId, leadTime, lagTime, addToLibrary = true } = {}) => {
+export const scheduleRecording = async ({ programId, shown = null, guideProgrammes = [], leadTime, lagTime, addToLibrary = true, nowMs = Date.now() } = {}) => {
   const conn = await resolveConnection()
   const comment = addToLibrary ? LIBRARY_TAGS.include : LIBRARY_TAGS.exclude
-  const existing = (await listUpcoming(conn)).filter((e) => String(e.programId) === String(programId))
-  const scheduled = existing.find((e) => e.enabled)
-  const skipped = existing.find((e) => !e.enabled)
+  const [entries, reading] = await Promise.all([listUpcoming(conn), shown ? readEvent({ eventId: programId, conn }) : UNREAD_EVENT])
+  const { entry, eventId } = await recordTargetOf({ programId, shown, entries, reading, guideProgrammes, conn, nowMs })
+  const scheduled = entry?.enabled ? entry : null
+  const skipped = entry && !entry.enabled ? entry : null
   const padding = paddingFieldsOf({ leadTime, lagTime })
   if (scheduled) {
     const paddingSaved = Object.keys(padding).length === 0 || await savePadding({ uuid: scheduled.uuid, padding, conn })
@@ -302,7 +304,7 @@ export const scheduleRecording = async ({ programId, leadTime, lagTime, addToLib
     return { ok: true, uuid: skipped.uuid, programId }
   }
   const body = await apiPost('dvr/entry/create_by_event', {
-    event_id: programId,
+    event_id: eventId,
     config_uuid: await defaultDvrConfig(conn),
     comment,
   }, conn)
@@ -318,6 +320,58 @@ export const scheduleRecording = async ({ programId, leadTime, lagTime, addToLib
   return { ok: true, uuid, programId, ...(paddingSaved ? {} : { paddingSaved: false }) }
 }
 
+const recordTargetOf = async ({ programId, shown, entries, reading, guideProgrammes, conn, nowMs }) => {
+  const existing = enabledFirstEntryOf({ programId, shown, entries })
+  if (existing) return { entry: existing, eventId: programId }
+  if (!reading.isRead) return { entry: enabledFirstEntryOf({ programId, entries }), eventId: programId }
+  const current = reading.event && isShownUnderSameId({ shown, item: reading.event })
+    ? reading.event
+    : await changedIdProgrammeOf({ shown, guideProgrammes, conn, nowMs })
+  const eventId = current.program_id
+  const entry = enabledFirstEntryOf({ programId: eventId, entries }) ?? enabledFirstEntryOf({ shown: airingOf(current), entries })
+  return { entry, eventId }
+}
+
+const enabledFirstEntryOf = ({ programId, shown, entries }) =>
+  programmeIn({ programId, shown, items: entries.filter((entry) => entry.enabled) })
+  ?? programmeIn({ programId, shown, items: entries.filter((entry) => !entry.enabled) })
+
+const changedIdProgrammeOf = async ({ shown, guideProgrammes, conn, nowMs }) => {
+  const events = await listChannelEvents({ channelId: shown.channelId, conn })
+  const current = programmeIn({
+    shown,
+    items: events.filter((programme) => programme.end > nowMs),
+    channelProgrammes: [...events, ...guideProgrammes],
+  })
+  if (current) return current
+  throw new TvheadendError(PROGRAMME_MOVED_TEXT, { stage: 'record', code: PROGRAMME_MOVED_CODE })
+}
+
+const entryOfShown = async ({ programId, shown, entries, guideProgrammes, conn }) => {
+  const entry = programmeIn({ programId, shown, items: entries })
+  if (entry || !shown || !entries.some((item) => isShiftedFrom({ shown, item }))) return entry
+  const events = await listChannelEvents({ channelId: shown.channelId, conn }).catch(() => null)
+  return events && programmeIn({ shown, items: entries, channelProgrammes: [...events, ...guideProgrammes] })
+}
+
+const readEvent = async ({ eventId, conn }) => {
+  try {
+    const body = await apiGet('epg/events/load', { eventId }, conn, { signal: AbortSignal.timeout(EVENT_READ_LIMIT_MS) })
+    if (!Array.isArray(body?.entries)) return UNREAD_EVENT
+    return { isRead: true, event: body.entries[0] ? normaliseEvent(body.entries[0]) : null }
+  } catch (err) {
+    console.warn(`[record] could not check programme ${eventId}, so it records by its id: ${err.message}`)
+    return UNREAD_EVENT
+  }
+}
+
+const UNREAD_EVENT = { isRead: false, event: null }
+
+const listChannelEvents = async ({ channelId, conn }) => {
+  const body = await apiGet('epg/events/grid', { channel: channelId, limit: EVENT_PAGE_SIZE, sort: 'start', dir: 'ASC' }, conn)
+  return (body?.entries || []).map(normaliseEvent)
+}
+
 const paddingFieldsOf = ({ leadTime, lagTime }) => ({
   ...(leadTime != null ? { start_extra: leadTime } : {}),
   ...(lagTime != null ? { stop_extra: lagTime } : {}),
@@ -329,12 +383,12 @@ const savePadding = ({ uuid, padding, conn }) => apiPost('idnode/save', { node: 
     return false
   })
 
-export const cancelRecording = async ({ programId, nowMs = Date.now() } = {}) => {
+export const cancelRecording = async ({ programId, shown = null, guideProgrammes = [], nowMs = Date.now() } = {}) => {
   const conn = await resolveConnection()
-  const entry = (await listUpcoming(conn))
-    .find((e) => e.enabled && String(e.programId) === String(programId))
+  const entries = (await listUpcoming(conn)).filter((e) => e.enabled)
+  const entry = await entryOfShown({ programId, shown, entries, guideProgrammes, conn })
   if (!entry) {
-    throw new TvheadendError('No scheduled recording for that programme.', { stage: 'cancel', code: 'not-found' })
+    throw new TvheadendError('TVHeadend has no scheduled recording for this programme. Reload the TV guide and try again.', { stage: 'cancel', code: 'not-found' })
   }
   const action = cancelAction(entry)
   if (action === 'stop') return { ok: true, programId, ...(await stopRecordingEntry({ entry, nowMs, conn })) }
@@ -347,9 +401,10 @@ export const cancelRecording = async ({ programId, nowMs = Date.now() } = {}) =>
   return { ok: true, uuid: entry.uuid, programId }
 }
 
-export const findSkippedEntry = async (programId) => {
-  const upcoming = await listUpcoming(await resolveConnection())
-  const entry = upcoming.find((e) => !e.enabled && String(e.programId) === String(programId)) || null
+export const findSkippedEntry = async ({ programId, shown = null, guideProgrammes = [] }) => {
+  const conn = await resolveConnection()
+  const upcoming = await listUpcoming(conn)
+  const entry = await entryOfShown({ programId, shown, entries: upcoming.filter((e) => !e.enabled), guideProgrammes, conn })
   return { entry, upcoming }
 }
 
@@ -1247,9 +1302,9 @@ const pageIndexesFrom = ({ index, pageCount }) => Array.from(
   (_, offset) => index + offset,
 )
 
-const apiGet = async (path, params, conn) => {
+const apiGet = async (path, params, conn, { signal } = {}) => {
   const c = conn || (await resolveConnection())
-  return request({ method: 'get', path, params, conn: c })
+  return request({ method: 'get', path, params, signal, conn: c })
 }
 
 const apiPost = async (path, form, conn) => {
@@ -1262,11 +1317,12 @@ const apiPost = async (path, form, conn) => {
   }
 }
 
-const request = async ({ method, path, params, form, conn }) => {
+const request = async ({ method, path, params, form, signal, conn }) => {
   let res
   try {
     res = await sendAuthenticated({
       method,
+      signal,
       url: apiUrl({ base: conn.url, path, params }),
       data: form ? new URLSearchParams(form).toString() : undefined,
       headers: form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {},
@@ -1334,8 +1390,11 @@ const requestUri = (url) => {
   return `${pathname}${search}`
 }
 
+export const PROGRAMME_MOVED_CODE = 'programme-moved'
+export const PROGRAMME_MOVED_TEXT = 'This programme has changed in the TV guide. Reload the TV guide and try again.'
 const CREATOR_TAG = 'freetvarr'
 const LIBRARY_TAGS = { include: 'freetvarr: add to library', exclude: 'freetvarr: not for the library' }
+const EVENT_READ_LIMIT_MS = 3000
 const EVENT_PAGE_SIZE = 2000
 const EVENT_PAGE_CONCURRENCY = 4
 const DEFAULT_PORT = 9981

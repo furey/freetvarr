@@ -3,6 +3,7 @@ import fs from 'fs/promises'
 import { db, getSetting, setSetting } from './db.js'
 import { anyChannelLinkFor } from './web/series-link.js'
 import { scheduledByProgramIdOf, seriesLinkSetOf } from './web/programme-state.js'
+import { airingOf, hasSameTitle, isShownUnderSameId, programmeIn } from './web/programme-match.js'
 import { SIMULCAST_START_TOLERANCE_MS, findHdSimulcast, isHdChannel, sdSimulcastIds } from './web/simulcast.js'
 import {
   listChannels,
@@ -23,6 +24,8 @@ import {
   seriesKey,
   resolveConnection,
   getChannelIcon,
+  PROGRAMME_MOVED_CODE,
+  PROGRAMME_MOVED_TEXT,
   fetchProgrammeImageOrThrow,
   listChannelTriplets,
   TvheadendError,
@@ -89,6 +92,7 @@ import { createRecordingStateCache } from './recording-state-cache.js'
 import { orderChannels } from './channel-order.js'
 import { airingIdentityOf, isPreferredAiring, twinAnnotationOf } from './airing-identity.js'
 import { invalidateRecordingNow } from './recording-now.js'
+import { withShownProgramId, withShownProgramIds } from './shown-program-ids.js'
 import { createAiringKinds, createConfirmedOneOffs, createDisplayKinds, withDisplayKinds } from './display-kind.js'
 import { createTitleKindStore, guideKindUpdatesOf, libraryKindUpdatesOf, loadGuideCategories, withTitleKinds } from './title-kinds.js'
 import { loadSeriesEvidence, saveGuideEvidence } from './series-evidence.js'
@@ -398,7 +402,7 @@ export const getChannelAiring = async ({ channelId, atMs = Date.now(), nowMs = D
   }
 }
 
-export const programmeSheetAt = ({ guide, channelId, startMs, nowMs = Date.now(), endedByChannel = null, twinContext = null }) => {
+export const programmeSheetAt = ({ guide, channelId, startMs, shown = null, nowMs = Date.now(), endedByChannel = null, twinContext = null }) => {
   const channel = guide.channels.find((c) => String(c.id) === String(channelId)) || null
   if (!channel) return { channel: null, programme: null, hdEpisode: null, hdSeries: null }
   const rowsOf = (c) => mergeGuidePrograms({
@@ -406,7 +410,7 @@ export const programmeSheetAt = ({ guide, channelId, startMs, nowMs = Date.now()
     saved: savedWithKinds({ guide, saved: endedByChannel?.get(String(c.epgId)) }),
   })
   const rows = rowsOf(channel)
-  const listed = rows.find((p) => p.start === startMs) || rows.find((p) => p.start <= startMs && p.end > startMs) || null
+  const listed = rows.find((p) => p.start === startMs) || (shown && programmeIn({ shown, items: rows, channelProgrammes: rows })) || rows.find((p) => p.start <= startMs && p.end > startMs) || null
   const programme = listed && { ...toGuideCell({ program: listed, nowMs }), ...twinFieldsOf({ programme: listed, twinContext }) }
   const programsByChannel = Object.fromEntries(guide.channels
     .filter((c) => c !== channel && isHdChannel(c))
@@ -419,13 +423,13 @@ export const programmeSheetAt = ({ guide, channelId, startMs, nowMs = Date.now()
   return { channel, programme, hdEpisode: hdTwinFor(false), hdSeries: hdTwinFor(true) }
 }
 
-export const getProgrammeSheet = async ({ channelId, startMs, nowMs = Date.now() }) => {
+export const getProgrammeSheet = async ({ channelId, startMs, shown = null, nowMs = Date.now() }) => {
   const guide = await getCachedGuide()
   const endedByChannel = startMs < nowMs
     ? await loadEndedProgramsByChannel({ fromMs: startMs, toMs: nowMs, nowMs }).catch(logHistoryError('load'))
     : null
   const twinContext = await twinContextFor({ guide, prefs: await getChannelPrefs() })
-  const sheet = programmeSheetAt({ guide, channelId, startMs, nowMs, endedByChannel, twinContext })
+  const sheet = programmeSheetAt({ guide, channelId, startMs, shown, nowMs, endedByChannel, twinContext })
   return withClassification({ sheet, store: classificationStore })
 }
 
@@ -472,6 +476,7 @@ const logHistoryError = (action) => (err) => {
 const trimProgram = (p) => p == null ? null : {
   program_id: p.program_id,
   epg_program_id: p.epg_program_id,
+  channel_id: p.channel_id,
   title: p.title,
   episode_title: p.episode_title || null,
   start: p.start,
@@ -556,7 +561,8 @@ const loadRecordingState = async (now) => {
   ])
   const skipsApplied = await withPendingSkipsApplied({ state: loadedState, pendingSkips: loadedSkips })
   const { pendingSkips } = skipsApplied
-  const state = await withRecordedRepeatsSkipped({ state: skipsApplied.state })
+  const listedState = await withRecordedRepeatsSkipped({ state: skipsApplied.state })
+  const state = withShownProgramIds({ state: listedState, guide })
   const plan = planUpcomingRecordings({
     seriesTags: state.seriesTags,
     futureRecordings: state.futureRecordings,
@@ -568,7 +574,7 @@ const loadRecordingState = async (now) => {
   })
   const held = splitPendingSkips({
     upcoming: plan.upcoming,
-    pendingSkips: skipsAwaitingEntry({ pendingSkips, entries: state.upcomingEntries || [] }),
+    pendingSkips: skipsAwaitingEntry({ pendingSkips, entries: listedState.upcomingEntries || [] }),
   })
   const upcomingRecordings = await withUpcomingClassifications({
     upcoming: held.upcoming,
@@ -628,29 +634,58 @@ export const withSeriesImages = ({ seriesTags = [], guide, nowMs = Date.now() })
   }))
 }
 
+export const shownRecordingsOf = (recordings) =>
+  recordings.map((entry) => withShownProgramId({ entry, guide: guideCache.peek() }))
+
 export const invalidateRecordingState = () => {
   recordingStateCache.invalidate()
   invalidateRecordingNow()
 }
 
-export const recordProgram = async (args) => {
+export const recordProgram = async ({ shown: sent = null, ...request }) => {
   try {
-    const lookup = await findSkippedEntry(args.programId)
+    const args = { ...request, ...shownContextOf({ programId: request.programId, sent }) }
+    const lookup = await findSkippedEntry(args)
       .then((found) => ({ reached: true, ...found }), () => ({ reached: false, entry: null, upcoming: [] }))
     const matchEntry = lookup.entry || (await guideEntryOf(args).catch(() => null))
-    const removedIds = await removePendingSkipsFor({ programId: args.programId, entry: matchEntry, entries: lookup.upcoming })
-    const onlyStoredSkip = lookup.reached && !lookup.entry && removedIds.includes(String(args.programId))
+    const storedSkip = programmeIn({ ...args, items: await listPendingSkips(), channelProgrammes: args.guideProgrammes })
+    const removedIds = await removePendingSkipsFor({ programId: storedSkip?.programId ?? args.programId, entry: matchEntry, entries: lookup.upcoming })
+    const onlyStoredSkip = lookup.reached && !lookup.entry && storedSkip && removedIds.includes(String(storedSkip.programId))
     if (onlyStoredSkip) return { ok: true, programId: args.programId, pendingSkipRemoved: true }
     return await scheduleRecording(args)
+  } catch (err) {
+    renewGuideAfterRefusal(err)
+    throw err
   } finally {
     invalidateRecordingState()
   }
 }
 
-const guideEntryOf = async ({ programId, channelId }) => {
+const shownContextOf = ({ programId, sent }) => {
+  const guide = guideCache.peek()
+  const listed = guide?.programByEventId?.get(String(programId))
+  const shown = shownAiringOf({ sent, listed })
+  return { shown, guideProgrammes: guide?.programsByChannel?.[String(shown?.channelId)] || [] }
+}
+
+const shownAiringOf = ({ sent, listed }) => {
+  if (!listed) return sent
+  if (!sent) return { ...airingOf(listed), isFromServerGuide: true }
+  if (!isShownUnderSameId({ shown: sent, item: listed })) return sent
+  const known = Object.entries(sent).filter(([, value]) => value != null && value !== '')
+  return { ...airingOf(listed), ...Object.fromEntries(known) }
+}
+
+const renewGuideAfterRefusal = (err) => {
+  if (err instanceof TvheadendError && REFUSAL_CODES.includes(err.code)) guideCache.renew(localMidnightMs())
+}
+
+const REFUSAL_CODES = [PROGRAMME_MOVED_CODE, 'not-found']
+
+const guideEntryOf = async ({ programId, channelId, shown }) => {
   const guide = await getCachedGuide()
-  const programme = (guide?.programsByChannel?.[String(channelId)] || [])
-    .find((p) => String(p.program_id) === String(programId))
+  const rows = guide?.programsByChannel?.[String(channelId)] || []
+  const programme = programmeIn({ programId, shown, items: rows, channelProgrammes: rows })
   if (!programme) return null
   return {
     programId: programme.program_id,
@@ -665,12 +700,16 @@ const guideEntryOf = async ({ programId, channelId }) => {
   }
 }
 
-export const cancelProgram = async (args) => {
+export const cancelProgram = async ({ programId, shown: sent = null }) => {
   try {
+    const args = { programId, ...shownContextOf({ programId, sent }) }
     const { skippedEntry, ...result } = await cancelRecording(args)
-      .catch((err) => skipExpectedEpisode({ err, programId: args.programId }))
-    if (skippedEntry) await addPendingSkip(skippedEntry)
+      .catch((err) => skipExpectedEpisode({ err, ...args }))
+    if (skippedEntry) await addPendingSkip({ ...skippedEntry, programId: skippedEntry.programId ?? programId })
     return result
+  } catch (err) {
+    renewGuideAfterRefusal(err)
+    throw err
   } finally {
     invalidateRecordingState()
   }
@@ -688,10 +727,15 @@ export const watchPendingSkips = () => {
   setInterval(enforce, PENDING_SKIP_CHECK_MS).unref()
 }
 
-const skipExpectedEpisode = async ({ err, programId }) => {
+const skipExpectedEpisode = async ({ err, programId, shown, guideProgrammes }) => {
   if (!(err instanceof TvheadendError) || err.code !== 'not-found') throw err
   const { upcomingRecordings = [] } = await getRecordingState()
-  const expected = upcomingRecordings.find((e) => e.source === 'series' && String(e.programId) === String(programId))
+  const expected = programmeIn({
+    programId,
+    shown,
+    items: upcomingRecordings.filter((e) => e.source === 'series'),
+    channelProgrammes: guideProgrammes,
+  })
   if (!expected) throw err
   await addPendingSkip(expected)
   return { ok: true, programId, pendingSkip: true }
@@ -758,12 +802,14 @@ const appliedSkip = async ({ entry, skip, skipEntry, keepSkip }) => {
   return true
 }
 
-export const recordSeries = async ({ programId, channelId, ...args }) => {
+export const recordSeries = async ({ programId, channelId, shown: sent = null, ...args }) => {
   const guide = await getCachedGuide()
   const rows = guide.programsByChannel[String(channelId)] || []
-  const program = rows.find((p) => String(p.program_id) === String(programId))
-  if (!program) {
-    throw new TvheadendError('Programme not found in the guide.', { stage: 'series', code: 'not-found' })
+  const { shown } = shownContextOf({ programId, sent })
+  const program = programmeIn({ programId, shown, items: rows, channelProgrammes: rows })
+  if (!program || (shown && !hasSameTitle(shown, program))) {
+    guideCache.renew(localMidnightMs())
+    throw new TvheadendError(PROGRAMME_MOVED_TEXT, { stage: 'series', code: 'not-found' })
   }
   const variants = await variantsForTitle(program.title).catch(() => [])
   const result = await enableSeriesTag({ ...args, channelId, title: program.title, variants })

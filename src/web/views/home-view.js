@@ -38,6 +38,7 @@ import {
   withLeadItem,
 } from '/home-menus.js'
 import { episodeById, episodeHeading, episodeMetaOf, recordingRowOf } from '/show-page.js'
+import { shownProgrammeFieldsOf } from '/programme-match.js'
 import { showKeyOf } from '/show-key.js'
 import { changeProgrammeKind } from '/shared/programme-kind-session.js'
 import { forYouHiddenKeys, sendFeedback, sendShown, useForYouActions } from '/shared/for-you-session.js'
@@ -434,7 +435,11 @@ export const HomeView = {
 
     const skipUpcoming = async (upcoming) => {
       try {
-        await api('POST', '/api/epg/cancel', { program_id: upcoming.programId })
+        await api('POST', '/api/epg/cancel', {
+          channel_id: upcoming.channelId,
+          program_id: upcoming.programId,
+          ...shownProgrammeFieldsOf(upcoming),
+        })
         toast({ text: skippedTextOf(upcoming.name, hasRuleFor(showKeyOf(upcoming.name)) ? 'series' : upcoming.kind) })
         refreshAfterRecordingChange()
       } catch (err) {

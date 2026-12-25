@@ -1,5 +1,6 @@
 import { canRecordSeriesOf } from './record-wording.js'
 import { findSeriesLink } from './series-link.js'
+import { recordingOfProgramme, scheduledByProgramIdOf } from './programme-state.js'
 
 export const NO_LISTING_TITLE = "No listing for what's on now, so there is nothing to record."
 const RECORD_FROM_NOW_TITLE = 'Record what is on now. The part already aired is not included.'
@@ -11,17 +12,18 @@ const SERIES_SET_TITLE = 'A series recording in TVHeadend records this show. Pre
 export const isOnAir = ({ program, nowMs }) =>
   Boolean(program) && program.start <= nowMs && program.end > nowMs
 
-export const liveRecordButton = ({ program, nowMs, recordingProgramIds = new Set() }) => {
+export const liveRecordButton = ({ program, nowMs, recordingsByProgramId = new Map() }) => {
   if (!isOnAir({ program, nowMs })) {
     return { disabled: true, recording: false, label: 'RECORD', ariaLabel: 'Record', title: NO_LISTING_TITLE }
   }
-  return recordingProgramIds.has(String(program.program_id))
+  return recordingOfProgramme({ programme: program, recordingsByProgramId })
     ? { disabled: false, recording: true, label: 'STOP REC', ariaLabel: 'Recording now. Stop recording', title: RECORDING_TITLE }
     : { disabled: false, recording: false, label: 'RECORD', ariaLabel: 'Record', title: RECORD_FROM_NOW_TITLE }
 }
 
-export const recordingProgramIdsOf = (active = []) =>
-  new Set(active.filter((r) => !r.failed && r.programId != null).map((r) => String(r.programId)))
+export const activeByProgramIdOf = (active = []) => scheduledByProgramIdOf(active.filter((r) => !r.failed))
+
+export const recordingProgramIdsOf = (active = []) => new Set(activeByProgramIdOf(active).keys())
 
 export const liveSeriesButton = ({ program, nowMs, seriesTags, channelName = () => '' }) => {
   if (!isOnAir({ program, nowMs })) return seriesButton({ disabled: true, title: SERIES_NO_LISTING_TITLE })
