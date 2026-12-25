@@ -45,6 +45,7 @@ import { isLibraryChanging, libraryChangesSettled } from './library-busy.js'
 import { lookUpDatabaseIds, needsDatabaseIds } from './database-ids.js'
 import { showIdentityFor } from './show-identity.js'
 import { ROOT_EMPTY, createRootCheck, getMediaRoot, getMoviesRoot, getOneOffRoot } from './library-roots.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export { getMediaRoot, getMoviesRoot, getOneOffRoot }
 
@@ -203,7 +204,7 @@ export const rebasePrefix = ({ from, to, keepUnder = [] }) => {
 
 const startsWithFolder = (query, root) => query.whereRaw('substr(file_path, 1, ?) = ?', [root.length + 1, `${root}/`])
 
-const withoutTrailingSlash = (root) => root.replace(/\/+$/, '')
+const withoutTrailingSlash = (root) => stripTrailingSlashes(root)
 
 export const resetInterruptedImports = () =>
   db('recordings').where({ status: 'importing' }).update({ status: 'pending', error: null })
@@ -285,8 +286,8 @@ export const getTvhRecordingsPath = async () => {
 }
 
 export const localPathFor = ({ tvhFilename, tvhRecordingsPath, recordingsRoot }) => {
-  const remoteRoot = tvhRecordingsPath.replace(/\/+$/, '')
-  const localRoot = recordingsRoot.replace(/\/+$/, '')
+  const remoteRoot = stripTrailingSlashes(tvhRecordingsPath)
+  const localRoot = stripTrailingSlashes(recordingsRoot)
   if (tvhFilename === remoteRoot) return localRoot
   if (!tvhFilename.startsWith(`${remoteRoot}/`)) return null
   const relative = tvhFilename.slice(remoteRoot.length + 1)

@@ -2,6 +2,7 @@ import path from 'path'
 import fs from 'fs/promises'
 
 import { db, getSetting } from './db.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export const ROOT_MISSING = 'missing'
 export const ROOT_EMPTY = 'empty'
@@ -118,7 +119,7 @@ const deviceOf = (folder) => fs.stat(folder).then((stat) => stat.dev, () => null
 
 const hasContent = async (folder) => (await fs.readdir(folder).catch(() => [])).some(isContentEntry)
 
-const withoutTrailingSlash = (root) => String(root).replace(/\/+$/, '')
+const withoutTrailingSlash = (root) => stripTrailingSlashes(String(root))
 
 const isContentEntry = (name) => !/^[.@#]/.test(name)
 

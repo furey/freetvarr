@@ -1,5 +1,6 @@
 import fs from 'fs/promises'
 import path from 'path'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export const checkRecordingsFolder = async ({ recordingsPath, mediaRoot }) => {
   const probePath = (recordingsPath || '').trim()
@@ -154,5 +155,5 @@ const describeAccessError = ({ err, probePath, need }) => {
 
 const trimTrailingSlash = (value) => {
   const trimmed = String(value || '').trim()
-  return trimmed.length > 1 ? trimmed.replace(/\/+$/, '') : trimmed
+  return trimmed.length > 1 ? stripTrailingSlashes(trimmed) : trimmed
 }

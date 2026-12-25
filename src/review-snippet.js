@@ -11,15 +11,16 @@ export const pickReviewSnippet = ({ reviews = [], average = null } = {}) => {
 }
 
 export const plainTextOf = (text) => String(text || '')
+  .slice(0, REVIEW_READ_CHARS)
   .replace(/<[^>]*>/g, ' ')
   .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
   .replace(/https?:\/\/\S+/g, ' ')
   .replace(/^\s{0,3}(?:#{1,6}|>+|[-*+]|\d+\.)\s+/gm, '')
   .replace(/(\*{1,3}|_{1,3}|~~|`+)(\S(?:.*?\S)?)\1/g, '$2')
   .replace(/&nbsp;/g, ' ')
-  .replace(/&amp;/g, '&')
   .replace(/&quot;/g, '"')
   .replace(/&#39;|&apos;/g, "'")
+  .replace(/&amp;/g, '&')
   .replace(/\s+/g, ' ')
   .trim()
 
@@ -60,3 +61,5 @@ const JUDGEMENT_WORDS = new RegExp(`\\b(?:${[
   'dull', 'boring', 'disappointing', 'mediocre', 'uneven', 'flawed', 'overlong', 'predictable', 'forgettable',
   'tedious', 'weak',
 ].join('|')})\\b`, 'g')
+
+const REVIEW_READ_CHARS = 5000

@@ -9,6 +9,7 @@ import { getSetting, setSetting } from './db.js'
 import { currentTimeZone } from './time-zone.js'
 import { isThisMachineUrl, sameOrigin } from './url-binding.js'
 import { countryForTimeZone } from './zone-countries.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export const PLEX_TOKEN_SCOPE_KEY = 'plex_token_scope'
 export const THIS_MACHINE_SCOPE = 'this-machine'
@@ -264,7 +265,7 @@ export const discoverLocalPlexServers = async () => {
 const createPlexLibrary = async ({ url, token, sections, library, locale }) => {
   const spec = PLEX_LIBRARY_KINDS[library.kind]
   const name = String(library.name || '').trim()
-  const location = String(library.location || '').trim().replace(/(.)\/+$/, '$1')
+  const location = folderPathOf(String(library.location || '').trim())
   const result = { kind: library.kind, name, location }
   if (!spec) return { ...result, status: 'failed', error: `Unknown library kind "${library.kind}"` }
   if (!name) return { ...result, status: 'failed', error: 'The library needs a name.' }
@@ -317,7 +318,9 @@ const plexSeesFolder = async ({ url, token, location }) => {
 const sectionAt = (sections, location) =>
   sections.find((section) => section.locations.some((path) => samePath(path, location)))
 
-const samePath = (a, b) => a.replace(/(.)\/+$/, '$1') === b.replace(/(.)\/+$/, '$1')
+const samePath = (a, b) => folderPathOf(a) === folderPathOf(b)
+
+const folderPathOf = (path) => stripTrailingSlashes(path) || (path && '/')
 
 const resolveConnection = async ({ url, token } = {}) => {
   const resolvedUrl = (url || (await getSetting('plex_url')) || '').replace(/\/$/, '')

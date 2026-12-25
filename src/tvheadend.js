@@ -23,6 +23,7 @@ import {
   readBoxTuners,
   readFreetvbox,
 } from './freetvbox.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export class TvheadendError extends Error {
   constructor(message, { stage, status, code } = {}) {
@@ -66,7 +67,7 @@ export const getServerVersion = async (conn) => {
 }
 
 export const detectServers = async ({ hintAddresses = [], env = process.env } = {}) => {
-  const envUrl = (env.TVH_URL || '').trim().replace(/\/+$/, '')
+  const envUrl = stripTrailingSlashes((env.TVH_URL || '').trim())
   if (envUrl) {
     return { ok: true, source: 'env', candidates: [{ url: envUrl, version: '', needsAuth: false, loopback: false }] }
   }
@@ -908,7 +909,7 @@ export const seriesKey = ({ channelId, title }) =>
   `${channelId}|${(title || '').trim().toLowerCase()}`
 
 export const resolveConnection = async ({ url, username, password } = {}) => {
-  const resolvedUrl = (url ?? (await getSetting('tvh_url')) ?? '').trim().replace(/\/+$/, '')
+  const resolvedUrl = stripTrailingSlashes((url ?? (await getSetting('tvh_url')) ?? '').trim())
   if (!resolvedUrl) {
     throw new TvheadendError('TVHeadend URL is not configured.', { stage: 'config', code: TVHEADEND_UNCONFIGURED_CODE })
   }

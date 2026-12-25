@@ -5,6 +5,7 @@ import { ARR_APPS, ARR_DEFAULT_PORTS, arrConfigOf, createArrClient, pingArr, rec
 import { createCircuitBreaker } from './outbound-http.js'
 import { radarrEntryOf, sonarrEntryOf } from './arr-files.js'
 import { hostOf as urlHostOf, isThisMachineHost, keepsSecretBinding, portOf } from './url-binding.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export const loadArrSettings = async ({ readConfig = readArrConfig } = {}) => {
   const entries = await Promise.all(ARR_APPS.map(async (app) => {
@@ -20,7 +21,7 @@ export const loadArrSettings = async ({ readConfig = readArrConfig } = {}) => {
 }
 
 export const arrSettingOf = ({ app, url, savedKey, fileConfig, interfaces }) => {
-  const cleanUrl = (url || '').trim().replace(/\/+$/, '') || null
+  const cleanUrl = stripTrailingSlashes((url || '').trim()) || null
   const fileKey = fileConfig?.apiKey && fileKeyFits({ app, url: cleanUrl, fileConfig, interfaces }) ? fileConfig.apiKey : null
   return {
     url: cleanUrl,
