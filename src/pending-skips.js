@@ -9,8 +9,8 @@ export const listPendingSkips = async ({ nowMs = Date.now() } = {}) => {
 export const hasPendingSkips = async ({ nowMs = Date.now() } = {}) =>
   Boolean(await db('pending_skips').where('end_ms', '>', nowMs).first())
 
-export const addPendingSkip = (entry) =>
-  db('pending_skips').insert(rowOfEntry(entry)).onConflict('program_id').merge()
+export const addPendingSkip = async (entry) => entry.programId != null
+  && db('pending_skips').insert(rowOfEntry(entry)).onConflict('program_id').merge()
 
 export const removePendingSkip = async (programId) =>
   (await db('pending_skips').where({ program_id: String(programId) }).delete()) > 0
@@ -31,7 +31,7 @@ export const removePendingSkipsFor = async ({ programId, entry = null, entries =
 
 export const rekeyPendingSkip = ({ skip, entry }) => db.transaction(async (trx) => {
   await trx('pending_skips').where({ program_id: String(skip.programId) }).delete()
-  await trx('pending_skips').insert(rowOfEntry({ ...entry, ...episodeOf(skip), ...withoutBlanks(episodeOf(entry)) }))
+  await trx('pending_skips').insert(rowOfEntry({ ...entry, programId: entry.programId ?? skip.programId, ...episodeOf(skip), ...withoutBlanks(episodeOf(entry)) }))
     .onConflict('program_id').merge()
 })
 
@@ -58,7 +58,7 @@ export const skipsHeldByEntries = ({ pendingSkips = [], entries = [] }) => {
 }
 
 export const isStaleSkip = ({ skip, entry }) =>
-  String(skip.programId) !== String(entry.programId)
+  (entry.programId != null && String(skip.programId) !== String(entry.programId))
   || Number(skip.startDate) !== Number(entry.startDate)
   || Number(skip.endDate) !== Number(entry.endDate)
 
@@ -97,7 +97,9 @@ const nearestAiringOf = ({ skip, entries }) => entries
   .sort((a, b) => startGap({ skip, entry: a }) - startGap({ skip, entry: b }))[0] || null
 
 const isSameEvent = ({ skip, entry }) =>
-  String(skip.channelId) === String(entry.channelId) && String(skip.programId) === String(entry.programId)
+  entry.programId != null
+  && String(skip.channelId) === String(entry.channelId)
+  && String(skip.programId) === String(entry.programId)
 
 const isSameSlot = ({ skip, entry }) =>
   String(skip.channelId) === String(entry.channelId)

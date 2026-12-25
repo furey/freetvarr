@@ -50,6 +50,10 @@ export const onRecordingFinished = (listener) => {
   return () => finishedListeners.delete(listener)
 }
 
+export const useShownRecordings = (shownRecordingsOf) => {
+  shownRecordings = shownRecordingsOf
+}
+
 export const recordingImageSource = (eventId) => {
   for (const { recording } of tracked.values()) {
     const ids = [recording.programId, recording.uuid].filter((id) => id != null).map(String)
@@ -155,7 +159,7 @@ const rerecordDetail = (recording) =>
 
 const loadRecordingNow = async (nowMs) => {
   const conn = await resolveConnection()
-  const active = await listActiveRecordings(conn)
+  const active = shownRecordings(await listActiveRecordings(conn))
   const [inputs, subscriptions] = active.length
     ? await Promise.all([
       listInputs(conn).catch(() => []),
@@ -420,6 +424,7 @@ const parseJson = (text) => {
 
 const tracked = new Map()
 const finishedListeners = new Set()
+let shownRecordings = (recordings) => recordings
 let bootstrapped = false
 let cache = null
 let failure = null
