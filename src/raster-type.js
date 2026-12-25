@@ -31,4 +31,4 @@ const SVG_MAX_BYTES = 1024 * 1024
 const SVG_SNIFF_BYTES = 4096
 const SVG_FILTER = /<\s*([\w-]+:)?filter\b|\bfilter\s*[=:]/i
 const SVG_TAG = /<\s*([\w-]+:)?svg\b/i
-const SVG_START = /^﻿?\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE\s+svg[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i
+const SVG_START = /^﻿?\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--(?:(?!-->)[\s\S])*-->\s*)*(?:<!DOCTYPE\s+svg[^>]*>\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)*)?<svg[\s>]/i
