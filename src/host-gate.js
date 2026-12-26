@@ -200,7 +200,7 @@ export const mountAllowedHosts = ({ app, csrf, limiter, allowedHosts, seenHosts,
     res.json(state())
   })
 
-  app.put('/api/allowed-hosts', limiter, csrf, async (req, res) => {
+  app.put('/api/allowed-hosts', csrf, limiter, async (req, res) => {
     const { hosts, invalid } = parseAllowedHosts(req.body?.hosts)
     if (invalid.length) return res.status(400).json({ error: allowedHostsErrorOf(invalid) })
     if (hosts.length > MAX_ALLOWED_HOSTS) return res.status(400).json({ error: `Add up to ${MAX_ALLOWED_HOSTS} names.` })
@@ -208,7 +208,7 @@ export const mountAllowedHosts = ({ app, csrf, limiter, allowedHosts, seenHosts,
     res.json(state())
   })
 
-  app.post('/api/allowed-hosts/allow/:name', limiter, csrf, async (req, res) => {
+  app.post('/api/allowed-hosts/allow/:name', csrf, limiter, async (req, res) => {
     const { hosts: [host] = [], invalid } = parseAllowedHosts([req.params.name])
     if (!host || invalid.length || host.includes(ANY_HOST)) return res.status(400).json({ error: allowedHostsErrorOf([req.params.name]) })
     const saved = allowedHosts.saved()

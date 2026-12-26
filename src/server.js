@@ -517,7 +517,7 @@ app.get('/api/csrf-token', (req, res) => {
   res.json({ token })
 })
 
-app.post('/api/sync', syncLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/sync', doubleCsrfProtection, syncLimiter, async (req, res) => {
   try {
     const showIdRaw = req.body?.show_id
     const showId = showIdRaw == null || showIdRaw === '' ? null : Number(showIdRaw)
@@ -845,7 +845,7 @@ app.get('/api/epg/programme-ratings', ratingsLimiter, async (req, res) => {
 
 const trailerReportLimiter = createRateLimiter({ limit: 30 })
 
-app.post('/api/trailers/unplayable', trailerReportLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/trailers/unplayable', doubleCsrfProtection, trailerReportLimiter, async (req, res) => {
   const { video_id: videoId, code } = req.body || {}
   if (!isVideoId(videoId) || !Number.isInteger(code)) return res.status(400).json({ error: 'video_id and code are required' })
   try {
@@ -868,7 +868,7 @@ app.get('/api/epg/programme-credits', ratingsLimiter, async (req, res) => {
   res.json(credits)
 })
 
-app.post('/api/epg/record', epgLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/epg/record', doubleCsrfProtection, epgLimiter, async (req, res) => {
   const missing = recordRequestError(req.body)
   if (missing) return res.status(400).json({ error: missing })
   const { channel_id, program_id, lead_time, lag_time, add_to_library } = req.body
@@ -889,7 +889,7 @@ app.post('/api/epg/record', epgLimiter, doubleCsrfProtection, async (req, res) =
   }
 })
 
-app.post('/api/epg/cancel', epgLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/epg/cancel', doubleCsrfProtection, epgLimiter, async (req, res) => {
   const { program_id } = req.body || {}
   if (program_id == null) return res.status(400).json({ error: 'program_id is required' })
   try {
@@ -899,7 +899,7 @@ app.post('/api/epg/cancel', epgLimiter, doubleCsrfProtection, async (req, res) =
   }
 })
 
-app.post('/api/epg/record-series', epgLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/epg/record-series', doubleCsrfProtection, epgLimiter, async (req, res) => {
   const missing = seriesRequestError(req.body)
   if (missing) return res.status(400).json({ error: missing })
   const {
@@ -930,7 +930,7 @@ const ensureShowRule = async (title, airing = null) => {
   return { created, show_pattern, dest_folder }
 }
 
-app.post('/api/epg/cancel-series', epgLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/epg/cancel-series', doubleCsrfProtection, epgLimiter, async (req, res) => {
   const { series_link_id, series_link_ids, stop_recording_now, title_match_id } = req.body || {}
   const seriesLinkIds = Array.isArray(series_link_ids) ? series_link_ids : [series_link_id].filter((id) => id != null)
   if (seriesLinkIds.length === 0) return res.status(400).json({ error: 'series_link_id or series_link_ids is required' })
@@ -945,7 +945,7 @@ app.post('/api/epg/cancel-series', epgLimiter, doubleCsrfProtection, async (req,
   }
 })
 
-app.post('/api/epg/pause-series', epgLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/epg/pause-series', doubleCsrfProtection, epgLimiter, async (req, res) => {
   const { series_link_ids, paused } = req.body || {}
   if (!Array.isArray(series_link_ids) || series_link_ids.length === 0) {
     return res.status(400).json({ error: 'series_link_ids must be a non-empty array' })
@@ -1107,7 +1107,7 @@ const liveError = (res, err, context) => {
   epgError(res, err, context)
 }
 
-app.post('/api/live', liveLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/live', doubleCsrfProtection, liveLimiter, async (req, res) => {
   const channelId = String(req.body?.channel_id || '')
   if (!channelId) return res.status(400).json({ error: 'channel_id is required' })
   try {
@@ -1263,7 +1263,7 @@ const loadPlayableRow = (recordingId, partId) => (isPlexItemId(recordingId)
 
 mountRecordingPlayRoute({
   app,
-  middleware: [playLimiter, doubleCsrfProtection],
+  middleware: [doubleCsrfProtection, playLimiter],
   deps: {
     loadRow: loadPlayableRow,
     findSource: createPlaySourceFinder({
@@ -1290,7 +1290,7 @@ const isInProgressRecording = async (recordingId) => {
   return [...active, ...finishing].some((item) => (item.dvrUuid ?? item.uuid) === recordingId)
 }
 
-app.post('/api/recordings/:recording_id/position', playPingLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/recordings/:recording_id/position', doubleCsrfProtection, playPingLimiter, async (req, res) => {
   const seconds = positionFrom(req.body?.seconds)
   if (seconds == null) return res.status(400).json({ error: 'seconds must be a number from 0 to 86400' })
   if (isPlexItemId(req.params.recording_id)) {
@@ -1331,13 +1331,13 @@ app.get('/api/play/:session/:file', castableMediaHeaders, async (req, res) => {
   })
 })
 
-app.post('/api/play/:session/heartbeat', playPingLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/play/:session/heartbeat', doubleCsrfProtection, playPingLimiter, async (req, res) => {
   const status = await playbackSessions.status(String(req.params.session))
   if (!status) return res.status(404).json({ error: 'session ended', code: 'gone' })
   res.json({ ok: true, session: status })
 })
 
-app.post('/api/play/:session/attention', playPingLimiter, doubleCsrfProtection, (req, res) => {
+app.post('/api/play/:session/attention', doubleCsrfProtection, playPingLimiter, (req, res) => {
   const attending = req.body?.attending
   if (typeof attending !== 'boolean') return res.status(400).json({ error: 'attending must be true or false' })
   res.json({ ok: true, changed: playbackSessions.setAttending(String(req.params.session), attending) })
@@ -1370,7 +1370,7 @@ app.get('/api/doctor', doctorLimiter, async (req, res) => {
   }
 })
 
-app.post('/api/doctor/one-off-placeholder', doctorLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/doctor/one-off-placeholder', doubleCsrfProtection, doctorLimiter, async (req, res) => {
   const oneOffRoot = await getOneOffRoot()
   const outcome = await keepOneOffFolder(oneOffRoot)
   if (outcome === PLACEHOLDER_KEPT) return res.json({ ok: true })
@@ -1757,7 +1757,7 @@ app.post('/api/recordings-root-test', doubleCsrfProtection, async (req, res) => 
   res.json(result)
 })
 
-app.post('/api/tvh-recordings-path-check', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/tvh-recordings-path-check', doubleCsrfProtection, setupCheckLimiter, async (req, res) => {
   try {
     res.json(await checkTvhRecordingsPath({ configured: req.body?.path, readStorage: getRecordingStorage, onFreetvbox }))
   } catch (err) {
@@ -1766,7 +1766,7 @@ app.post('/api/tvh-recordings-path-check', setupCheckLimiter, doubleCsrfProtecti
   }
 })
 
-app.post('/api/tvh-shows', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/tvh-shows', doubleCsrfProtection, setupCheckLimiter, async (req, res) => {
   try {
     const conn = await resolveConnection()
     const finished = await listFinished(conn)
@@ -2009,7 +2009,7 @@ const sendFreetvboxView = async ({ res, rawUrl, fresh }) => {
   res.json(freetvboxViewOf(await readFreetvbox(conn, { fresh })))
 }
 
-app.post('/api/tvh-test', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/tvh-test', doubleCsrfProtection, setupCheckLimiter, async (req, res) => {
   try {
     const request = tvhTestRequestOf(req.body)
     const loginBefore = await currentTvheadendLogin()
@@ -2023,7 +2023,7 @@ app.post('/api/tvh-test', setupCheckLimiter, doubleCsrfProtection, async (req, r
   }
 })
 
-app.post('/api/tvh-detect', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/tvh-detect', doubleCsrfProtection, setupCheckLimiter, async (req, res) => {
   const result = await detectTvheadendServers({
     hintAddresses: [req.hostname, req.socket.localAddress],
   })
@@ -2088,7 +2088,7 @@ app.get('/api/tvh-bootstrap/progress', (req, res) => {
   res.json({ running: Boolean(bootstrapRun?.running), steps: bootstrapRun?.steps || [] })
 })
 
-app.post('/api/tvh-bootstrap/apply', bootstrapLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/tvh-bootstrap/apply', doubleCsrfProtection, bootstrapLimiter, async (req, res) => {
   const body = req.body || {}
   const url = await bootstrapUrlFrom(body.url)
   if (!url) return res.status(400).json({ ok: false, error: 'Enter the TVHeadend URL first, like http://192.168.1.10:9981.' })
@@ -2121,7 +2121,7 @@ app.post('/api/tvh-bootstrap/apply', bootstrapLimiter, doubleCsrfProtection, asy
   }
 })
 
-app.post('/api/tvh-bootstrap/undo', bootstrapLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/tvh-bootstrap/undo', doubleCsrfProtection, bootstrapLimiter, async (req, res) => {
   const backup = await readOpenEntryBackup()
   if (!backup) return res.status(404).json({ ok: false, error: 'There is no saved open entry to restore.' })
   try {
@@ -2139,7 +2139,7 @@ app.get('/api/tv-login', async (req, res) => {
   res.json(await readTvLogin())
 })
 
-app.post('/api/tv-login', bootstrapLimiter, doubleCsrfProtection, createTvLoginRoute({
+app.post('/api/tv-login', doubleCsrfProtection, bootstrapLimiter, createTvLoginRoute({
   http: bootstrapHttp,
   resolveConnection: () => resolveConnection(),
   readLogin: () => readTvLogin(),
@@ -2147,7 +2147,7 @@ app.post('/api/tv-login', bootstrapLimiter, doubleCsrfProtection, createTvLoginR
   fallbackPrefix: () => suggestLanPrefixes().join(','),
 }))
 
-app.delete('/api/tv-login', bootstrapLimiter, doubleCsrfProtection, deleteTvLoginRoute({
+app.delete('/api/tv-login', doubleCsrfProtection, bootstrapLimiter, deleteTvLoginRoute({
   http: bootstrapHttp,
   resolveConnection: () => resolveConnection(),
   readLogin: () => readTvLogin(),
@@ -2256,7 +2256,7 @@ app.get('/api/tvh-setup/progress', (req, res) => {
   res.json(setupRun || { running: false, steps: [], result: null })
 })
 
-app.post('/api/tvh-setup/tuner-address', bootstrapLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/tvh-setup/tuner-address', doubleCsrfProtection, bootstrapLimiter, async (req, res) => {
   const body = req.body || {}
   const config = tunerAddressConfig({ address: body.address, hostAddress: body.host_address, dockerVm: detectDockerVm() })
   if (config.error) return res.status(400).json({ ok: false, error: config.error, field: config.field })
@@ -2270,7 +2270,7 @@ app.post('/api/tvh-setup/tuner-address', bootstrapLimiter, doubleCsrfProtection,
   }
 })
 
-app.post('/api/tvh-setup/apply', bootstrapLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/tvh-setup/apply', doubleCsrfProtection, bootstrapLimiter, async (req, res) => {
   if (setupRun?.running) return res.status(409).json({ ok: false, error: 'Freetvarr is already setting up channels.' })
   const body = req.body || {}
   const tunerIds = Array.isArray(body.tuner_ids) ? body.tuner_ids.map(String) : []
@@ -2593,7 +2593,7 @@ app.get('/api/tvh-guide/progress', (req, res) => {
   res.json(guideRun || { running: false, steps: [], result: null })
 })
 
-app.post('/api/tvh-guide/apply', bootstrapLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/tvh-guide/apply', doubleCsrfProtection, bootstrapLimiter, async (req, res) => {
   if (guideRun?.running || guideSourceService.busy()) return res.status(409).json({ ok: false, error: 'Freetvarr is already setting up the guide.' })
   const url = String(req.body?.url ?? '').trim()
   if (!/^https?:\/\/[^\s]+$/i.test(url)) {
@@ -2633,7 +2633,7 @@ app.get('/api/tvh-guide/links', bootstrapStatusLimiter, async (req, res) => {
   }
 })
 
-app.post('/api/tvh-guide/links', bootstrapLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/tvh-guide/links', doubleCsrfProtection, bootstrapLimiter, async (req, res) => {
   const links = (Array.isArray(req.body?.links) ? req.body.links : [])
     .map((l) => ({ channelId: String(l?.channel_id || ''), guideId: String(l?.guide_id || '') }))
     .filter((l) => l.channelId)
@@ -2677,7 +2677,7 @@ app.post('/api/plex-detect-token', doubleCsrfProtection, async (req, res) => {
   res.status(result.ok ? 200 : 502).json(result)
 })
 
-app.post('/api/reset', syncLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/reset', doubleCsrfProtection, syncLimiter, async (req, res) => {
   if (!isResetConfirmed(req.body)) return res.status(400).json({ error: RESET_REFUSED_MESSAGE })
   if (getActiveSyncId()) {
     return res.status(409).json({ error: 'Freetvarr cannot reset while a sync is running.' })
@@ -2693,7 +2693,7 @@ app.post('/api/reset', syncLimiter, doubleCsrfProtection, async (req, res) => {
   res.json({ ok: true })
 })
 
-app.post('/api/discover-plex', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/discover-plex', doubleCsrfProtection, setupCheckLimiter, async (req, res) => {
   try {
     const servers = await discoverLocalPlexServers()
     res.json({ servers })
@@ -2730,7 +2730,7 @@ app.post('/api/plex-libraries', doubleCsrfProtection, async (req, res) => {
   }
 })
 
-app.post('/api/plex-libraries/create', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
+app.post('/api/plex-libraries/create', doubleCsrfProtection, setupCheckLimiter, async (req, res) => {
   const libraries = Array.isArray(req.body?.libraries) ? req.body.libraries : []
   if (!libraries.length) return res.status(400).json({ error: 'libraries is required' })
   try {

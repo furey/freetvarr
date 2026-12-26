@@ -62,6 +62,11 @@ export const startAppWith = async ({ tvheadendUrl, isBox = false, boxPort = isBo
     url,
     stop,
     output,
+    sendWithoutToken: async (method, route) => {
+      const res = await fetch(`${url}${route}`, { method, headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      await res.arrayBuffer()
+      return res.status
+    },
     dir,
     database,
     get: async (route) => resultOf(await fetch(`${url}${route}`)),

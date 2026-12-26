@@ -1,0 +1,11 @@
+title = "Freetvarr gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fixture files whose key fields are not secrets"
+paths = [
+  '''^test/fixtures/category-audit\.json$''',
+  '''^test/fixtures/tvh-setup/hardware-device\.json$''',
+]

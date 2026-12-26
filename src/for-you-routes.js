@@ -58,7 +58,7 @@ export const mountForYou = ({ app, csrf, limiter = passThrough, start = true, on
     }
   })
 
-  app.post('/api/for-you/picks', limiter, csrf, async (req, res) => {
+  app.post('/api/for-you/picks', csrf, limiter, async (req, res) => {
     const { seriesKeys, error } = picksFrom(req.body)
     if (error) return res.status(400).json({ error })
     if (!(await isViewingHistoryEnabled())) return res.status(409).json({ error: 'Turn on viewing history to save picks.' })
@@ -75,7 +75,7 @@ export const mountForYou = ({ app, csrf, limiter = passThrough, start = true, on
     res.json(await getHiddenShows())
   })
 
-  app.delete('/api/for-you/hidden/:seriesKey', limiter, csrf, async (req, res) => {
+  app.delete('/api/for-you/hidden/:seriesKey', csrf, limiter, async (req, res) => {
     const seriesKey = String(req.params.seriesKey || '')
     if (!SERIES_KEY.test(seriesKey)) return res.status(400).json({ error: 'seriesKey must be a show key' })
     res.json(await unhideShow({ seriesKey }))
@@ -99,7 +99,7 @@ export const mountForYou = ({ app, csrf, limiter = passThrough, start = true, on
     res.json({ categories: await getCategorySettings() })
   })
 
-  app.put('/api/for-you/categories/:key', limiter, csrf, async (req, res) => {
+  app.put('/api/for-you/categories/:key', csrf, limiter, async (req, res) => {
     const key = String(req.params.key || '')
     if (!CATEGORY_KEY.test(key)) return res.status(400).json({ error: 'key must be a category key' })
     if (typeof req.body?.on !== 'boolean') return res.status(400).json({ error: 'on must be true or false' })
@@ -108,7 +108,7 @@ export const mountForYou = ({ app, csrf, limiter = passThrough, start = true, on
     res.json(result)
   })
 
-  app.delete('/api/for-you/categories/:key/mute', limiter, csrf, async (req, res) => {
+  app.delete('/api/for-you/categories/:key/mute', csrf, limiter, async (req, res) => {
     const key = String(req.params.key || '')
     if (!CATEGORY_KEY.test(key)) return res.status(400).json({ error: 'key must be a category key' })
     const result = await unmuteCategory({ key })
@@ -121,7 +121,7 @@ export const mountForYou = ({ app, csrf, limiter = passThrough, start = true, on
     res.json(await settingsPayload())
   })
 
-  app.put('/api/for-you/settings', limiter, csrf, async (req, res) => {
+  app.put('/api/for-you/settings', csrf, limiter, async (req, res) => {
     const { changes, error } = settingsChangesFrom(req.body)
     if (error) return res.status(400).json({ error })
     if (changes.enabled !== undefined) await setSetting(SETTINGS.enabled, String(changes.enabled))
@@ -136,7 +136,7 @@ export const mountForYou = ({ app, csrf, limiter = passThrough, start = true, on
     res.json(await settingsPayload())
   })
 
-  app.post('/api/for-you/probe', limiter, csrf, async (req, res) => {
+  app.post('/api/for-you/probe', csrf, limiter, async (req, res) => {
     try {
       await runProbe({ version: await appVersion() })
       runEmbeddings().catch((err) => console.warn(`[for-you] embedding failed: ${err.message}`))

@@ -44,7 +44,7 @@ import {
 } from './library-delete.js'
 
 export const mountLibraryDeleteRoutes = ({ app, csrf, limiter }) => {
-  app.post('/api/library/delete/preview', limiter, csrf, async (req, res) => {
+  app.post('/api/library/delete/preview', csrf, limiter, async (req, res) => {
     const { request, error } = deletionRequestFrom(req.body)
     if (error) return res.status(400).json({ error })
     const { choices, error: choiceError } = versionChoicesFrom(req.body)
@@ -55,7 +55,7 @@ export const mountLibraryDeleteRoutes = ({ app, csrf, limiter }) => {
     res.json(await previewPlan({ plan, context }))
   })
 
-  app.post('/api/library/delete', limiter, csrf, async (req, res) => {
+  app.post('/api/library/delete', csrf, limiter, async (req, res) => {
     const { request, error } = deletionRequestFrom(req.body)
     if (error) return res.status(400).json({ error })
     const expectedCount = expectedCountFrom(req.body)
