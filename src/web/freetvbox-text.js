@@ -24,8 +24,8 @@ export const FREETVBOX_REMOVE_AFTER_IMPORT_TEXT = 'The Freetvbox keeps its recor
 
 export const FREETVBOX_PROBLEMS = {
   'login-refused': {
-    detail: 'The box refused the login for other apps.',
-    fix: `Enter the username and password of the login for other apps. ${FREETVBOX_LOGIN_WHERE}`,
+    detail: 'The box needs its own login for other apps.',
+    fix: `Enter the username “apps” and the password that the box shows. ${FREETVBOX_LOGIN_WHERE}`,
   },
   'apps-off': {
     detail: 'Other apps are turned off on the box.',

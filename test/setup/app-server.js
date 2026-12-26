@@ -59,6 +59,7 @@ export const startAppWith = async ({ tvheadendUrl, isBox = false, boxPort = isBo
   const headers = { 'Content-Type': 'application/json', 'x-csrf-token': (await token.json()).token, cookie }
   const send = async (method, route, body) => resultOf(await fetch(`${url}${route}`, { method, headers, body: JSON.stringify(body) }))
   return {
+    url,
     stop,
     output,
     dir,

@@ -1990,19 +1990,24 @@ const settledBox = (conn) => isOnFreetvbox(conn)
 
 mountSetupWriteGuard({
   app,
+  csrfProtection: doubleCsrfProtection,
   isBox: settledBox,
   connectionOf: setupConnectionOf({ resolveConnection, bootstrapUrlOf: (raw) => bootstrapUrlFrom(raw) }),
 })
 
 const setupWrite = guardedWrite({ write: tvhWrite, isBox: settledBox, resolveConnection: () => resolveConnection() })
 
-app.get('/api/freetvbox', setupCheckLimiter, async (req, res) => {
+app.get('/api/freetvbox', setupCheckLimiter, (req, res) => sendFreetvboxView({ res, fresh: req.query.fresh === '1' }))
+
+app.post('/api/freetvbox', doubleCsrfProtection, setupCheckLimiter, (req, res) => sendFreetvboxView({ res, rawUrl: req.body?.url, fresh: true }))
+
+const sendFreetvboxView = async ({ res, rawUrl, fresh }) => {
   res.setHeader('Cache-Control', 'no-store')
-  const url = await bootstrapUrlFrom(req.query.url)
+  const url = await bootstrapUrlFrom(rawUrl)
   if (!url) return res.json({ box: false, state: 'absent' })
   const conn = await resolveConnection({ url }).catch(() => ({ url, username: '', password: '' }))
-  res.json(freetvboxViewOf(await readFreetvbox(conn, { fresh: req.query.fresh === '1' })))
-})
+  res.json(freetvboxViewOf(await readFreetvbox(conn, { fresh })))
+}
 
 app.post('/api/tvh-test', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
   try {
