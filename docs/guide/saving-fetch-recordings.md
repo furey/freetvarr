@@ -12,7 +12,7 @@ You can copy the recordings on your Fetch box to your computer over your home ne
 > [!WARNING]<br>
 > Save your recordings before you cancel with Fetch. Once the account is cancelled, the box stops listing them. Don't factory reset the box either, because that deletes them.
 
-If you're putting [Freetvbox](/guide/leaving-fetch#keep-your-fetch-box-install-freetvbox) on a Fetch Mighty, you can skip all this. Its installer offers to bring your recordings across.
+If you're putting [Freetvbox](/guide/leaving-fetch#keep-your-fetch-box-install-freetvbox) on a Fetch Mighty, its installer offers to bring your free-to-air recordings across after you've cancelled. If there are any you'd hate to lose, copy them with this app first.
 
 <!-- markdownlint-disable-next-line MD033 -->
 <YouTubeVideo id="cCP5A1czJes" title="Fetch My Recordings: Save your Fetch TV recordings from your Fetch TV box" duration="2:40" />

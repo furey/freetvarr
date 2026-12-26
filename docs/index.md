@@ -85,8 +85,8 @@ features:
   - title: Your old Fetch Mighty
     illustration: freetvbox
     details: >-
-      Put Freetvbox on it for free and keep using it. Freetvarr can use its tuners too, so
-      there's nothing to buy.
+      Close your Fetch account, put Freetvbox on it for free and keep using it. Freetvarr
+      can use its tuners too, so there's nothing to buy.
     link: /guide/leaving-fetch
     linkText: Leaving Fetch TV
 ---

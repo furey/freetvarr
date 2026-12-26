@@ -15,7 +15,7 @@ You keep using the box as before. Freetvarr adds live TV in any browser at home,
 
 You need:
 
-- A Fetch Mighty (model `M616T`) with [Freetvbox installed](https://furey.github.io/freetvbox/install). Other Fetch boxes won't work.
+- A Fetch Mighty (model `M616T`) with [Freetvbox installed](https://furey.github.io/freetvbox/install). Other Fetch boxes won't work. If you haven't installed it yet, your Fetch account has to be [closed first](https://furey.github.io/freetvbox/faq#does-my-fetch-account-have-to-be-closed), not just suspended.
 - Freetvarr 3.13.0 or later, [installed](/guide/getting-started) on a computer on the same home network as the box.
 
 ## 1. Get the box's login {#box-login}

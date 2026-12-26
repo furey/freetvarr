@@ -33,7 +33,7 @@ You pick shows from a [TV guide](/guide/tv-guide) on your phone or computer, one
 - A TV tuner that works with [TVHeadend](https://tvheadend.org/), the free software that does the recording. Freetvarr installs TVHeadend and runs it for you. [Hardware requirements](/guide/hardware-requirements) helps you choose a tuner.
 - A computer that stays on, such as a NAS (a small box of hard drives) or a mini PC, with [Docker](https://docs.docker.com/) on it.
 
-If you have an old Fetch Mighty, you may not need to buy a tuner. Put [Freetvbox](https://furey.github.io/freetvbox/) on it and [Freetvarr can use the tuners in the box](/guide/freetvbox). [Leaving Fetch TV](/guide/leaving-fetch) covers that, and what to do with any other Fetch box.
+If you have an old Fetch Mighty (model `M616T`), you may not need to buy a tuner. Close your Fetch account, put [Freetvbox](https://furey.github.io/freetvbox/) on the box, and [Freetvarr can use the tuners in the box](/guide/freetvbox). [Leaving Fetch TV](/guide/leaving-fetch) covers that, and what to do with any other Fetch box.
 
 > [!NOTE]<br>
 > The only network tuner I've tested is the [HDHomeRun](https://www.silicondust.com/hdhomerun/) Flex Quatro, with TVHeadend `4.3`. Freetvarr should work with any tuner and in any country that TVHeadend supports. I live in Sydney, so the examples in these pages are Australian. Swap in your own time zone, channels and TV guide.
