@@ -27,7 +27,7 @@
 </p>
 
 > [!IMPORTANT]<br>
-> Have an old Fetch TV box? You can put [Freetvbox](https://furey.github.io/freetvbox/) on a Fetch Mighty (model `M616T`) and keep using it for free, without Fetch. For a Mini, or to switch to a TV tuner, see [Leaving Fetch TV](https://furey.github.io/freetvarr/guide/leaving-fetch). Save your recordings before you cancel.
+> Have an old Fetch TV box? You can put [Freetvbox](https://furey.github.io/freetvbox/) on a Fetch Mighty (model `M616T`) and keep using it for free, once your Fetch account is closed (suspended isn't enough). For a Mini, or to switch to a TV tuner, see [Leaving Fetch TV](https://furey.github.io/freetvarr/guide/leaving-fetch). Save your recordings before you cancel.
 
 > [!TIP]<br>
 > Have a [Plex Pass](https://www.plex.tv/plex-pass/)? Plex's own recorder may be all you need. See [Plex DVR instead](https://furey.github.io/freetvarr/guide/plex-dvr).
