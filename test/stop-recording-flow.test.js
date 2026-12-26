@@ -49,6 +49,7 @@ before(async () => {
     const url = new URL(req.url, 'http://x')
     if (req.method === 'POST') tvh.posts.push({ path: url.pathname, form: await readForm(req) })
     const bodies = {
+      '/api/serverinfo': { sw_version: '4.3-2400' },
       '/api/dvr/entry/grid_upcoming': { entries: tvh.upcoming },
       '/api/dvr/autorec/grid': { entries: tvh.autorecs },
     }

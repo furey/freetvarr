@@ -30,7 +30,7 @@ import { playRecording } from '/shared/playback-session.js'
 import { watchLive, watchRecordingFromStart } from '/shared/live-session.js'
 import { useProgrammeSheet } from '/shared/programme-sheet-store.js'
 import { fromStartRecordingOf, liveInProgressOf, recordingChannelOf } from '/in-progress-display.js'
-import { recordingNow, refreshAfterRecordingChange } from '/shared/recording-now.js'
+import { onFreetvbox, recordingNow, refreshAfterRecordingChange } from '/shared/recording-now.js'
 import { navigate } from '/shared/router.js'
 import { toast } from '/shared/toast.js'
 import { showHrefOf } from '/show-key.js'
@@ -57,10 +57,10 @@ export const useLibraryActions = ({ show, reload, showToast, openOptions, select
   const activeIds = computed(() => new Set((recordingNow.value.active || []).map((r) => String(r.dvrUuid))))
   const episodes = computed(() => allEpisodesOf(show.value))
   const showGroups = computed(() => (show.value
-    ? showMenuOf({ show: show.value, activeIds: activeIds.value, canMove, adRemovalEnabled: adRemovalEnabled.value })
+    ? showMenuOf({ show: show.value, activeIds: activeIds.value, canMove, adRemovalEnabled: adRemovalEnabled.value, onFreetvbox: onFreetvbox.value })
     : []))
   const episodeGroups = computed(() => (menuEpisode.value
-    ? episodeMenuOf({ episode: menuEpisode.value, episodes: episodes.value, activeIds: activeIds.value, adRemovalEnabled: adRemovalEnabled.value, canMove, kind: show.value?.kind, noun: itemNounOfShow(show.value) })
+    ? episodeMenuOf({ episode: menuEpisode.value, episodes: episodes.value, activeIds: activeIds.value, adRemovalEnabled: adRemovalEnabled.value, canMove, kind: show.value?.kind, noun: itemNounOfShow(show.value), onFreetvbox: onFreetvbox.value })
     : []))
   const showMenuSubtitle = computed(() => (show.value ? titleMenuSubtitleOf({ show: show.value, timeZone: tz.value }) : ''))
   const episodeTip = computed(() => {

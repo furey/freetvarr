@@ -163,7 +163,7 @@ test('client: a host that is not a box never gets the login', async () => {
 test('client: an unknown host is not a box and the first read does not wait for the probe', async () => {
   const client = createFreetvboxClient({ seenStore: memoryStore().store, get: () => new Promise(() => {}) })
   assert.deepEqual(await client.read(BOX_CONN), { state: 'unknown', box: false })
-  assert.equal(await client.isBox(BOX_CONN), false)
+  assert.equal(await client.isBox({ ...BOX_CONN, username: 'freetvarr' }), false)
   assert.equal(await client.tuners(BOX_CONN), null)
 })
 
@@ -246,6 +246,7 @@ test('client: a login change on the box is temporary; a plain 503 still has no b
   const changing = { status: 503, data: { error: 'The login for other apps is changing. Try again in a minute' }, headers: {} }
   assert.deepEqual(classifyBoxReply(changing), { state: 'login-changing', box: true, message: changing.data.error })
   assert.deepEqual(classifyBoxReply({ status: 503, data: { error: 'TVHeadend did not answer' }, headers: {} }), { state: 'unavailable', box: false })
+  assert.deepEqual(classifyBoxReply({ status: 503, data: { error: 'The TV service did not answer. Try again in a minute' }, headers: {} }), { state: 'unavailable', box: true })
   let clock = NOW
   let reply = null
   let calls = 0
@@ -305,7 +306,7 @@ test('client: early empty streams and languages never replace last good ones', a
   assert.equal(boxServicesOf(kept).get(SERVICE.abc).streams.length, 5)
 })
 
-test('client: a box seen before is still a box after a restart, until a definite non-box answer or a new address', async () => {
+test('client: a box seen before is still a box after a restart, whatever its port and version say later', async () => {
   const { state, store } = memoryStore()
   const first = createFreetvboxClient({ seenStore: store, get: okFor(IDLE) })
   await first.read(BOX_CONN, { wait: true })
@@ -315,13 +316,61 @@ test('client: a box seen before is still a box after a restart, until a definite
   assert.equal(await restarted.isBox(BOX_CONN), true)
   assert.equal(await restarted.isBox(BOX_CONN, { wait: true }), true)
   await assert.rejects(restarted.tuners(BOX_CONN), (err) => err.code === 'freetvbox-unavailable')
-  assert.equal(await restarted.isBox({ ...BOX_CONN, url: 'http://192.168.1.30:9981' }, { wait: true }), false)
+  assert.equal(await restarted.isBox({ ...BOX_CONN, url: 'http://192.168.1.30:9981', username: 'freetvarr' }, { wait: true }), false)
   const refused = createFreetvboxClient({ seenStore: store, get: async () => { throw Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }) } })
   assert.equal(await refused.isBox(BOX_CONN, { wait: true }), true)
   const replaced = createFreetvboxClient({ seenStore: store, get: async () => ({ status: 404, data: 'Not found', headers: {} }) })
-  assert.equal(await replaced.isBox(BOX_CONN, { wait: true }), false)
+  const otherLogin = { ...BOX_CONN, username: 'freetvarr' }
+  assert.equal(await replaced.isBox(otherLogin, { wait: true }), true)
+  assert.equal(await replaced.stateOf({ conn: otherLogin, readVersion: async () => '4.3-2400' }), 'box')
+  assert.equal(state.origin, 'http://192.168.1.20:9981')
+})
+
+test('client: the owner saves the settings, and only a fresh plain answer from everything forgets the box', async () => {
+  const failing = (code) => async () => { throw Object.assign(new Error(code), { code }) }
+  const answering = (status, data = '', headers = {}) => async () => ({ status, data, headers })
+  const other = { ...BOX_CONN, username: 'freetvarr' }
+  const plain = async () => '4.3-2400'
+  const cases = [
+    ['refused', failing('ECONNREFUSED'), other, plain, true],
+    ['404', answering(404), other, plain, true],
+    ['another login', answering(401, '', { 'www-authenticate': 'Basic realm="NAS"' }), other, plain, true],
+    ['another JSON', answering(200, { product: 'other' }), other, plain, true],
+    ['a web page', answering(200, '<html></html>', { 'content-type': 'text/html' }), other, plain, true],
+    ['timeout', failing('ECONNABORTED'), other, plain, false],
+    ['no route', failing('EHOSTUNREACH'), other, plain, false],
+    ['503', answering(503, 'busy'), other, plain, false],
+    ['500', answering(500, 'oops'), other, plain, false],
+    ['cut short', answering(200, '{"product":"free'), other, plain, false],
+    ['apps off', answering(403, { error: 'Other apps are turned off on the box' }), other, plain, false],
+    ['the box login', failing('ECONNREFUSED'), BOX_CONN, plain, false],
+    ['box version', failing('ECONNREFUSED'), other, async () => '4.3-2400-freetvbox', false],
+    ['no version', failing('ECONNREFUSED'), other, async () => { throw new Error('timeout') }, false],
+  ]
+  for (const [label, get, conn, readVersion, forgets] of cases) {
+    const { state, store } = memoryStore('http://192.168.1.20:9981 http://192.168.1.99:9981')
+    const client = createFreetvboxClient({ seenStore: store, get })
+    await client.reviewSaved({ conn, readVersion })
+    await settle()
+    assert.equal(state.origin, forgets ? 'http://192.168.1.99:9981' : 'http://192.168.1.20:9981 http://192.168.1.99:9981', label)
+    assert.equal(await client.stateOf({ conn, readVersion }), forgets ? 'plain' : 'box', label)
+    assert.equal(await client.stateOf({ conn: { ...other, url: 'http://192.168.1.99:9981' }, readVersion }), 'box', label)
+  }
+})
+
+test('client: reads never wait for port 9990 or the version, and learn the answer from the check behind them', async () => {
+  const { store } = memoryStore()
+  let answer
+  const client = createFreetvboxClient({ seenStore: store, get: () => new Promise(() => {}) })
+  const request = { conn: { url: 'http://192.168.1.20:9981', username: 'freetvarr' }, readVersion: () => new Promise((resolve) => { answer = resolve }) }
+  assert.equal(await client.isKnownBox(request), false)
+  const quick = createFreetvboxClient({ seenStore: store, get: async () => ({ status: 404, data: '', headers: {} }) })
+  assert.equal(await quick.isKnownBox(request), false)
+  answer('4.3-2400-freetvbox')
   await settle()
-  assert.equal(state.origin, null)
+  await settle()
+  assert.equal(await quick.isKnownBox(request), true)
+  assert.equal(await client.isKnownBox({ ...request, conn: BOX_CONN }), true)
 })
 
 test('client: remembers at most 16 hosts', async () => {
@@ -334,7 +383,7 @@ test('client: remembers at most 16 hosts', async () => {
 test('client: a closed port means no box', async () => {
   const client = createFreetvboxClient({ seenStore: memoryStore().store, get: async () => { throw Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }) } })
   const result = await client.read({ url: 'http://192.168.1.20:9981' }, { wait: true })
-  assert.deepEqual(result, { state: 'unreachable', box: false })
+  assert.deepEqual(result, { state: 'refused', box: false })
   assert.equal(await client.isBox({ url: 'http://192.168.1.20:9981' }), false)
   assert.equal(freetvboxViewOf(result).problem, null)
 })

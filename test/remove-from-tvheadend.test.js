@@ -79,6 +79,7 @@ before(async () => {
       return { entries: entries.slice(start, start + limit), total: entries.length }
     }
     const bodies = {
+      '/api/serverinfo': { sw_version: '4.3-2400' },
       '/api/dvr/entry/grid_finished': page(tvh.finished),
       '/api/dvr/entry/grid_upcoming': { entries: tvh.upcoming },
       '/api/dvr/entry/grid_removed': page(tvh.removed),

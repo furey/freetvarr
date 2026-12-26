@@ -38,7 +38,8 @@ export const deleteConfirmOf = ({ variant, show, preview, episodes = [], totalCo
   const noun = itemNounOfShow(show)
   const onlyFiles = !recorded.length && copies.length > 0 && copies.every((copy) => copy.route === 'disk')
   const chooser = single && items[0]?.canChoose ? choicesOf(items[0].otherManager) : []
-  const tvheadendEpisodes = recorded.length ? episodes.filter((episode) => episode.source !== 'plex') : []
+  const recordingEpisodes = recorded.length ? episodes.filter((episode) => episode.source !== 'plex') : []
+  const tvheadendEpisodes = preview.onFreetvbox ? [] : recordingEpisodes
   return {
     title: onlyFiles && single ? 'Delete this file?' : titleOf({ variant, count, showTitle: show.title, noun }),
     deleted: [
@@ -49,9 +50,10 @@ export const deleteConfirmOf = ({ variant, show, preview, episodes = [], totalCo
       stopsSeries ? { title: 'The series recording', detail: 'New episodes stop recording' } : null,
       removesSeries ? { title: 'The series in Sonarr', detail: 'Sonarr stops downloading new episodes' } : null,
     ].filter(Boolean),
-    missingNote: missingNoteOf(missing),
+    missingNote: missingNoteOf({ missing, onFreetvbox: preview.onFreetvbox }),
     notes: [managedRecordingNoteOf({ copies: managedRecordings, single }), ...copyNotesOf({ copies, single })].filter(Boolean),
     stays: [
+      preview.onFreetvbox ? boxStaysLineOf({ single, count: inTvheadendCountOf(recordingEpisodes), onlyOnBoxCount: preview.onlyOnBoxCount ?? 0 }) : null,
       ...staysOf({ variant, count, totalCount, episodes, show, stopsSeries, noun }),
       allCopies.some((copy) => copy.route === 'sonarr') && !removesSeries ? sonarrStaysLineOf({ showTitle: show.title, series: preview.sonarrSeries || [] }) : null,
     ].filter(Boolean),
@@ -229,7 +231,7 @@ const appNameOf = (manager) => ({ sonarr: 'Sonarr', radarr: 'Radarr' }[manager] 
 
 export const deleteOutcomeOf = ({ body, labelsById = {}, recycleBin = {}, noun = itemNounOf('show') }) => {
   const results = body?.results || []
-  const detail = [plexLineOf(body?.plex), recycleLineOf({ results, recycleBin })].filter(Boolean).join('. ')
+  const detail = [plexLineOf(body?.plex), recycleLineOf({ results, recycleBin }), boxLineOf(results)].filter(Boolean).join('. ')
   const deleted = results.filter((result) => result.ok)
   const failed = results.filter((result) => !result.ok)
   const failures = failed.map((result) => `${labelsById[result.recordingId] || `A ${noun.one}`}: ${failureReasonOf(result)}`)
@@ -240,6 +242,11 @@ export const deleteOutcomeOf = ({ body, labelsById = {}, recycleBin = {}, noun =
     ? `Deleted ${deleted.length} of ${episodesText(results.length, noun)}`
     : `Could not delete the ${results.length === 1 ? noun.one : noun.many}`
   return { kind: 'partial', title, detail, failures }
+}
+
+const boxLineOf = (results) => {
+  const kept = results.filter((result) => result.tvh === 'kept_on_box').length
+  return kept ? `The Freetvbox keeps its ${kept === 1 ? 'recording' : 'recordings'}` : ''
 }
 
 export const recycleLineOf = ({ results = [], recycleBin = {} }) => {
@@ -293,13 +300,22 @@ const tvheadendLineOf = ({ variant, count, episodes, missingCount }) => {
   return { title: missingCount ? `All ${count} recordings in TVHeadend` : 'Their recordings in TVHeadend' }
 }
 
-const missingNoteOf = (missing) => {
+const boxStaysLineOf = ({ single, count, onlyOnBoxCount }) => {
+  const total = count + onlyOnBoxCount
+  if (!total) return null
+  const title = single ? 'Its recording on the Freetvbox' : `${total === 1 ? '1 recording' : `${total} recordings`} on the Freetvbox`
+  return { title, detail: total === 1 ? 'Delete it on the box' : 'Delete them on the box' }
+}
+
+const missingNoteOf = ({ missing, onFreetvbox }) => {
   if (!missing.length) return ''
   const one = missing.length === 1
   const who = missing.length <= LISTED_MAX ? listText(missing.map(episodeLabelOf)) : episodesText(missing.length)
-  return one
-    ? `${who} is already missing from your library. Someone may have moved or deleted it. Freetvarr deletes only its TVHeadend recording.`
-    : `${who} are already missing from your library. Someone may have moved or deleted them. Freetvarr deletes only their TVHeadend recordings.`
+  const note = one
+    ? `${who} is already missing from your library. Someone may have moved or deleted it.`
+    : `${who} are already missing from your library. Someone may have moved or deleted them.`
+  if (onFreetvbox) return note
+  return `${note} Freetvarr deletes only ${one ? 'its TVHeadend recording' : 'their TVHeadend recordings'}.`
 }
 
 const staysOf = ({ variant, count, totalCount, episodes, show, stopsSeries, noun }) => {

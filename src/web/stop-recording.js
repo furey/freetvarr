@@ -5,8 +5,9 @@ export const recordedMsOf = ({ recordingSince, nowMs }) =>
 
 export const keepsStoppedRecording = (recordedMs) => recordedMs >= STOP_RECORDING_KEEP_MIN_MS
 
-export const stopRecordingOutcome = ({ recordedMs, addsToLibrary = true }) => {
+export const stopRecordingOutcome = ({ recordedMs, addsToLibrary = true, onFreetvbox = false }) => {
   const minutes = Math.floor(recordedMs / 60_000)
+  if (onFreetvbox) return `Stops the recording. ${recordedTextOf(minutes)} ${minutes > 1 ? 'stay' : 'stays'} on the box.`
   if (keepsStoppedRecording(recordedMs)) {
     const place = addsToLibrary ? 'your library' : 'TVHeadend'
     return `Stops the recording. The ${minutesText(minutes)} recorded so far stay in ${place}.`
@@ -15,13 +16,13 @@ export const stopRecordingOutcome = ({ recordedMs, addsToLibrary = true }) => {
   return `Stops the recording and deletes the ${minutesText(minutes)} recorded so far.`
 }
 
-export const stopConfirmOf = ({ recordedMs, seriesChannelLabel = '', addsToLibrary = true }) => {
+export const stopConfirmOf = ({ recordedMs, seriesChannelLabel = '', addsToLibrary = true, onFreetvbox = false }) => {
   const minutes = Math.floor(recordedMs / 60_000)
-  const recorded = minutes < 1 ? 'What it recorded so far' : `The ${minutesText(minutes)} recorded so far`
+  const recorded = recordedTextOf(minutes)
   const seriesLine = seriesChannelLabel
     ? [{ icon: 'check', title: 'The series recording', detail: `The next episode still records ${seriesChannelLabel}` }]
     : []
-  if (!keepsStoppedRecording(recordedMs)) {
+  if (!onFreetvbox && !keepsStoppedRecording(recordedMs)) {
     return {
       title: 'Stop recording?',
       deleted: [{ icon: 'trash', title: recorded, detail: `Freetvarr keeps a stopped recording only after ${KEEP_MINUTES} minutes` }],
@@ -36,7 +37,7 @@ export const stopConfirmOf = ({ recordedMs, seriesChannelLabel = '', addsToLibra
   return {
     title: 'Stop recording?',
     stays: [
-      { icon: 'check', title: recorded, detail: addsToLibrary ? 'They go into your library' : 'They stay in TVHeadend' },
+      { icon: 'check', title: recorded, detail: keptPlaceOf({ minutes, addsToLibrary, onFreetvbox }) },
       ...seriesLine,
     ],
     undo: '',
@@ -44,6 +45,13 @@ export const stopConfirmOf = ({ recordedMs, seriesChannelLabel = '', addsToLibra
     busyLabel: 'Stopping…',
     danger: false,
   }
+}
+
+const recordedTextOf = (minutes) => (minutes < 1 ? 'What it recorded so far' : `The ${minutesText(minutes)} recorded so far`)
+
+const keptPlaceOf = ({ minutes, addsToLibrary, onFreetvbox }) => {
+  if (onFreetvbox) return minutes > 1 ? 'They stay on the box' : 'It stays on the box'
+  return addsToLibrary ? 'They go into your library' : 'They stay in TVHeadend'
 }
 
 const minutesText = (minutes) => (minutes === 1 ? '1 minute' : `${minutes} minutes`)

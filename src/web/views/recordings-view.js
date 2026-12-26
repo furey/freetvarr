@@ -28,6 +28,7 @@ import { showImageUrlOf } from '/artwork-stamps.js'
 import { useConfirm } from '/components/dialogs.js'
 import { api, fetchSettings } from '/shared/api.js'
 import { useMediaQuery, useFlash } from '/shared/composables.js'
+import { onFreetvbox } from '/shared/recording-now.js'
 import { PHONE_LAYOUT_QUERY } from '/shared/constants.js'
 import { fmtBytes, seasonEpisodeLabel } from '/shared/format.js'
 import { playRecording } from '/shared/playback-session.js'
@@ -332,7 +333,9 @@ export const RecordingsView = {
 
     const sortDirFor = (column) => (sort.value.column === column ? sort.value.dir : null)
 
-    const canDelete = (r) => r.status === 'done' && !r.deleted_from_tvh_at
+    const isInTvheadend = (r) => r.status === 'done' && !r.deleted_from_tvh_at
+    const canDelete = (r) => isInTvheadend(r) && !onFreetvbox.value
+    const isKeptOnBox = (r) => isInTvheadend(r) && onFreetvbox.value
     const canRemove = (r) => Boolean(r.deleted_from_tvh_at)
       || UNIMPORTED_STATUSES.includes(r.status)
     const removeTitle = (r) => (r.deleted_from_tvh_at
@@ -559,7 +562,7 @@ export const RecordingsView = {
     const drawerContext = reactive({
       deletingId, removingId, importingId,
       canImport, importLabel, importRecording, canAdScan, isAdScanBlocked, adScanTitle, askAdScan, adScanLabel, isAdScanning,
-      canDelete, askRemoveFromTvh, canRemove, removeTitle, askClearRow,
+      canDelete, isKeptOnBox, askRemoveFromTvh, canRemove, removeTitle, askClearRow,
       statusLabel, libraryStatusOf, libraryStateTitle, notInTvhTitle, showLabel, resumeLabel, playTitle, playRecording,
       adLabel, adTooltip, progressPhase, isAdProgress, hasBar, progressCaption,
     })

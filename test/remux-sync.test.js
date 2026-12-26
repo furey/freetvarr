@@ -59,6 +59,7 @@ before(async () => {
     const form = req.method === 'POST' ? await readForm(req) : {}
     if (url.pathname === '/api/dvr/entry/remove') tvh.removePosts.push(form.uuid)
     const bodies = {
+      '/api/serverinfo': { sw_version: '4.3-2400' },
       '/api/dvr/entry/grid_finished': { entries: tvh.finished, total: tvh.finished.length },
       '/api/dvr/entry/grid_upcoming': { entries: [] },
       '/api/dvr/entry/grid_removed': { entries: [], total: 0 },

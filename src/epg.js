@@ -652,7 +652,7 @@ export const recordProgram = async ({ shown: sent = null, ...request }) => {
     const removedIds = await removePendingSkipsFor({ programId: storedSkip?.programId ?? args.programId, entry: matchEntry, entries: lookup.upcoming })
     const onlyStoredSkip = lookup.reached && !lookup.entry && storedSkip && removedIds.includes(String(storedSkip.programId))
     if (onlyStoredSkip) return { ok: true, programId: args.programId, pendingSkipRemoved: true }
-    return await scheduleRecording(args)
+    return await scheduleRecording({ ...args, skippedUuid: lookup.entry?.uuid ?? null, earlierReading: lookup.reading ?? null })
   } catch (err) {
     renewGuideAfterRefusal(err)
     throw err

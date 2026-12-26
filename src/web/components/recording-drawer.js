@@ -4,6 +4,7 @@ import { fmtBytes } from '/shared/format.js'
 import { fmtTime } from '/shared/time.js'
 import { sentenceCase } from '/sentence-case.js'
 import { RECEPTION_DOC_URL, RECEPTION_LINK_TEXT, RECEPTION_TEXT, receptionOfRow } from '/reception.js'
+import { FREETVBOX_DELETE_TEXT } from '/freetvbox-text.js'
 import { errorHeadlineOf } from '/recording-error.js'
 
 export const RecordingStatus = {
@@ -47,6 +48,7 @@ export const RecordingDrawer = {
           <dt>{{ fact.label }}</dt><dd>{{ fact.text }}</dd>
         </template>
       </dl>
+      <p v-if="ctx.isKeptOnBox(recording)" class="recording-drawer-text is-dim">{{ FREETVBOX_DELETE_TEXT }}</p>
       <error-diagnosis v-if="recording.error" :error="recording.error" />
       <div v-if="hasActions" class="card-actions">
         <button v-if="recording.playable" type="button" class="ui-button ui-button-sm ui-button-watch" @click="ctx.playRecording(recording)" :title="ctx.playTitle(recording)">
@@ -81,7 +83,7 @@ export const RecordingDrawer = {
       return r.playable || ctx.canImport(r) || ctx.canAdScan(r) || ctx.canDelete(r) || ctx.canRemove(r)
     })
     const receptionProblems = computed(() => receptionOfRow(props.recording))
-    return { stateNote, facts, hasActions, receptionProblems, RECEPTION_TEXT, RECEPTION_LINK_TEXT, RECEPTION_DOC_URL }
+    return { stateNote, facts, hasActions, receptionProblems, RECEPTION_TEXT, RECEPTION_LINK_TEXT, RECEPTION_DOC_URL, FREETVBOX_DELETE_TEXT }
   },
 }
 

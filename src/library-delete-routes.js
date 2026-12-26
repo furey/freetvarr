@@ -11,7 +11,8 @@ import {
   isSyncBusy,
   localPathFor,
 } from './sync.js'
-import { listActiveRecordings, removeRecordings, resolveConnection, TvheadendError } from './tvheadend.js'
+import { FREETVBOX_DELETE_TEXT } from './web/freetvbox-text.js'
+import { isKnownFreetvbox, isOnFreetvbox, listActiveRecordings, removeRecordings, resolveConnection, TvheadendError } from './tvheadend.js'
 import { notifyPlexSectionRefresh } from './plex.js'
 import { runLibraryChange } from './library-busy.js'
 import { groupKeyOf, withPlexRows } from './library.js'
@@ -34,6 +35,7 @@ import {
 import {
   blockedReasonOf,
   deletionRequestFrom,
+  isOnlyOnBox,
   expectedCountFrom,
   previewDeletion,
   rootFor,
@@ -47,7 +49,7 @@ export const mountLibraryDeleteRoutes = ({ app, csrf, limiter }) => {
     if (error) return res.status(400).json({ error })
     const { choices, error: choiceError } = versionChoicesFrom(req.body)
     if (choiceError) return res.status(400).json({ error: choiceError })
-    const context = await deletionContext()
+    const context = await deletionContext({ isOnBox: isKnownFreetvbox })
     const plan = await planDeletion({ request, choices, context })
     res.setHeader('Cache-Control', 'no-store')
     res.json(await previewPlan({ plan, context }))
@@ -89,7 +91,8 @@ const planDeletion = async ({ request, choices, context }) => {
   const plexRows = request.recordingIds
     ? merged.filter((row) => wantedPlex.has(row.recording_id))
     : merged.filter((row) => row.source === 'plex' && groupKeyOf(row) === request.showKey && (request.scope !== 'watched' || row.watched_at))
-  const mergedRecordings = merged.filter((row) => row.source !== 'plex')
+  const boxRows = context.tvh.keptOnBox ? merged.filter(isOnlyOnBox) : []
+  const mergedRecordings = merged.filter((row) => row.source !== 'plex' && !boxRows.includes(row))
   const rows = [...mergedRecordings, ...plexRows]
   const keptRows = mergedRecordings.filter((row) => keepsRecording({ row, choices }))
   const checked = await recheckManagers({
@@ -106,7 +109,8 @@ const planDeletion = async ({ request, choices, context }) => {
     recordingRows: keptRows,
     targets: await withRecordingSizes(checked.targets),
     managedRecordingIds: checked.managedRecordingIds,
-    blocked: checked.blocked,
+    blocked: checked.blocked || (boxRows.length && !rows.length ? FREETVBOX_DELETE_TEXT : null),
+    onlyOnBoxCount: boxRows.length,
     count: rows.length,
     requestedIds: rows.map((row) => row.recording_id),
   }
@@ -157,6 +161,7 @@ const previewPlan = async ({ plan, context }) => {
     recycleBin: await recycleBinsOf(connected),
     unmonitor: arrSettings.unmonitorOnDelete,
     sonarrSeries: await sonarrSeriesWithMonitoring({ targets: plan.targets, connected, arrSettings }),
+    ...(context.tvh.keptOnBox ? { onFreetvbox: true, onlyOnBoxCount: plan.onlyOnBoxCount } : {}),
     ...(plan.blocked ? { blocked: plan.blocked } : {}),
   }
 }
@@ -251,19 +256,21 @@ const loadDeletionRows = async ({ recordingIds, showKey, scope }) => {
   return rows.filter((row) => groupKeyOf(row) === showKey)
 }
 
-const deletionContext = async () => {
-  const [mediaRoot, oneOffRoot, moviesRoot, recordingsRoot, tvhRecordingsPath, activeIds] = await Promise.all([
+const deletionContext = async ({ isOnBox = isOnFreetvbox } = {}) => {
+  const [mediaRoot, oneOffRoot, moviesRoot, recordingsRoot, tvhRecordingsPath, activeIds, keptOnBox] = await Promise.all([
     getMediaRoot(),
     getOneOffRoot(),
     getMoviesRoot(),
     getRecordingsRoot(),
     getTvhRecordingsPath(),
     loadActiveIds(),
+    isOnBox().catch(() => false),
   ])
   return {
     roots: { tv: mediaRoot, oneOff: oneOffRoot, film: moviesRoot },
     tvh: {
       activeIds,
+      keptOnBox,
       remove: removeFromTvheadend,
       sourcePathFor: (row) => (row.tvh_filename
         ? localPathFor({ tvhFilename: row.tvh_filename, tvhRecordingsPath, recordingsRoot })

@@ -52,6 +52,7 @@ before(async () => {
     if (url.pathname.startsWith('/sonarr/')) return answerSonarr({ req, res, url })
     if (req.method === 'POST' || url.pathname.endsWith('/refresh')) fake.posts.push(url.pathname)
     const bodies = {
+      '/api/serverinfo': { sw_version: '4.3-2400' },
       '/api/dvr/entry/grid_finished': { entries: fake.finished },
       '/api/dvr/entry/grid_upcoming': { entries: fake.active },
     }

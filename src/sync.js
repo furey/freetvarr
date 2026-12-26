@@ -8,11 +8,12 @@ import {
   listFinished,
   listRemovedIds,
   listUpcoming,
+  FREETVBOX_KEEPS_CODE,
+  isOnFreetvbox,
   removeRecordings as removeTvhRecordings,
   resolveConnection,
   TvheadendError,
 } from './tvheadend.js'
-import { isFreetvbox } from './freetvbox.js'
 import { isAdJobRunning, processRecordingAds, pruneCutOriginals, shouldQueueAutoDelete } from './commercials.js'
 import { isMkvPath, isRemuxEnabled, isRemuxRunning, mkvPathOf, remuxRecording } from './remux.js'
 import { makeImportProgress } from './progress.js'
@@ -429,7 +430,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
       return
     }
     conn = await resolveConnection()
-    roots.onBox = await isFreetvbox(conn, { wait: true }).catch(() => false)
+    roots.onBox = await isOnFreetvbox(conn).catch(() => false)
     finished = await timeStep('list', () => listFinished(conn))
   } catch (err) {
     summary.errors.push(err.message)
@@ -491,7 +492,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
       }
       if (summaryKey === 'imported') imported[kind]++
       if (adResult) accumulateAdSummary(summary, adResult)
-      if (summaryKey === 'imported' && folder?.delete_after_import) {
+      if (summaryKey === 'imported' && folder?.delete_after_import && !roots.onBox) {
         if (await canRemoveFromTvh({ recordingId: item.id, isNewImport: true })) {
           deletables.push({ recording_id: item.id, title: item.title, isNewImport: true })
         } else {
@@ -507,7 +508,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
   summary.steps.imports = Date.now() - importsStartedAt
   startRecordingPictures(conn)
 
-  const retries = showId == null ? await pendingRemovals({ finished, queued: deletables }) : []
+  const retries = showId == null && !roots.onBox ? await pendingRemovals({ finished, queued: deletables }) : []
   deletables.push(...retries)
   if (imported.tv > 0 || retries.length > 0) summary.plex = await timeStep('plexTv', () => notifyPlexSectionRefresh())
   if (imported.oneOff > 0) summary.plexOneOffs = await timeStep('plexOneOffs', () => refreshSection('plex_oneoff_section_id'))
@@ -1172,6 +1173,7 @@ const runAutoDelete = async (deletables, plex) => {
       removed_at: now,
     }
   } catch (err) {
+    if (err.code === FREETVBOX_KEEPS_CODE) return { skipped: true, reason: err.message, candidates: ids.length }
     await markRemovalPending(ready)
     const stage = err instanceof TvheadendError ? err.stage : 'unknown'
     const code = err instanceof TvheadendError ? err.code : undefined
