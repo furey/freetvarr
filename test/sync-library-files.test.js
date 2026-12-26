@@ -288,3 +288,33 @@ test('sync: a stand-in recording picture is never saved', async () => {
   assert.notEqual(row.image_checked_at, null)
   assert.equal(row.image_path, null)
 })
+
+const LONG_START = 'A film description used as the episode title '.repeat(5)
+const EARLIER_TITLE = 'An episode title that fitted before '.repeat(6).trim()
+
+const importLong = async (uuid, overrides) => {
+  await record(uuid, { disp_title: 'Big Night', episode_disp: '', ...overrides })
+  await runSync()
+  return rowOf(uuid)
+}
+
+test('sync: two recordings whose long titles share a start both import, each in its own file', async () => {
+  const first = await importLong('long-1', { disp_subtitle: `${LONG_START} one ${'x'.repeat(100)}` })
+  const second = await importLong('long-2', { disp_subtitle: `${LONG_START} two ${'x'.repeat(100)}` })
+  assert.deepEqual([first.status, second.status], ['done', 'done'])
+  assert.notEqual(first.file_path, second.file_path)
+  await Promise.all([fs.access(first.file_path), fs.access(second.file_path)])
+})
+
+test('sync: a file imported before long names were cut keeps its name and is not imported twice', async () => {
+  const first = await importLong('long-3', { disp_title: 'Small Night', disp_subtitle: EARLIER_TITLE })
+  const folder = path.dirname(first.file_path)
+  const [start] = path.basename(first.file_path).match(/^.* - \d{4}-\d\d-\d\d(?: \d{4})? - /)
+  const earlierPath = path.join(folder, `${start}${EARLIER_TITLE}.ts`)
+  assert.notEqual(first.file_path, earlierPath)
+  await fs.rename(first.file_path, earlierPath)
+  await db('recordings').delete()
+  await runSync()
+  assert.equal((await rowOf('long-3')).file_path, earlierPath)
+  assert.deepEqual(await fs.readdir(folder), [path.basename(earlierPath)])
+})

@@ -9,6 +9,7 @@ export default {
   client: 'better-sqlite3',
   connection: { filename: dbPath },
   useNullAsDefault: true,
+  compileSqlOnError: false,
   pool: {
     afterCreate: (connection, done) => {
       connection.pragma('journal_mode = WAL')

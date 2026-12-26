@@ -188,6 +188,70 @@ test('createValidFilename: strips path and shell-hostile characters', () => {
   assert.equal(createValidFilename('A/B\\C:D*E?F"G<H>I|J   K'), 'ABCDEFGHIJ K')
 })
 
+const LONGEST_SIDECAR = ' - copy 99.mkv.orig.part'
+const bytesOf = (name) => Buffer.byteLength(name)
+
+test('createValidFilename: drops control characters and keeps tabs and line breaks as spaces', () => {
+  assert.equal(createValidFilename('Ne\u0000ws\u0007 \u001b[1mat\tSix\r\nTonight\u007f'), 'News [1mat Six Tonight')
+  assert.equal(createValidFilename('\u0000\u0001'), '')
+})
+
+test('createValidFilename: a name of 200 bytes is unchanged, and a longer one is cut to 200 bytes', () => {
+  const longest = `${'é'.repeat(99)}ab`
+  assert.equal(createValidFilename(longest), longest)
+  const cut = createValidFilename(`${longest}c`)
+  assert.ok(bytesOf(cut) <= 200)
+  assert.match(cut, /^é+ \[[0-9a-f]{8}\]$/)
+})
+
+test('createValidFilename: a cut never splits a character', () => {
+  for (const character of ['é', '語', '😀', 'e\u0301', '👨‍👩‍👧']) {
+    for (let lead = 0; lead < 26; lead++) {
+      const cut = createValidFilename(`${'x'.repeat(lead)}${character.repeat(200)}`)
+      const kept = cut.replace(/^x*/, '').replace(/ \[[0-9a-f]{8}\]$/, '')
+      assert.ok(bytesOf(cut) <= 200)
+      assert.equal(kept.replaceAll(character, ''), '')
+    }
+  }
+})
+
+test('createValidFilename: two long titles with the same start get different names, the same on each call', () => {
+  const start = 'A description that goes on '.repeat(12)
+  assert.notEqual(createValidFilename(`${start}one`), createValidFilename(`${start}two`))
+  assert.equal(createValidFilename(`${start}one`), createValidFilename(`${start}one`))
+})
+
+test('file names built from long titles leave room for copies and sidecar files, and keep the number or date', () => {
+  const start = new Date(2026, 8, 26, 19, 30).getTime()
+  const longTitle = 'タイトル '.repeat(40)
+  const item = { title: longTitle, episode_title: 'Descripción larga '.repeat(30), start, ext: 'ts' }
+  const show = { dest_folder: `${createValidFilename(longTitle)} {tvdb-12345678}` }
+  const names = [
+    [episodeFilename({ item: { ...item, season: 3, episode: 4 }, show }), / - S03E04 - Desc/],
+    [episodeFilename({ item, show }), / - 2026-09-26 - Desc/],
+    [oneOffFilename(item), / - 2026-09-26 1930 - Desc/],
+    [path.basename(buildFilmPath({ item: { ...item, year: 2018 }, moviesRoot: '/m' })), / \(2018\)\.ts$/],
+  ]
+  for (const [name, marker] of names) {
+    assert.match(name, marker)
+    assert.ok(bytesOf(name.replace(/\.ts$/, LONGEST_SIDECAR)) <= 255, name)
+  }
+  for (const folder of buildOneOffPath({ item, oneOffRoot: '/m' }).split('/')) assert.ok(bytesOf(folder) <= 255)
+})
+
+test('file names built from two long episode titles with the same start differ', () => {
+  const nameOf = (ending) => episodeFilename({
+    item: { episode_title: `${'The same start '.repeat(12)}${ending}`, season: 1, episode: 1, start: 0, ext: 'ts' },
+    show: { dest_folder: 'A show with quite a long name of its own' },
+  })
+  assert.notEqual(nameOf('one'), nameOf('two'))
+})
+
+test('a joined name of up to 200 bytes is unchanged', () => {
+  const item = { title: 'T'.repeat(120), episode_title: 'e'.repeat(59), start: new Date(2026, 8, 26, 19, 30).getTime(), ext: 'ts' }
+  assert.equal(oneOffFilename(item), `${item.title} - 2026-09-26 1930 - ${item.episode_title}.ts`)
+})
+
 test('localPathFor: rewrites the TVHeadend mount prefix to the local one', () => {
   assert.equal(
     localPathFor({ tvhFilename: '/recordings/Show/ep.ts', tvhRecordingsPath: '/recordings', recordingsRoot: '/tvh' }),

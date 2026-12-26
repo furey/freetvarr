@@ -9,7 +9,7 @@ const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'freetvarr-autorec-match-
 process.env.DB_PATH = path.join(tmpDir, 'state.db')
 process.env.TZ = 'Australia/Sydney'
 
-const { sameShowSuffixOf, anchorAutorecTitle, anchoredTitlesOf, autorecMatchFieldsOf, autorecMatchesAiring, isSameShowTitle, literalTitleOf } = await import('../src/autorec-match.js')
+const { sameShowSuffixOf, anchorAutorecTitle, anchoredTitlesOf, autorecMatchFieldsOf, autorecMatchesAiring, autorecMayMatch, isSameShowTitle, literalTitleOf } = await import('../src/autorec-match.js')
 const { enableSeriesTag, listAutorecs, newAutorecConfOf, setSeriesTitleVariants } = await import('../src/tvheadend.js')
 const { db, setSetting, deleteSetting } = await import('../src/db.js')
 
@@ -357,4 +357,22 @@ test('every country form reads back as the same titles and agrees with isSameSho
       assert.equal(regex.test(subject), expected, `${country} ${subject}`)
     }
   }
+})
+
+const classRuleOf = (title) => ({ ...ruleOf(title), channelId: null })
+
+test('a slow pattern behind an empty class is not run', () => {
+  const longTitle = 'x'.repeat(24)
+  for (const title of ['[]|(.+)+$]', '[^](.+)+$|[]]']) {
+    const autorec = classRuleOf(title)
+    assert.equal(autorecMatchesAiring({ autorec, programme: programmeOf(longTitle) }), false)
+    assert.equal(autorecMayMatch({ autorec, titles: [longTitle], channelId: 'a' }), true)
+  }
+})
+
+test('ordinary character classes still match', () => {
+  const matches = (title, shown) => autorecMatchesAiring({ autorec: classRuleOf(title), programme: programmeOf(shown) })
+  assert.equal(matches('^New[s\\]]+$', 'News'), true)
+  assert.equal(matches('^[^a-m]ews$', 'News'), true)
+  assert.equal(matches('^[^\\]N]ews$', 'News'), false)
 })
