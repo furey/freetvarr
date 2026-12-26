@@ -4,6 +4,7 @@ import fs from 'fs/promises'
 import { db } from './db.js'
 import { getMediaRoot, isSyncBusy } from './sync.js'
 import { runLibraryChange } from './library-busy.js'
+import { addressedAppsOf, loadArrSettings } from './arr-store.js'
 import { notifyPlexSectionRefresh } from './plex.js'
 import { isAdJobRunning } from './commercials.js'
 import { isReclassifying } from './library-reclassify.js'
@@ -16,6 +17,7 @@ export const planFolderFix = async ({
   database = db,
   mediaRootOf = getMediaRoot,
   identityFor = showIdentityFor,
+  arrSettingsOf = loadArrSettings,
   fsApi = fs,
 }) => {
   const show = await database('shows').where({ id: showId }).first()
@@ -34,7 +36,7 @@ export const planFolderFix = async ({
     exists({ fsApi, filePath: paths.to }),
   ])
   const otherVideos = folderExists ? await otherVideosIn({ fsApi, folder: paths.from, recordings }) : 0
-  const managed = libraryItems.find(isManaged)
+  const { managed, unset } = managersIn({ libraryItems, settings: await arrSettingsOf() })
   return {
     state: managed ? 'managed' : targetExists ? 'target-exists' : 'ready',
     from: show.dest_folder,
@@ -43,6 +45,7 @@ export const planFolderFix = async ({
     folderExists,
     otherVideos,
     manager: managed ? managerNameOf(managed.manager) : null,
+    unsetManager: unset ? managerNameOf(unset.manager) : null,
     identity,
   }
 }
@@ -53,6 +56,7 @@ export const renameShowFolder = async ({
   identity = null,
   database = db,
   mediaRootOf = getMediaRoot,
+  arrSettingsOf = loadArrSettings,
   fsApi = fs,
   refreshPlex = notifyPlexSectionRefresh,
   isSyncRunning = isSyncBusy,
@@ -63,12 +67,12 @@ export const renameShowFolder = async ({
   if (!show) throw folderFixError('not-found', 'That series is no longer in Freetvarr.')
   if (!isPlainFolderName(to)) throw folderFixError('bad-name', 'The new folder name must be one folder inside the TV folder.')
   if (to === show.dest_folder) return { from: show.dest_folder, to, recordings: 0, moved: false, plex: null }
-  const { recordings, moved } = await runLibraryChange(() => moveShowFolder({ show, showId, to, identity, database, mediaRootOf, fsApi, isSyncRunning, isRecordingBusy, isSorting }))
+  const { recordings, moved } = await runLibraryChange(() => moveShowFolder({ show, showId, to, identity, database, mediaRootOf, arrSettingsOf, fsApi, isSyncRunning, isRecordingBusy, isSorting }))
   const plex = moved || recordings.length ? await Promise.resolve().then(refreshPlex).catch(() => null) : null
   return { from: show.dest_folder, to, recordings: recordings.length, moved, plex }
 }
 
-const moveShowFolder = async ({ show, showId, to, identity, database, mediaRootOf, fsApi, isSyncRunning, isRecordingBusy, isSorting }) => {
+const moveShowFolder = async ({ show, showId, to, identity, database, mediaRootOf, arrSettingsOf, fsApi, isSyncRunning, isRecordingBusy, isSorting }) => {
   if (isSyncRunning()) throw folderFixError('busy', 'A sync is running. Try again when it finishes.')
   if (isSorting()) throw folderFixError('busy', 'Freetvarr is moving recordings into their library folders. Try again when it finishes.')
   const mediaRoot = await mediaRootOf()
@@ -79,7 +83,7 @@ const moveShowFolder = async ({ show, showId, to, identity, database, mediaRootO
     libraryItemsUnder({ database, folder: paths.from }),
     exists({ fsApi, filePath: paths.from }),
   ])
-  const managed = libraryItems.find(isManaged)
+  const { managed } = managersIn({ libraryItems, settings: await arrSettingsOf() })
   if (managed) throw managedFolderError(managerNameOf(managed.manager))
   if (recordings.some((row) => isRecordingBusy(row.recording_id))) {
     throw folderFixError('busy', 'Ad removal is running on one of these recordings. Try again when it finishes.')
@@ -175,7 +179,14 @@ const managedFolderError = (name) => folderFixError('managed', `${name} also sav
 
 const isKeptFolder = (show) => Boolean(show.kept_folder) && show.kept_folder === show.dest_folder
 
-const isManaged = (row) => Boolean(row.manager)
+const managersIn = ({ libraryItems, settings }) => {
+  const addressed = addressedAppsOf(settings)
+  const linked = libraryItems.filter((row) => row.manager)
+  return {
+    managed: linked.find((row) => addressed.includes(row.manager)),
+    unset: linked.find((row) => !addressed.includes(row.manager)),
+  }
+}
 
 const managerNameOf = (manager) => ({ sonarr: 'Sonarr', radarr: 'Radarr' }[manager] || 'Another app')
 

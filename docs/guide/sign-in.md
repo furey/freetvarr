@@ -1,87 +1,107 @@
 ---
 title: Sign-in
 description: >-
-  Turn on an optional household password for Freetvarr, let a sign-in proxy
-  such as Tailscale Serve skip it, and turn it off again if you forget it.
+  Put a household password on Freetvarr, get back in if you forget it, and let
+  Tailscale or another sign-in proxy skip it safely.
 ---
 
 # Sign-in
 
-Freetvarr opens with no password. Anyone who can reach its port can watch, record, and change its settings, including its [TVHeadend](https://tvheadend.org/) login. To ask for a password, turn on sign-in. Everyone in the household shares one password; there are no user accounts.
+Freetvarr has no password to begin with. Anyone who can reach it on your network can watch, record and change its settings, including its [TVHeadend](https://tvheadend.org/) login. If you don't want guests on your Wi-Fi doing that, turn on sign-in. There's one password for the whole household, and no separate accounts.
 
-Sign-in does not make it safe to forward a port on your router to Freetvarr. To reach Freetvarr away from home, use a private network such as [Tailscale](/guide/away-from-home). Sign-in asks for a password on the devices that can already reach Freetvarr, such as a guest's phone on your Wi-Fi.
+> [!WARNING]<br>
+> Don't forward a port on your router to Freetvarr, even with a password on it. The password is for your home network. To use Freetvarr when you're out, set up a private network such as Tailscale ([Away from home](/guide/away-from-home)).
 
 ## Turn on sign-in
 
-1. Open Settings → SYSTEM → **Sign-in**.
+1. Open Settings → SYSTEM → **Manage sign-in**.
 2. Turn on **Ask for a password**.
-3. Type a password of at least 8 characters in **Password**.
-4. Type it again in **Confirm password**.
-5. Press **Save password**.
+3. Type a password of at least 8 characters, then type it again.
+4. Press **Save password**.
 
-To change the password later, type the new one in **New password** and again in **Confirm new password**, then press **Change password**. Freetvarr then asks for the current password. It also asks for the current password before it turns sign-in off, makes an API key, or changes the sign-in proxy. An app that uses the API key cannot change any of these.
-
-The browser that you used stays signed in. Every other browser, and every Home Screen app, shows the sign-in page once. A device then stays signed in for 180 days after its last visit.
-
-A Home Screen app keeps its own sign-in, separate from Safari. Sign in once inside the app.
-
-Each device gets 5 sign-in tries a minute. After 100 wrong passwords in an hour from all devices together, Freetvarr refuses every sign-in until the hour ends, also with the right password. Devices that are already signed in keep working. To clear the count at once, run `docker restart freetvarr`.
-
-## What stays open
-
-These addresses work with no sign-in, because the devices that use them cannot sign in:
-
-| Address                                        | Used by                                                               |
-| ---------------------------------------------- | --------------------------------------------------------------------- |
-| `/healthz`                                     | The Docker health check                                               |
-| `/guide/xmltv.xml`                             | TVHeadend, which reads the [merged guide](/guide/tv-guide)            |
-| The video of a playing stream                  | An Apple TV that plays a stream with [AirPlay](/guide/player#airplay) |
-| The sign-in page, icons, styles, and app files | The sign-in page itself, and the Home Screen icon                     |
-
-Each playing stream has its own random address, which stops working within a minute after the stream ends. The app files are the same as the public source code.
-
-## Sign out
-
-- **Sign out other devices** in Settings → SYSTEM → **Sign-in** signs out every device except the one you use. Press it after you change the password, or when a device is lost.
-- **Sign out** removes the sign-in from the device you use only. A device that is lost, or a browser that has a copy of its sign-in, stays signed in until you press **Sign out other devices** or change the password.
-
-## Sign-in proxy
-
-A proxy that already signs people in can tell Freetvarr who they are, so they skip the password. Pick the proxy in Settings → SYSTEM → **Sign-in** → **Trust the sign-in of**:
-
-| Choice      | Header that Freetvarr reads | Sent by                                                                                                                                          |
-| ----------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Tailscale   | `Tailscale-User-Login`      | [Tailscale Serve](https://tailscale.com/kb/1312/serve), including the [HTTPS name](/guide/away-from-home#tailscale-with-an-https-name) container |
-| Remote-User | `Remote-User`               | A forward-auth proxy such as [Authelia](https://www.authelia.com/) or [Authentik](https://goauthentik.io/)                                       |
-
-Freetvarr reads the header only on requests that come from the computer that runs Freetvarr, or from an address in `FREETVARR_TRUSTED_PROXIES` ([Configuration](/guide/configuration)). A request from anywhere else must use the password, even when it carries the header.
-
-With Tailscale, a request from a person on your tailnet skips the password, and so does a request from a person you [shared the device with](https://tailscale.com/kb/1084/sharing). Tailscale Serve removes a `Tailscale-User-Login` header that a device sends itself, and sends no header for a tagged device (a device that belongs to a tag, not to a person), such as an Apple TV set up with a tag. Tailscale's documentation says that [Funnel](https://tailscale.com/kb/1223/funnel) traffic carries no identity header, but it does not say that Funnel removes one that a browser sends. Do not turn on Funnel for Freetvarr while Tailscale is the sign-in proxy.
-
-> [!WARNING]<br>
-> Pick a proxy only when that proxy is the only way into Freetvarr's port. Another proxy on the same computer, such as cloudflared, the DSM reverse proxy, or Caddy, passes on a `Tailscale-User-Login` or `Remote-User` header that a browser sends. That browser then skips the password. Any other program on the computer can also send the header. A forward-auth proxy must replace any `Remote-User` header that a browser sends.
-
-Cloudflare Access is not on the list. Its email header is safe only after Freetvarr checks the signed token that comes with it. Put the password behind Cloudflare Access instead ([Away from home](/guide/away-from-home#cloudflare-tunnel-with-a-sign-in)).
-
-## API key
-
-An app that cannot show the sign-in page, such as a future Freetvarr app for TVs, uses an API key:
-
-1. Press **Make an API key** in Settings → SYSTEM → **Sign-in**.
-2. Type the current password, then press **Make an API key**.
-3. Press **Copy**, then paste the key into the app.
-
-Freetvarr shows a key only once. It keeps only a fingerprint of it, so it cannot show the key again. **Make a new key** replaces the old key, which stops working at once. The app sends the key in the header `Authorization: Bearer <key>`.
+Each browser and Home Screen app asks for the password once, then stays signed in for 180 days after you last use it. To change the password later, type a new one on the same page and press **Change password**. You'll need the current one, and every other device has to sign in again.
 
 ## Forgotten password
 
-Turn sign-in off on the computer that runs Freetvarr. Use one of these:
+You can get back in from the computer that runs Freetvarr. Open a terminal there (on a NAS, sign in over SSH) and run:
 
-- **Keep the password.** Add the line `FREETVARR_LOGIN=off` to the `.env` file next to `docker-compose.yml`, then run `docker compose up -d freetvarr`. Freetvarr opens with no password. Set a new password in Settings → SYSTEM → **Sign-in**, remove the line, and run `docker compose up -d freetvarr` again.
-- **Delete the password.** Run `docker exec freetvarr rm /config/login`, then run `docker restart freetvarr`. This also deletes the API key and the sign-in proxy choice.
+```sh
+docker exec freetvarr rm /config/login
+docker restart freetvarr
+```
+
+Freetvarr now opens without a password, so set a new one straight away. This also deletes the [API key](#api-key) and turns off the [sign-in proxy](#sign-in-proxy), if you use them.
+
+### Keep the API key and proxy
+
+To keep those, turn sign-in off while you set a new password. Anyone on your network can use Freetvarr in the meantime.
+
+1. Add the line `FREETVARR_LOGIN=off` to the `.env` file next to `docker-compose.yml`.
+2. In that folder, run `docker compose up -d freetvarr`.
+3. Set a new password in Settings → SYSTEM → **Manage sign-in**.
+4. Remove the line from `.env`.
+5. Run `docker compose up -d freetvarr` again.
+
+If Freetvarr still asks for the password after step 2, your `docker-compose.yml` is from before `3.5.0` and doesn't pass the setting on. Add this line under `environment:` of the `freetvarr` service, then run step 2 again:
+
+```yaml
+      - FREETVARR_LOGIN=${FREETVARR_LOGIN:-}
+```
+
+### Too many tries
+
+You get 5 tries a minute from each network address, which usually means each device. Freetvarr also counts wrong passwords from everywhere together, and after 100 in the last 60 minutes it refuses every sign-in, even with the right password. You can sign in again as soon as fewer than 100 of them are from the last 60 minutes. Devices that are already signed in aren't affected.
+
+To clear the count straight away, run `docker restart freetvarr`. If the wrong passwords didn't come from your household, find out who can reach Freetvarr.
+
+## Sign out
+
+If you lose a phone, press **Sign out other devices** in Settings → SYSTEM → **Manage sign-in**. It signs out everything except the device you're using. To sign that one out, press **Sign out** at the bottom of the Settings list.
 
 ## Turn off sign-in
 
-Turn off **Ask for a password** in Settings → SYSTEM → **Sign-in**. Type the current password, then press **Turn off sign-in**. Freetvarr deletes the password, the API key, and the sign-in proxy choice.
+Turn off **Ask for a password**, type the current password, and press **Turn off sign-in**. That deletes the password and the API key, and turns off the sign-in proxy. [Resetting Freetvarr](/guide/settings) leaves the password in place.
 
-[Reset](/guide/settings) keeps the password. Freetvarr stores it as a scrypt hash in the file `login` in its config folder, not in the database.
+## Sign-in proxy
+
+If you already sign in to something in front of Freetvarr, such as Tailscale, it can tell Freetvarr who you are so you don't have to type the password as well. Pick it under **Trust the sign-in of**. It's on **Nobody** until you do.
+
+| Choice          | Use it with                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Tailscale**   | [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve), including the [HTTPS name](/guide/away-from-home#tailscale-with-an-https-name) |
+| **Remote-User** | A sign-in page you run yourself, such as [Authelia](https://www.authelia.com/) or [Authentik](https://goauthentik.io/)                                 |
+
+The proxy adds your name to each request, in a header called `Tailscale-User-Login` or `Remote-User`. Freetvarr only accepts it on a request that comes from the computer it runs on, or from an address you listed in `FREETVARR_TRUSTED_PROXIES` ([Configuration](/guide/configuration)). It throws the header away on any other request. So on a NAS or a Linux computer you can still open Freetvarr at its home address, and a guest on your Wi-Fi can't fake their way past the password.
+
+> [!WARNING]<br>
+> Leave this on **Nobody** if any of these is true. Each one can let somebody in without the password.
+>
+> - Another proxy or tunnel to Freetvarr runs on the same computer, or at an address you listed. Examples are cloudflared, the reverse proxy in Synology's DSM, Caddy, and Tailscale if you pick **Remote-User**. It can pass on a header that a visitor made up.
+> - Freetvarr runs on a Mac or a Windows PC, or in Docker Desktop on Linux. Docker there can make a request from another device look as if it came from the computer itself.
+> - You turned on [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) for Freetvarr, which opens it to the internet.
+> - There's a program you don't trust on that computer, or at an address you listed. It can send the header itself.
+
+With **Tailscale**, anyone who can reach that computer over Tailscale can get in without the password. That's everyone on your tailnet (your private Tailscale network), and anyone you've [shared the device with](https://tailscale.com/kb/1084/sharing).
+
+With **Remote-User**, set up your proxy to remove any `Remote-User` header that a browser sends, on every address that leads to Freetvarr.
+
+Cloudflare Access isn't a choice here. If you use a Cloudflare Tunnel, leave this on **Nobody** and keep the password on as well, so people sign in to Cloudflare first and then to Freetvarr ([how to set that up](/guide/away-from-home#cloudflare-tunnel-with-a-sign-in)).
+
+## API key
+
+An app that can't show the sign-in page can use a key instead. Press **Make an API key**, type the current password, and copy the key into the app. You'll only see it once. **Make a new key** replaces it, and **Delete key** removes it; either way the old key stops working.
+
+If you're writing the app, send the key as `Authorization: Bearer <key>`. A key can do everything except change sign-in.
+
+## What stays open
+
+With sign-in on, these addresses still work without it, because whatever uses them can't sign in:
+
+| Address                              | Used by                                                   |
+| ------------------------------------ | --------------------------------------------------------- |
+| `/guide/xmltv.xml`                   | TVHeadend, to read the [TV guide](/guide/tv-guide)        |
+| The video of a stream that's playing | A TV that plays it with [AirPlay](/guide/player#airplay)  |
+| `/healthz`                           | Docker, to check that Freetvarr is running                |
+| The sign-in page and the app's files | Your browser; the files are the same as the public source |
+
+Each stream gets a long random address of its own, and it stops working soon after the stream ends.

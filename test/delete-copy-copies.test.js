@@ -118,3 +118,20 @@ test('deleteConfirmOf: new episodes still download only while Sonarr monitors th
   assert.deepEqual(staysWith([{ id: 5, monitored: null }]), { title: 'The rest of The Block in Sonarr' })
   assert.deepEqual(staysWith(undefined), { title: 'The rest of The Block in Sonarr' })
 })
+
+test('deleteConfirmOf: with Sonarr not connected, says the file goes for good and Sonarr may download it again', () => {
+  const disk = { route: 'disk', manager: null, uncheckedApps: ['sonarr'], filePath: '/tv/x.mkv', sizeBytes: GB, covers: [] }
+  const confirm = (patch) => deleteConfirmOf({ variant: 'episode', show, preview: { count: 1, items: [item(9, { recording: false, copies: [disk] })] }, episodes: [], totalCount: 10, ...patch })
+  const single = confirm({})
+  assert.deepEqual(single.notes, ['Freetvarr deletes this file from the disk for good. If it came from Sonarr, Sonarr may download it again. To prevent that, first connect Sonarr in Settings → RECORDING → Sonarr and Radarr. Plex removes it at its next scan.'])
+  assert.equal(single.confirmLabel, 'Delete file')
+  const copies = [{ ...disk, sizeBytes: 0 }, { ...disk, filePath: '/tv/y.mkv', sizeBytes: 0, uncheckedApps: ['sonarr', 'radarr'] }]
+  const several = confirm({ variant: 'selected', preview: { count: 2, items: copies.map((copy, i) => item(i, { recording: false, copies: [copy] })) } })
+  assert.match(several.notes[0], /^Freetvarr deletes 2 files from the disk for good\. If they came from Sonarr or Radarr, that app may download them again\./)
+  assert.equal(JSON.stringify(several).includes('No app manages'), false)
+})
+
+test('deleteConfirmOf: a recording of Freetvarr has no warning about Sonarr', () => {
+  const copy = deleteConfirmOf({ variant: 'episode', show, preview: { count: 1, items: [item(1, { recording: true, copies: [] })] }, episodes: inTvh(1), totalCount: 10 })
+  assert.deepEqual(copy.notes, [])
+})

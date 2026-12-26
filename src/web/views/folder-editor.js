@@ -1,6 +1,8 @@
 import { ref, computed, onMounted } from '/vendor/vue.esm-browser.prod.js'
 import { holdAtLeast } from '/pending.js'
+import { FREETVBOX_REMOVE_AFTER_IMPORT_TEXT } from '/freetvbox-text.js'
 import { api } from '/shared/api.js'
+import { onFreetvbox } from '/shared/recording-now.js'
 import { makeStatus } from '/shared/path-check.js'
 import { artFallbackStyle } from '/art-fallback.js'
 import { candidateMetaOf, folderFixNoteOf, folderFixOutcomeOf, identityRowOf } from '/show-identity-text.js'
@@ -65,8 +67,11 @@ export const FolderEditor = {
           <p v-if="!adRemovalEnabled" class="settings-hint">Turn on ad removal in <a href="#/settings/ad-removal">Settings</a> to use this.</p>
         </div>
       </div>
-      <toggle-switch v-model="deleteAfter" class="settings-toggle">
-        <span class="settings-row-title">Remove from TVHeadend after import</span>
+      <toggle-switch :model-value="deleteAfter && !onFreetvbox" @update:model-value="deleteAfter = $event" class="settings-toggle" :disabled="onFreetvbox">
+        <span class="settings-toggle-text">
+          <span class="settings-row-title">Remove from TVHeadend after import</span>
+          <span v-if="onFreetvbox" class="settings-row-meta">{{ FREETVBOX_REMOVE_AFTER_IMPORT_TEXT }}</span>
+        </span>
       </toggle-switch>
       <div class="card-actions">
         <button type="submit" :class="['ui-button', 'ui-button-primary', { 'is-pending': saving && !confirming }]" :disabled="saving" :aria-busy="saving && !confirming">
@@ -277,7 +282,7 @@ export const FolderEditor = {
     }
 
     return {
-      destFolder, seasonTemplate, pattern, adRemoval, deleteAfter, saving, confirming, closeEditor,
+      destFolder, seasonTemplate, pattern, adRemoval, deleteAfter, onFreetvbox, FREETVBOX_REMOVE_AFTER_IMPORT_TEXT, saving, confirming, closeEditor,
       folderFix, folderFixNote, renaming, renameError, renameOutcome, closeRename, renameFolder, keepName,
       identity, identityRow, choosing, chooseError, closeChoosing, chooseShow, declineShow, candidateMetaOf, artFallbackStyle,
       removeOutcome, save, remove, statusText, statusKind, mediaRootPrefix, FOLDER_HINT,

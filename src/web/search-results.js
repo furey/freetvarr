@@ -3,6 +3,7 @@ import { episodeMetaParts } from './scheduled-groups.js'
 import { buildSearchIndex, searchIndex } from './search-index.js'
 import { normaliseSearchText } from './search-text.js'
 import { showKeyOf } from './show-key.js'
+import { isSingleTitleKind } from './title-kind.js'
 
 export const buildShowSearch = ({ keyOf, shows = [], series = [], curated = [], aliases = [] }) => buildSearchIndex({
   entries: showEntriesOf({ keyOf, shows, series }),
@@ -16,6 +17,7 @@ export const searchShowsOf = ({ index, query, limit = MAX_SHOW_RESULTS }) => sea
     title: entry.title,
     meta: [matchNoteOf({ reason, matchedName, query }), showMetaOf(entry)].filter(Boolean).join(' · '),
     reason,
+    isSingle: isSingleTitleKind(entry.kind),
   }))
 
 export const guideRowsOf = ({ results = [], query, whenOf, stateTextOf = () => '' }) => {

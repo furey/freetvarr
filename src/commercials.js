@@ -397,10 +397,12 @@ export const computeScanPercent = ({ elapsedMs, expectedScanMs }) => {
 export const resolveComskipIni = ({ configIniExists }) =>
   configIniExists ? CONFIG_COMSKIP_INI : DEFAULT_COMSKIP_INI
 
-export const shouldQueueAutoDelete = ({ show, adResult }) => {
-  if (INTERRUPTED_CUT_STATUSES.includes(adResult?.status)) return false
+export const shouldQueueAutoDelete = ({ show, adResult, adRemovalEnabled, isNewImport = false }) => {
+  const status = adResult?.status ?? null
+  if (INTERRUPTED_CUT_STATUSES.includes(status)) return false
   if (show.ad_removal !== 'cut') return true
-  return adResult?.status === 'cut' || adResult?.status === 'no_breaks'
+  if (status === null) return isNewImport && !adRemovalEnabled
+  return status === 'cut' || status === 'no_breaks'
 }
 
 const detectBreaks = async ({ filePath, workdir, recordingId }) => {

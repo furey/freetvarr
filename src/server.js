@@ -73,10 +73,17 @@ import {
   listSubscriptions,
   tvhRead,
   tvhWrite,
+  isKnownFreetvbox,
+  isOnFreetvbox,
+  reviewSavedConnection,
   verifyLogin as verifyTvheadendLogin,
   TvheadendError,
   listChannelTriplets,
 } from './tvheadend.js'
+import { freetvboxViewOf, isFreetvbox, readFreetvbox } from './freetvbox.js'
+import { isBoxStreamable, openBoxRecordingSource } from './box-recording-source.js'
+import { createPlaySourceFinder, mountRecordingPlayRoute } from './recording-play-route.js'
+import { freetvboxSetupStatus, guardedWrite, mountSetupWriteGuard, setupConnectionOf, unlessFreetvbox } from './freetvbox-setup.js'
 import {
   applyBootstrap,
   bootstrapUrlOf,
@@ -139,7 +146,7 @@ import { castableMediaHeaders } from './cast-media.js'
 import { createProgrammeTrailers, isVideoId, knownTrailerVideo, libraryTrailerProgrammesOf } from './programme-trailers.js'
 import { helmetOptions } from './security-headers.js'
 import { createGuideSourceService, createMergedFeedSwitch, mountGuideSourceRoutes } from './guide-source-routes.js'
-import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, rootSettingsProblem } from './path-check.js'
+import { checkRecordingsFolder, checkMediaRoot, checkTvhRecordingsPath, rootSettingsProblem } from './path-check.js'
 import { applyDefaultFavourites } from './default-favourites.js'
 import { countryForTimeZone } from './zone-countries.js'
 import {
@@ -165,6 +172,7 @@ import {
   getChannelAiring,
   getProgrammeSheet,
   clearGuideCache,
+  invalidateRecordingState,
   guideDayWindow,
   localMidnightMs,
   keepGuideWarm,
@@ -172,6 +180,7 @@ import {
   watchGuidePictures,
   pruneGuidePictures,
   getGuideSnapshot,
+  shownRecordingsOf,
   episodePictureOrder,
   publishStillsChange,
   pruneFrameGrabs,
@@ -199,7 +208,7 @@ import {
 } from './commercials.js'
 import { resetInterruptedRemuxes } from './remux.js'
 import { snapshotProgress } from './progress.js'
-import { getRecordingNow, onRecordingFinished, recordingImageSource } from './recording-now.js'
+import { getRecordingNow, onRecordingFinished, recordingImageSource, useShownRecordings } from './recording-now.js'
 import { CHANNEL_LOGO_WIDTHS, HERO_IMAGE_WIDTHS, heroWidthFrom, thumbnailWidthFrom } from './image-thumbnails.js'
 import {
   LIVE_ROOT,
@@ -268,7 +277,7 @@ import { mountRecordingTvhRoutes } from './recording-tvh-routes.js'
 import { showFieldErrorOf } from './show-fields.js'
 import { clearableRows, mountRecordingLogRoutes, whereInLog } from './recording-log-routes.js'
 import { recordOptionsFrom } from './recording-padding.js'
-import { recordRequestError, seriesRequestError } from './record-requests.js'
+import { recordRequestError, seriesRequestError, shownProgrammeOf } from './record-requests.js'
 import { POSTER_SHAPE, showImageShapeFrom } from './show-poster.js'
 import { artworkKindOf, MISSES_RETRIED_AFTER_MS } from './artwork-match.js'
 import { listWatchlist, mountWatchlist } from './watchlist.js'
@@ -642,8 +651,8 @@ app.get('/api/recordings', async (req, res) => {
   ])
   const rows = await refreshLibraryStates(storedRows)
   const progress = snapshotProgress(rows.map((r) => r.recording_id))
-  const sources = await playbackSourceResolver()
-  const playable = await Promise.all(rows.map(async (r) => Boolean(await sources(r))))
+  const isPlayable = await playableResolver()
+  const playable = await Promise.all(rows.map(isPlayable))
   const titleKindOf = await createRecordingTitleKinds()
   res.json({
     recordings: rows.map((r, i) => ({
@@ -869,10 +878,11 @@ app.post('/api/epg/record', epgLimiter, doubleCsrfProtection, async (req, res) =
     const result = await recordProgram({
       channelId: channel_id,
       programId: program_id,
+      shown: shownProgrammeOf(req.body),
       ...options,
       addToLibrary: add_to_library !== false,
     })
-    if (result.uuid) saveRecordingPicture({ recordingId: result.uuid, eventId: program_id }).catch(() => null)
+    if (result.uuid) saveRecordingPicture({ recordingId: result.uuid, eventId: program_id, title: req.body.title ?? null }).catch(() => null)
     res.json({ ok: true, ...result })
   } catch (err) {
     epgError(res, err, 'record')
@@ -883,7 +893,7 @@ app.post('/api/epg/cancel', epgLimiter, doubleCsrfProtection, async (req, res) =
   const { program_id } = req.body || {}
   if (program_id == null) return res.status(400).json({ error: 'program_id is required' })
   try {
-    res.json({ ok: true, ...(await cancelProgram({ programId: program_id })) })
+    res.json({ ok: true, ...(await cancelProgram({ programId: program_id, shown: shownProgrammeOf(req.body) })) })
   } catch (err) {
     epgError(res, err, 'cancel')
   }
@@ -903,6 +913,7 @@ app.post('/api/epg/record-series', epgLimiter, doubleCsrfProtection, async (req,
       seriesLink: series_link,
       channelId: channel_id,
       programId: program_id,
+      shown: shownProgrammeOf(req.body),
       anyChannel: any_channel === true,
       paused: paused === true,
       ...options,
@@ -1007,11 +1018,13 @@ app.get('/api/epg/programme', async (req, res) => {
   if (!channelId) return res.status(400).json({ error: 'channel is required' })
   if (!Number.isFinite(startMs)) return res.status(400).json({ error: 'start must be a time in milliseconds' })
   try {
-    res.json(await getProgrammeSheet({ channelId, startMs }))
+    res.json(await getProgrammeSheet({ channelId, startMs, shown: shownProgrammeOf({ ...req.query, channel_id: channelId }) }))
   } catch (err) {
     epgError(res, err, 'programme')
   }
 })
+
+useShownRecordings(shownRecordingsOf)
 
 app.get('/api/recording-now', (req, res) => sendTvheadendRead({
   res,
@@ -1029,10 +1042,23 @@ const liveSessions = createLiveSessions({
   ...liveSessionHooks(),
 })
 
+const boxRecordingSources = new Map()
+
+const closeBoxRecordingSource = (sessionId) => {
+  boxRecordingSources.get(sessionId)?.close()
+  boxRecordingSources.delete(sessionId)
+}
+
+const playbackHooks = playbackSessionHooks()
+
 const playbackSessions = createPlaybackSessions({
   maxSessions: () => liveStreams.current(),
   streamsElsewhere: () => liveSessions.labels(),
-  ...playbackSessionHooks(),
+  ...playbackHooks,
+  onEnd: (session, reason) => {
+    closeBoxRecordingSource(session.id)
+    playbackHooks.onEnd(session, reason)
+  },
 })
 usePlaybackCheck((recordingId) => playbackSessions.list().some((session) => String(session.recordingId) === String(recordingId)))
 
@@ -1202,6 +1228,13 @@ const playbackSourceResolver = async () => {
   })
 }
 
+const boxStreamingNow = () => resolveConnection().then((conn) => isFreetvbox(conn)).catch(() => false)
+
+const playableResolver = async () => {
+  const [sources, onBox] = await Promise.all([playbackSourceResolver(), boxStreamingNow()])
+  return async (row) => Boolean(await sources(row)) || (onBox && !isPlexItemId(row.recording_id) && isBoxStreamable(row))
+}
+
 const probeCache = new Map()
 
 const probeOnce = async (file) => {
@@ -1228,45 +1261,28 @@ const loadPlayableRow = (recordingId, partId) => (isPlexItemId(recordingId)
   ? plexItemPlaybackRow({ itemId: recordingId, partId })
   : db('recordings').where({ recording_id: recordingId }).first())
 
-app.post('/api/recordings/:recording_id/play', playLimiter, doubleCsrfProtection, async (req, res) => {
-  const partId = typeof req.body?.part_id === 'string' ? req.body.part_id : null
-  const row = await loadPlayableRow(req.params.recording_id, partId)
-  if (!row) return res.status(404).json({ error: 'recording not found' })
-  const file = await (await playbackSourceResolver())(row)
-  if (!file) return res.status(410).json({ error: 'The recording file is not on disk.', code: 'missing' })
-  try {
-    const probe = await probeOnce(file)
-    const duration = durationFrom(probe) ?? row.duration_s ?? null
-    const resumed = req.body?.offset == null
-    const offset = resumed
-      ? resumeStartFor({ savedSeconds: row.playback_position_s, durationSeconds: duration })
-      : startOffsetFor({ seconds: req.body.offset, duration })
-    const plan = planForFile({ probe, encoder: await liveEncoderReady })
-    const replace = typeof req.body?.replace === 'string' ? req.body.replace : null
-    const player = typeof req.body?.player === 'string' ? req.body.player.slice(0, 64) : null
-    await liveSessions.releaseHeld({ clientToken: clientTokenOf(req.body?.client_token) })
-    const session = await playbackSessions.start({
-      recordingId: row.recording_id,
-      label: recordingLabel(row),
-      file,
-      offset,
-      duration,
-      plan,
-      replace,
-      player,
-      client: req.get('user-agent') || null,
-    })
-    if (session.status === 'ended') {
-      return res.status(500).json({ error: `ffmpeg failed: ${session.reason?.detail || 'unknown error'}`, code: 'ffmpeg' })
-    }
-    const [adBreaks, source] = await Promise.all([
-      adBreaksFor(file),
-      playbackSourceFor({ file, libraryPath: ['done', 'partial'].includes(row.status) ? row.file_path : null }),
-    ])
-    res.json({ ok: true, session: playbackView(session), resumed: resumed && offset > 0, adBreaks, source })
-  } catch (err) {
-    liveError(res, err, 'play start')
-  }
+mountRecordingPlayRoute({
+  app,
+  middleware: [playLimiter, doubleCsrfProtection],
+  deps: {
+    loadRow: loadPlayableRow,
+    findSource: createPlaySourceFinder({
+      resolveLocalFile: async (row) => (await playbackSourceResolver())(row),
+      isBox: () => isKnownFreetvbox(),
+      openBox: async (row) => openBoxRecordingSource({ uuid: row.recording_id, conn: await resolveConnection() }),
+    }),
+    probeRemote: probeRecording,
+    probeLocal: probeOnce,
+    encoder: () => liveEncoderReady,
+    releaseHeld: (token) => liveSessions.releaseHeld({ clientToken: clientTokenOf(token) }),
+    startSession: (options) => playbackSessions.start(options),
+    labelOf: recordingLabel,
+    keepBoxSource: ({ sessionId, boxSource }) => boxRecordingSources.set(sessionId, boxSource),
+    closeBoxSource: closeBoxRecordingSource,
+    adBreaksFor,
+    view: playbackView,
+    onError: (res, err) => liveError(res, err, 'play start'),
+  },
 })
 
 const isInProgressRecording = async (recordingId) => {
@@ -1370,7 +1386,7 @@ mountLibraryRoutes({
   csrf: doubleCsrfProtection,
   ruleLimiter: epgLimiter,
   watchedLimiter: playPingLimiter,
-  playbackSourceResolver,
+  playbackSourceResolver: playableResolver,
   forgetLookups: (title) => Promise.all([programmeRatings.forget(title), programmeCredits.forget(title)]),
   trailersOfShow: (show) => programmeRatings.showTrailersFor(show.title, { kind: show.kind, year: show.year ?? null }),
   knownTrailersOfShow: (show) => programmeRatings.knownTrailersOf({ title: show.title, kind: show.kind, year: show.year ?? null }),
@@ -1743,8 +1759,7 @@ app.post('/api/recordings-root-test', doubleCsrfProtection, async (req, res) => 
 
 app.post('/api/tvh-recordings-path-check', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
   try {
-    const tvhStorage = await getRecordingStorage()
-    res.json({ ok: true, ...compareRecordingPaths({ configured: req.body?.path, tvhStorage }) })
+    res.json(await checkTvhRecordingsPath({ configured: req.body?.path, readStorage: getRecordingStorage, onFreetvbox }))
   } catch (err) {
     const status = err instanceof TvheadendError ? 502 : 500
     res.status(status).json({ ok: false, error: err.message })
@@ -1874,6 +1889,18 @@ app.get('/api/settings', async (req, res) => {
   })
 })
 
+const currentTvheadendLogin = async () => {
+  const { url, username } = await resolveConnection().catch(() => ({}))
+  return JSON.stringify([url || '', username || ''])
+}
+
+const applySavedLogin = async ({ loginBefore, password }) => {
+  const isNewLogin = Boolean(password) || await currentTvheadendLogin() !== loginBefore
+  if (!isNewLogin) return
+  await reviewSavedConnection().catch(() => null)
+  invalidateRecordingState()
+}
+
 app.post('/api/settings', doubleCsrfProtection, async (req, res) => {
   const body = req.body || {}
   const refusal = settingsSaveRefusalOf(body)
@@ -1887,7 +1914,9 @@ app.post('/api/settings', doubleCsrfProtection, async (req, res) => {
     if (value === undefined) return
     await setSetting(key, trim ? String(value).trim() : String(value))
   }
+  const loginBefore = await currentTvheadendLogin()
   const cleared = await saveTvheadendConnection({ body })
+  await applySavedLogin({ loginBefore, password: body.tvh_password })
   await writeString('recordings_root', body.recordings_root, { trim: true })
   await writeString('tvh_recordings_path', body.tvh_recordings_path, { trim: true })
   cleared.push(...(await savePlexConnection({ body })))
@@ -1957,9 +1986,30 @@ const currentRootSettings = async () => ({
   tvh_recordings_path: await getTvhRecordingsPath(),
 })
 
+const settledBox = (conn) => isOnFreetvbox(conn)
+
+mountSetupWriteGuard({
+  app,
+  isBox: settledBox,
+  connectionOf: setupConnectionOf({ resolveConnection, bootstrapUrlOf: (raw) => bootstrapUrlFrom(raw) }),
+})
+
+const setupWrite = guardedWrite({ write: tvhWrite, isBox: settledBox, resolveConnection: () => resolveConnection() })
+
+app.get('/api/freetvbox', setupCheckLimiter, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
+  const url = await bootstrapUrlFrom(req.query.url)
+  if (!url) return res.json({ box: false, state: 'absent' })
+  const conn = await resolveConnection({ url }).catch(() => ({ url, username: '', password: '' }))
+  res.json(freetvboxViewOf(await readFreetvbox(conn, { fresh: req.query.fresh === '1' })))
+})
+
 app.post('/api/tvh-test', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
   try {
-    const result = await testTvheadendConnection(tvhTestRequestOf(req.body))
+    const request = tvhTestRequestOf(req.body)
+    const loginBefore = await currentTvheadendLogin()
+    const result = await testTvheadendConnection(request)
+    if (request.persist) await applySavedLogin({ loginBefore, password: request.password })
     res.json(result)
   } catch (err) {
     const stage = err instanceof TvheadendError ? err.stage : 'unknown'
@@ -1977,7 +2027,7 @@ app.post('/api/tvh-detect', setupCheckLimiter, doubleCsrfProtection, async (req,
 
 const bootstrapLimiter = createRateLimiter({ limit: 10 })
 
-const bootstrapHttp = { get: tvhRead, post: tvhWrite, verifyLogin: verifyTvheadendLogin }
+const bootstrapHttp = { get: tvhRead, post: setupWrite, verifyLogin: verifyTvheadendLogin }
 let bootstrapRun = null
 
 const bootstrapUrlFrom = async (raw) => bootstrapUrlOf(raw ?? (await getSetting('tvh_url')))
@@ -2008,6 +2058,9 @@ app.post('/api/tvh-bootstrap/status', doubleCsrfProtection, bootstrapStatusLimit
   const url = await bootstrapUrlFrom(req.body?.url)
   if (!url) return res.status(400).json({ ok: false, error: 'Enter the TVHeadend URL first, like http://192.168.1.10:9981.' })
   const suggestedPrefixes = suggestLanPrefixes()
+  if (await settledBox(await resolveConnection({ url }))) {
+    return res.json({ ok: true, url, fresh: false, freetvbox: true, reason: 'freetvbox', accessEntries: [], suggestedPrefixes, steps: [], undoAvailable: false })
+  }
   try {
     const status = await detectFreshInstance({ http: bootstrapHttp, url })
     res.json({
@@ -2151,7 +2204,14 @@ const bootstrapFailure = ({ failedStep, code, rolledBack, error: raw }) => {
   return messages[failedStep] || { error, next: 'Try again.' }
 }
 
-const setupHttp = { get: tvhRead, post: tvhWrite }
+const setupHttp = { get: tvhRead, post: setupWrite }
+
+const onFreetvbox = () => isKnownFreetvbox().catch(() => false)
+
+const freetvboxStatus = async () => {
+  const grid = await tvhRead('channel/grid', { limit: 1 }).catch(() => null)
+  return freetvboxSetupStatus({ channels: Number(grid?.total ?? grid?.entries?.length ?? 0) })
+}
 let setupRun = null
 
 const readChannelSetup = async () => {
@@ -2166,6 +2226,7 @@ const readChannelSetup = async () => {
 
 app.get('/api/tvh-setup/status', bootstrapStatusLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
+  if (await onFreetvbox()) return res.json(await freetvboxStatus())
   try {
     const { conn, inspection, transmitters, suggestion } = await readChannelSetup()
     res.json({
@@ -2393,6 +2454,7 @@ const guideSourceService = createGuideSourceService({
   suggestions: () => suggestionsOf({ country: countryForTimeZone(currentTimeZone()), timeZone: currentTimeZone() }),
   broadcastGuide: async () => broadcastGuideHealthOf({ guide: await getGuideSnapshot() }),
   inspect: async () => inspectGuide({ http: setupHttp, conn: await resolveConnection() }),
+  onFreetvbox,
   feedUrl: async () => ownGuideFeedUrl(await resolveConnection()),
   isFeedUrl: isGuideFeedUrl,
   rollbackRepoint,
@@ -2512,6 +2574,7 @@ const withGuideSource = async (inspection) => {
 
 app.get('/api/tvh-guide/status', bootstrapStatusLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
+  if (await onFreetvbox()) return res.json(await freetvboxStatus())
   try {
     const inspection = await withGuideSource(await inspectGuide({ http: setupHttp, conn: await resolveConnection() }))
     res.json({ ok: true, suggestion: suggestGuide({ inspection, timeZone: currentTimeZone() }), job: guideRun })
@@ -2556,6 +2619,7 @@ app.post('/api/tvh-guide/apply', bootstrapLimiter, doubleCsrfProtection, async (
 
 app.get('/api/tvh-guide/links', bootstrapStatusLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
+  if (await onFreetvbox()) return res.json({ ok: true, freetvbox: true, ready: false, channels: [], options: [] })
   try {
     const links = await readGuideLinks({ http: setupHttp, conn: await resolveConnection() })
     res.json({ ok: true, ready: links.options.length > 0, ...links })
@@ -2767,7 +2831,7 @@ const server = app.listen(PORT, async () => {
   watchGuidePictures()
   await fs.mkdir(GUIDE_DIR, { recursive: true }).catch((err) => console.warn(`[guide-merge] cannot make ${GUIDE_DIR}: ${err.message}`))
   guideMerge.start()
-  guideSourceService.recover()
+  unlessFreetvbox({ isBox: settledBox, resolveConnection: () => resolveConnection(), run: () => guideSourceService.recover() })
     .then((run) => { if (run) console.warn(`[guide-sources] put back the guide change that a restart stopped: ${run.result.error}`) })
     .catch((err) => console.warn(`[guide-sources] could not check for a stopped guide change: ${err.message}`))
   homeHero.start()

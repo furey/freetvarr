@@ -186,7 +186,7 @@ export const ForYouOverlays = {
           </li>
         </ul>
         <p v-if="signals.length" class="for-you-why-signals">{{ signals.join(' · ') }}</p>
-        <p class="for-you-why-note">Based on viewing on this box only. Your history never leaves it.</p>
+        <p class="for-you-why-note">Based on viewing on this box only.</p>
       </div>
       <template v-if="whyItem" #footer>
         <button type="button" class="ui-button ui-button-block for-you-why-action" @click="ctl.choose('not-interested', whyItem)">

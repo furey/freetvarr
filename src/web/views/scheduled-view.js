@@ -443,7 +443,7 @@ export const ScheduledView = {
 
     const skipEpisode = async (row) => {
       const raw = rawByProgramId.value.get(String(row.programId))
-      await api('POST', '/api/epg/cancel', { program_id: row.programId })
+      await api('POST', '/api/epg/cancel', { program_id: row.programId, channel_id: row.channelId, ...row.shown })
       if (raw) localSkipped.value = new Map(localSkipped.value).set(String(row.programId), raw)
     }
 
@@ -452,6 +452,7 @@ export const ScheduledView = {
         channel_id: row.channelId,
         program_id: row.programId,
         epg_program_id: row.programId,
+        ...row.shown,
       })
       const next = new Map(localSkipped.value)
       next.delete(String(row.programId))

@@ -40,7 +40,10 @@
     "npm": "11.15.0"
   },
   "overrides": {
-    "qs": "^6.15.2"
+    "qs": "^6.15.2",
+    "eslint": {
+      "minimatch": "^11.0.8"
+    }
   },
   "scripts": {
     "setup": "npm ci --ignore-scripts && npm run rebuild:natives && npm audit signatures",
@@ -59,7 +62,7 @@
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.1",
-    "axios": "^1.7.2",
+    "axios": "^1.22.0",
     "better-sqlite3": "12.11.1",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",

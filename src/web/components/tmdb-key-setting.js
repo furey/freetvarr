@@ -1,5 +1,6 @@
 import { ref, watch, onMounted } from '/vendor/vue.esm-browser.prod.js'
 import { api } from '/shared/api.js'
+import { holdCheck } from '/pending.js'
 import { saveOnEnterOf } from '/tmdb-key-field.js'
 
 export const TmdbKeySetting = {
@@ -11,18 +12,16 @@ export const TmdbKeySetting = {
           <label class="field-label" for="settings-tmdb-key">TMDB API key (optional)</label>
           <div class="field-action">
             <div class="field-action-controls">
-              <input v-no-autofill id="settings-tmdb-key" type="password" :class="['field-input', { 'is-invalid': statusText && statusKind === 'err' }]" v-model="typedKey"
+              <input v-no-autofill id="settings-tmdb-key" type="password" :class="['field-input', { 'is-invalid': statusText && statusKind === 'err' && busy !== 'test' }]" v-model="typedKey"
                 @keydown.enter.prevent="saveOnEnterOf({ typedKey, busy }) && saveKey()"
                 :placeholder="keySet ? '••••• (stored)' : 'Paste an API key or read access token'" autocomplete="off" spellcheck="false" />
-              <button type="button" :class="['ui-button', { 'is-pending': busy === 'test' }]" :disabled="busy || (!typedKey && !keySet)" @click="testKey">
-                <template v-if="busy === 'test'"><span class="spinner" aria-hidden="true"></span> Testing…</template><template v-else><pulse-icon /> Test key</template>
-              </button>
+              <check-button class="ui-button" :checking="busy === 'test'" :disabled="Boolean(busy) || (!typedKey && !keySet)" @click="testKey"><pulse-icon /> Test key</check-button>
             </div>
           </div>
-          <p v-if="statusText" :class="['status-readout', 'field-status', statusKind]" role="status">{{ statusText }}</p>
+          <check-status :class="['status-readout', 'field-status', statusKind]" :text="statusText" :checking="busy === 'test'" />
           <p class="settings-hint">
             Adds film posters, film ratings, and reviews from TMDB. TMDB pictures replace the Wikipedia ones. The key is free:
-            <a href="https://furey.github.io/freetvarr/guide/tv-guide#tmdb-key" target="_blank" rel="noopener noreferrer">How to get a TMDB key</a> shows what to enter in TMDB's form.
+            <a href="https://furey.github.io/freetvarr/guide/film-tv-info#tmdb-key" target="_blank" rel="noopener noreferrer">How to get a TMDB key</a> shows what to enter in TMDB's form.
             Paste either the API key or the API read access token; both work. The key stays on this server.
           </p>
           <div class="field-action-more">
@@ -55,7 +54,7 @@ export const TmdbKeySetting = {
 
     const runAs = async (action, task) => {
       busy.value = action
-      report('', 'info')
+      if (action !== 'test') report('', 'info')
       try {
         await task()
       } catch (err) {
@@ -66,7 +65,7 @@ export const TmdbKeySetting = {
     }
 
     const testKey = () => runAs('test', async () => {
-      const result = await api('POST', '/api/artwork/tmdb/test', typedKey.value ? { key: typedKey.value } : {})
+      const result = await holdCheck(() => api('POST', '/api/artwork/tmdb/test', typedKey.value ? { key: typedKey.value } : {}))
       report(result.message, result.ok ? 'ok' : 'err')
     })
 

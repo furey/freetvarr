@@ -1,6 +1,7 @@
 import os from 'os'
 import net from 'net'
 import crypto from 'crypto'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export const detectFreshInstance = async ({ http, url }) => {
   const anonymous = anonymousConnection(url)
@@ -23,7 +24,7 @@ export const bootstrapUrlOf = (raw) => {
   if (!/^https?:\/\/[^\s/?#]+/i.test(text) || /[?#\s]/.test(text)) return null
   const url = parsedUrlOf(text)
   if (!url || url.username || url.password) return null
-  return `${url.origin}${url.pathname}`.replace(/\/+$/, '')
+  return stripTrailingSlashes(`${url.origin}${url.pathname}`)
 }
 
 export const isFreshAccessList = ({ accessEntries, passwordEntries }) =>

@@ -14,6 +14,7 @@ import { ActionConfirm } from '/components/library-menus.js'
 import { api } from '/shared/api.js'
 import { fmtClockTz } from '/shared/time.js'
 import { usePacedJob, SETUP_POLL_MS, SetupRunList } from '/views/welcome-shared.js'
+import { FREETVBOX_CHANNELS_TEXT, isHandledByBox } from '/freetvbox-text.js'
 
 const holdMusicAudioContext = audioContextOnce(window)
 
@@ -27,7 +28,7 @@ export const ChannelSetupStep = {
   components: { SetupRunList, ActionConfirm },
   template: `
     <div class="setup-body">
-      <p v-if="!actionInBar" class="setup-hint">{{ intro }}</p>
+      <p v-if="!actionInBar" :class="['setup-hint', { 'is-balanced': handledByBox }]">{{ intro }}</p>
       <setup-run-list v-if="loading && !status" :steps="LOOKING_STEPS" />
 
       <div v-else-if="loadError" class="setup-block">
@@ -71,6 +72,8 @@ export const ChannelSetupStep = {
             <button type="button" class="setup-quiet-link" @click="restart">Try again</button>
           </div>
         </template>
+
+        <div v-else-if="handledByBox" class="setup-block"></div>
 
         <div v-else-if="state === 'no-tuner'" class="setup-block">
           <setup-run-list v-if="addressSaved" :steps="[{ id: 'address', label: 'Look for the tuner at ' + addressSaved, status: 'running' }]" />
@@ -223,8 +226,9 @@ export const ChannelSetupStep = {
     const recordingNow = computed(() => recordingWarning(status.value?.recordingNow || []))
     const doneText = computed(() => channelsAddedText(result.value))
     const favouritesText = computed(() => defaultFavouritesText(result.value))
+    const handledByBox = computed(() => isHandledByBox(status.value?.suggestion))
     const actionShown = computed(() => {
-      if (!status.value || loadError.value || showSteps.value) return false
+      if (!status.value || loadError.value || showSteps.value || handledByBox.value) return false
       if (state.value === 'no-tuner') return addressOpen.value
       return state.value !== 'unsupported-tuner' && (state.value !== 'has-channels' || editing.value)
     })
@@ -261,9 +265,10 @@ export const ChannelSetupStep = {
     ].filter(Boolean).join(' '))
     const favourites = computed(() => (result.value?.ok && result.value.favourites || []).map((f) => f.name))
 
-    watch([running, starting, channelCount, actionShown, actionLabel, actionDisabled, intro, favourites], () => {
+    watch([running, starting, channelCount, actionShown, actionLabel, actionDisabled, intro, favourites, handledByBox], () => {
       emit('state', {
         busy: running.value || starting.value,
+        handledByBox: handledByBox.value,
         channels: channelCount.value,
         actionShown: actionShown.value,
         action: actionShown.value ? { label: actionLabel.value, disabled: actionDisabled.value } : null,
@@ -461,7 +466,7 @@ export const ChannelSetupStep = {
       dockerVm, savedAddress, tunerAddress, hostAddress, hostGuessed, addressOpen,
       savingAddress, addressError, addressSaved,
       refresh, apply, restart, saveAddress, toggleTuner, runAction, scanRequest, actionLabel, actionDisabled,
-      running, musicAudible, musicToggleLabel, toggleMusic, LOOKING_STEPS, intro, transmitterHint,
+      running, musicAudible, musicToggleLabel, toggleMusic, LOOKING_STEPS, intro, transmitterHint, handledByBox,
     }
   },
 }
@@ -489,6 +494,7 @@ const defaultFavouritesText = (result) => {
 }
 
 const channelIntro = ({ loading, loadError, state, editing, running, result, channels, scanningWhat, doneText }) => {
+  if (isHandledByBox({ state })) return FREETVBOX_CHANNELS_TEXT
   if (loading) return 'Freetvarr checks your tuner first.'
   if (loadError) return 'Freetvarr could not read the tuner settings from TVHeadend.'
   if (running) return `Scanning${scanningWhat ? ` ${scanningWhat}` : ''}. This takes a few minutes; you can leave this page open.`

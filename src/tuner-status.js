@@ -116,6 +116,7 @@ export const mountTunerStatus = ({ app, streams, onTunerCount = () => {}, onErro
 }
 
 const describeTuned = ({ input, inputs, subscriptions }) => {
+  if (input.tv) return { name: input.input, inUseBy: 'tv', label: TV_LABEL }
   const holders = subscriptionsOnInput({ input, inputs, subscriptions })
   const recording = holders.find((s) => DVR_TITLE.test(s.title))
   if (recording) {
@@ -128,3 +129,4 @@ const describeTuned = ({ input, inputs, subscriptions }) => {
 const COSTS = { shared: 'no-extra-tuner', idle: 'free-tuner', iptv: 'no-tuner-needed' }
 const DVR_TITLE = /^DVR:\s*/
 const GUIDE_GRABBER = 'epggrab'
+const TV_LABEL = 'Watching on the TV'

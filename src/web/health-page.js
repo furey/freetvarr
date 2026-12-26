@@ -36,6 +36,10 @@ export const workingSummaryOf = (checks = []) => {
   return skipped ? `${working} · ${skipped} skipped` : working
 }
 
+export const checkTitleOf = ({ group, title = '' }) => (group === 'tvheadend' && !PRODUCT_NAMES.some((name) => title.includes(name))
+  ? `TVHeadend ${title.charAt(0).toLowerCase()}${title.slice(1)}`
+  : title)
+
 export const checkedAgoText = ({ ranAtMs, nowMs }) => {
   if (!Number.isFinite(ranAtMs)) return ''
   const minutes = Math.floor((nowMs - ranAtMs) / 60_000)
@@ -72,6 +76,8 @@ export const driveLabelOf = ({ key, count }) => {
   if (count === 1) return 'Recordings drive'
   return key === 'media' ? 'TV library drive' : 'Recordings drive'
 }
+
+const PRODUCT_NAMES = ['TVHeadend', 'Freetvbox']
 
 const PROBLEM_STATUSES = ['fail', 'warn']
 

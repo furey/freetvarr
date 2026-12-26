@@ -7,6 +7,7 @@ import { startLoopback } from './capture-loopback.mjs'
 
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 const { MIST_FRAG, MIST_VERT } = await import(`${REPO_ROOT}docs/.vitepress/theme/mist-shader.js`)
+const { reuseTheBoxSvg } = await import(`${REPO_ROOT}scripts/build-illustrations.mjs`)
 const FREETVARR_URL = (process.env.FREETVARR_URL || 'http://localhost:3733').replace(/\/$/, '')
 
 const DOCS_URL = 'furey.github.io/freetvarr'
@@ -50,12 +51,12 @@ const cards = [
     height: 630,
     out: 'docs/public/social/leaving-fetch.png',
     wordmark: 'small',
-    eyebrow: 'A step-by-step guide',
-    headline: 'Leaving<br><em>Fetch&nbsp;TV?</em>',
-    headlineSize: 104,
-    tagline: 'Keep recording free-to-air TV and watching it on your TV.',
+    eyebrow: 'Leaving Fetch TV?',
+    headline: 'Don’t throw<br>it&nbsp;away.<br><em>Reuse&nbsp;it.</em>',
+    headlineSize: 86,
+    tagline: 'Free software keeps a Fetch Mighty recording.',
     url: `${DOCS_URL}/guide/leaving-fetch`,
-    drawing: 'leaving-fetch'
+    drawing: reuseTheBoxSvg()
   }
 ]
 
@@ -179,16 +180,13 @@ const drawMist = ({ mist, vert, frag }) => {
 
 const loadAssets = async () => {
   const fontDir = `${REPO_ROOT}docs/.vitepress/theme/fonts`
-  const drawingDir = `${REPO_ROOT}scripts/social`
-  const [figtree, mono, leavingFetch] = await Promise.all([
+  const [figtree, mono] = await Promise.all([
     readFile(`${fontDir}/figtree-latin-variable.woff2`),
-    readFile(`${fontDir}/geist-mono-latin-500-normal.woff2`),
-    readFile(`${drawingDir}/leaving-fetch.svg`, 'utf8')
+    readFile(`${fontDir}/geist-mono-latin-500-normal.woff2`)
   ])
   return {
     figtree: figtree.toString('base64'),
-    mono: mono.toString('base64'),
-    drawings: { 'leaving-fetch': leavingFetch }
+    mono: mono.toString('base64')
   }
 }
 
@@ -346,7 +344,7 @@ ${baseCss(card)}
   left: 80px;
   top: 0;
   bottom: 96px;
-  width: 560px;
+  width: 480px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -370,6 +368,7 @@ h1 em { font-style: normal; color: #3ba4ff; }
 .tagline {
   margin-top: 28px;
   color: #a9b4be;
+  text-wrap: balance;
   font-size: 30px;
   font-weight: 400;
   line-height: 1.45;
@@ -387,9 +386,9 @@ h1 em { font-style: normal; color: #3ba4ff; }
 .drawing {
   position: absolute;
   right: 56px;
-  top: ${(card.height - 96) / 2 - 116}px;
-  width: 464px;
-  height: 232px;
+  top: 58px;
+  width: 560px;
+  height: 425px;
 }
 .drawing svg { display: block; width: 100%; height: 100%; }
 </style>
@@ -397,7 +396,7 @@ h1 em { font-style: normal; color: #3ba4ff; }
 <body>
   ${mistHtml(card)}
   <div class="copy">${drawingCopyHtml(card)}</div>
-  <div class="drawing">${assets.drawings[card.drawing]}</div>
+  <div class="drawing">${card.drawing}</div>
   <div class="footer">${wordmarkHtml('small')}<span class="url">${card.url}</span></div>
 </body>
 </html>`

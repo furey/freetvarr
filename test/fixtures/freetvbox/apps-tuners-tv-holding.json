@@ -1,0 +1,527 @@
+{
+  "product": "freetvboxd",
+  "api": 1,
+  "version": "0.64.0",
+  "network": "Freetvbox",
+  "tunerCount": 4,
+  "languages": [
+    "eng"
+  ],
+  "tuners": [
+    {
+      "tuner": 1,
+      "state": "tv",
+      "mux": "226.500 MHz",
+      "frequency": 226500000,
+      "holders": [
+        {
+          "kind": "tv"
+        }
+      ]
+    },
+    {
+      "tuner": 2,
+      "state": "tvheadend",
+      "mux": "191.500 MHz",
+      "frequency": 191500000,
+      "holders": [
+        {
+          "kind": "recording",
+          "title": "DVR: Bull",
+          "channel": "9HD Sydney",
+          "channelUuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a406",
+          "weight": 500
+        }
+      ]
+    },
+    {
+      "tuner": 3,
+      "state": "idle",
+      "mux": null,
+      "frequency": null,
+      "holders": []
+    },
+    {
+      "tuner": 4,
+      "state": "idle",
+      "mux": null,
+      "frequency": null,
+      "holders": []
+    }
+  ],
+  "services": [
+    {
+      "uuid": "c1a7e0b25d3f4a6e9b8c7d6e5f4a3b21",
+      "channelUuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a401",
+      "mux": "177.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 1,
+      "hd": false,
+      "radio": false,
+      "onid": 4115,
+      "tsid": 1282,
+      "sid": 1360,
+      "streams": [
+        {
+          "pid": 577,
+          "type": "MPEG2VIDEO",
+          "language": "",
+          "audioType": null,
+          "height": 576
+        },
+        {
+          "pid": 579,
+          "type": "MPEG2AUDIO",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 580,
+          "type": "AAC-LATM",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 528,
+          "type": "TELETEXT",
+          "language": "",
+          "audioType": null
+        },
+        {
+          "pid": 8993,
+          "type": "TEXTSUB",
+          "language": "eng",
+          "audioType": null
+        }
+      ]
+    },
+    {
+      "uuid": "c1a7e0b25d3f4a6e9b8c7d6e5f4a3b22",
+      "channelUuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a402",
+      "mux": "177.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 25,
+      "hd": true,
+      "radio": false,
+      "onid": 4115,
+      "tsid": 1282,
+      "sid": 1361,
+      "streams": [
+        {
+          "pid": 1345,
+          "type": "H264",
+          "language": "",
+          "audioType": null,
+          "height": 1080
+        },
+        {
+          "pid": 1346,
+          "type": "AC3",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 528,
+          "type": "TELETEXT",
+          "language": "",
+          "audioType": null
+        },
+        {
+          "pid": 8993,
+          "type": "TEXTSUB",
+          "language": "eng",
+          "audioType": null
+        }
+      ]
+    },
+    {
+      "uuid": "c1a7e0b25d3f4a6e9b8c7d6e5f4a3b23",
+      "channelUuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a403",
+      "mux": "177.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 1,
+      "hd": false,
+      "radio": false,
+      "onid": 4115,
+      "tsid": 1282,
+      "sid": 1362,
+      "streams": [
+        {
+          "pid": 545,
+          "type": "MPEG2VIDEO",
+          "language": "",
+          "audioType": null,
+          "height": 576
+        },
+        {
+          "pid": 546,
+          "type": "MPEG2AUDIO",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 548,
+          "type": "TELETEXT",
+          "language": "",
+          "audioType": null
+        },
+        {
+          "pid": 8993,
+          "type": "TEXTSUB",
+          "language": "eng",
+          "audioType": null
+        }
+      ]
+    },
+    {
+      "uuid": "d2b8f1c36e4a5b7fac9d8e7f6a5b4c31",
+      "channelUuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a405",
+      "mux": "184.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 25,
+      "hd": true,
+      "radio": false,
+      "onid": 4113,
+      "tsid": 833,
+      "sid": 785,
+      "streams": [
+        {
+          "pid": 102,
+          "type": "H264",
+          "language": "",
+          "audioType": null,
+          "height": 1080
+        },
+        {
+          "pid": 103,
+          "type": "MPEG2AUDIO",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 104,
+          "type": "AAC-LATM",
+          "language": "eng",
+          "audioType": 3
+        },
+        {
+          "pid": 43,
+          "type": "TELETEXT",
+          "language": "",
+          "audioType": null
+        },
+        {
+          "pid": 8993,
+          "type": "TEXTSUB",
+          "language": "eng",
+          "audioType": null
+        }
+      ]
+    },
+    {
+      "uuid": "e3c9a2d47f5b6c8abd0e9f8a7b6c5d41",
+      "channelUuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a406",
+      "mux": "191.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 25,
+      "hd": true,
+      "radio": false,
+      "onid": 4114,
+      "tsid": 1056,
+      "sid": 1072,
+      "streams": [
+        {
+          "pid": 513,
+          "type": "H264",
+          "language": "",
+          "audioType": null,
+          "height": 1080
+        },
+        {
+          "pid": 650,
+          "type": "AC3",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 577,
+          "type": "TELETEXT",
+          "language": "",
+          "audioType": null
+        },
+        {
+          "pid": 8993,
+          "type": "TEXTSUB",
+          "language": "eng",
+          "audioType": null
+        }
+      ]
+    },
+    {
+      "uuid": "e3c9a2d47f5b6c8abd0e9f8a7b6c5d42",
+      "channelUuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a407",
+      "mux": "191.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 1,
+      "hd": false,
+      "radio": false,
+      "onid": 4114,
+      "tsid": 1056,
+      "sid": 1073,
+      "streams": [
+        {
+          "pid": 514,
+          "type": "MPEG2VIDEO",
+          "language": "",
+          "audioType": null,
+          "height": 576
+        },
+        {
+          "pid": 651,
+          "type": "MPEG2AUDIO",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 578,
+          "type": "TELETEXT",
+          "language": "",
+          "audioType": null
+        },
+        {
+          "pid": 8993,
+          "type": "TEXTSUB",
+          "language": "eng",
+          "audioType": null
+        }
+      ]
+    },
+    {
+      "uuid": "f4dab3e58a6c7d9bce1f0a9b8c7d6e51",
+      "channelUuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a408",
+      "mux": "219.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 25,
+      "hd": true,
+      "radio": false,
+      "onid": 4116,
+      "tsid": 1538,
+      "sid": 1589,
+      "streams": [
+        {
+          "pid": 1601,
+          "type": "H264",
+          "language": "",
+          "audioType": null,
+          "height": 1080
+        },
+        {
+          "pid": 1602,
+          "type": "AC3",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 1603,
+          "type": "TELETEXT",
+          "language": "",
+          "audioType": null
+        },
+        {
+          "pid": 8993,
+          "type": "TEXTSUB",
+          "language": "eng",
+          "audioType": null
+        }
+      ]
+    },
+    {
+      "uuid": "a6bcec2a4a00293298c7aaf4e6be4112",
+      "channelUuid": "18db20efd53b5415a09ab490aa478440",
+      "mux": "226.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 1,
+      "hd": false,
+      "radio": false,
+      "onid": 4112,
+      "tsid": 545,
+      "sid": 545,
+      "streams": [
+        {
+          "pid": 512,
+          "type": "MPEG2VIDEO",
+          "language": "",
+          "audioType": null,
+          "height": 576
+        },
+        {
+          "pid": 650,
+          "type": "MPEG2AUDIO",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 651,
+          "type": "MPEG2AUDIO",
+          "language": "aus",
+          "audioType": 3
+        },
+        {
+          "pid": 576,
+          "type": "TELETEXT",
+          "language": "",
+          "audioType": null
+        },
+        {
+          "pid": 8993,
+          "type": "TEXTSUB",
+          "language": "eng",
+          "audioType": null
+        }
+      ]
+    },
+    {
+      "uuid": "0b7d9e1f2a3c4d5e6f708192a3b4c5d6",
+      "channelUuid": "5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1",
+      "mux": "226.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 25,
+      "hd": true,
+      "radio": false,
+      "onid": 4112,
+      "tsid": 545,
+      "sid": 548,
+      "streams": [
+        {
+          "pid": 2320,
+          "type": "H264",
+          "language": "",
+          "audioType": null,
+          "height": 1080
+        },
+        {
+          "pid": 2321,
+          "type": "MPEG2AUDIO",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 2322,
+          "type": "AAC-LATM",
+          "language": "aus",
+          "audioType": 3
+        },
+        {
+          "pid": 2325,
+          "type": "TELETEXT",
+          "language": "",
+          "audioType": null
+        },
+        {
+          "pid": 8993,
+          "type": "TEXTSUB",
+          "language": "eng",
+          "audioType": null
+        }
+      ]
+    },
+    {
+      "uuid": "9bfd8412369ab0fb26c7c2c54828b74a",
+      "channelUuid": "fa3871082e81bf2a224ece3ea047bae9",
+      "mux": "226.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 25,
+      "hd": true,
+      "radio": false,
+      "onid": 4112,
+      "tsid": 545,
+      "sid": 544,
+      "streams": [
+        {
+          "pid": 2512,
+          "type": "H264",
+          "language": "",
+          "audioType": null,
+          "height": 720
+        },
+        {
+          "pid": 2513,
+          "type": "AAC-LATM",
+          "language": "eng",
+          "audioType": 0
+        },
+        {
+          "pid": 2514,
+          "type": "TELETEXT",
+          "language": "",
+          "audioType": null
+        },
+        {
+          "pid": 8993,
+          "type": "TEXTSUB",
+          "language": "eng",
+          "audioType": null
+        }
+      ]
+    },
+    {
+      "uuid": "1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
+      "channelUuid": "2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f70",
+      "mux": "226.500 MHz",
+      "network": "Freetvbox",
+      "enabled": true,
+      "serviceType": 2,
+      "hd": false,
+      "radio": true,
+      "onid": 4112,
+      "tsid": 545,
+      "sid": 560,
+      "streams": [
+        {
+          "pid": 2900,
+          "type": "MPEG2AUDIO",
+          "language": "eng",
+          "audioType": 0
+        }
+      ]
+    },
+    {
+      "uuid": "8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5",
+      "channelUuid": "9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6",
+      "mux": "199.500 MHz",
+      "network": "My IPTV",
+      "enabled": true,
+      "serviceType": 1,
+      "hd": false,
+      "radio": false,
+      "onid": 65281,
+      "tsid": 1,
+      "sid": 1,
+      "streams": [
+        {
+          "pid": 256,
+          "type": "H264",
+          "language": "",
+          "audioType": null,
+          "height": 720
+        },
+        {
+          "pid": 257,
+          "type": "AAC",
+          "language": "eng",
+          "audioType": 0
+        }
+      ]
+    }
+  ]
+}

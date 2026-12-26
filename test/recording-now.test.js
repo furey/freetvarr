@@ -361,3 +361,11 @@ test('getRecordingNow: a finished recording stays in finishing until its row exi
   assert.deepEqual(imported.finishing, [])
   await db('settings').where({ key: 'import_unmatched' }).delete()
 })
+
+test('describeJourney: a box-only recording shows why it is not imported instead of waiting', () => {
+  const row = { status: 'not_imported', error: 'on the Freetvbox box only; copy the file into the recordings folder to add it to the library' }
+  const journey = describeJourney({ outcome: ok, show, row, adRemovalOn: true })
+  assert.deepEqual([journey.steps[1].label, journey.steps[1].state, journey.steps[1].detail], ['Not imported', 'skipped', row.error])
+  const waiting = describeJourney({ outcome: ok, show, row: { status: 'not_imported', error: null }, adRemovalOn: true })
+  assert.equal(waiting.steps[1].detail, 'Waiting for the next sync')
+})

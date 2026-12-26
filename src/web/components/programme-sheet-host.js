@@ -16,7 +16,9 @@ import {
   stepValue,
   strengthLineOf,
 } from '/programme-sheet.js'
-import { guideChannelOf, listedProgrammeOf, seriesLinkOfProgramme, twinCoverTextOf } from '/programme-state.js'
+import { guideChannelOf, listedProgrammeOf, recordingOfProgramme, seriesLinkOfProgramme, twinCoverTextOf } from '/programme-state.js'
+import { activeByProgramIdOf } from '/live-record.js'
+import { shownProgrammeFieldsOf } from '/programme-match.js'
 import { holdAtLeast } from '/pending.js'
 import { findHdSimulcast } from '/simulcast.js'
 import { recordedMsOf, stopConfirmOf, stopRecordingOutcome } from '/stop-recording.js'
@@ -66,7 +68,7 @@ import { showKeyOf } from '/show-key.js'
 import { showImageUrlOf } from '/artwork-stamps.js'
 import { libraryNoteOf } from '/saves-to-text.js'
 import { episodeRecordingFor, stopOutcomeFor } from '/shared/recording-helpers.js'
-import { recordingNow, refreshAfterRecordingChange } from '/shared/recording-now.js'
+import { onFreetvbox, recordingNow, refreshAfterRecordingChange } from '/shared/recording-now.js'
 import { route } from '/shared/router.js'
 import { showInGuide } from '/shared/store.js'
 import { dateFormat, fmtClockTz, now, tz } from '/shared/time.js'
@@ -305,7 +307,7 @@ export const ProgrammeSheetHost = {
     })
 
     const selectedScheduled = computed(() => (selected.value
-      ? scheduledByProgramId.value.get(String(selected.value.program.program_id ?? selected.value.program.programId)) || null
+      ? recordingOfProgramme({ programme: selected.value.program, recordingsByProgramId: scheduledByProgramId.value })
       : null))
 
     const selectedTwinCover = computed(() => (selected.value ? twinCover(selected.value.program) : null))
@@ -315,17 +317,18 @@ export const ProgrammeSheetHost = {
       if (!program) return null
       if (isSeriesScheduled(program)) return String(selectedScheduled.value.seriesLinkId)
       const twin = selectedTwinCover.value?.twin
-      if (twin && isSeriesScheduled(twin)) return String(scheduledByProgramId.value.get(String(twin.program_id)).seriesLinkId)
+      if (twin && isSeriesScheduled(twin)) return String(recordingOfProgramme({ programme: twin, recordingsByProgramId: scheduledByProgramId.value }).seriesLinkId)
       return seriesLinkOfProgramme({ programme: program, seriesLinks: seriesLinkSet.value })
         || (twin && seriesLinkOfProgramme({ programme: twin, seriesLinks: seriesLinkSet.value }))
         || null
     })
 
+    const activeRecordingOf = (programme) =>
+      recordingOfProgramme({ programme, recordingsByProgramId: activeByProgramIdOf(recordingNow.value.active) })
+
     const selectedRecording = computed(() => {
       const program = selected.value?.program
-      if (!program) return null
-      const id = String(program.program_id ?? program.programId)
-      return recordingNow.value.active.find((r) => !r.failed && String(r.programId) === id) || selectedScheduled.value
+      return program ? activeRecordingOf(program) || selectedScheduled.value : null
     })
 
     const selectedState = computed(() => (selected.value ? cellState(selected.value.program) : ''))
@@ -350,7 +353,7 @@ export const ProgrammeSheetHost = {
     })
 
     const selectedRepeat = computed(() => (selected.value
-      ? repeatByProgramId.value.get(String(selected.value.program.program_id ?? selected.value.program.programId)) || null
+      ? recordingOfProgramme({ programme: selected.value.program, recordingsByProgramId: repeatByProgramId.value })
       : null))
 
     const selectedRepeatNotice = computed(() => (selectedState.value === 'repeat'
@@ -368,6 +371,7 @@ export const ProgrammeSheetHost = {
       const text = stopRecordingOutcome({
         recordedMs: recordedMsOf({ recordingSince: recording?.recordingSince, nowMs: now.value.getTime() }),
         addsToLibrary: selectedScheduled.value?.libraryChoice !== 'exclude',
+        onFreetvbox: onFreetvbox.value,
       })
       return isSeriesScheduled(selected.value.program) ? `${text} The series keeps recording future episodes.` : text
     }
@@ -525,8 +529,7 @@ export const ProgrammeSheetHost = {
     const fromStartRecording = computed(() => {
       const program = selected.value?.program
       if (!program) return null
-      const id = String(program.program_id ?? program.programId)
-      const recording = recordingNow.value.active.find((r) => !r.failed && String(r.programId) === id)
+      const recording = activeRecordingOf(program)
       if (!recording?.canPlayFromStart || !recording.dvrUuid) return null
       return live.open && live.fromStart?.dvrUuid === recording.dvrUuid ? null : recording
     })
@@ -645,7 +648,7 @@ export const ProgrammeSheetHost = {
 
     const loadContextFor = async (request) => {
       const [sheet] = await Promise.all([
-        programmeSheetFor({ channelId: request.channelId, startMs: request.programme.start }).catch(() => null),
+        programmeSheetFor({ channelId: request.channelId, programme: request.programme }).catch(() => null),
         sheetDataFor({ freshState: request.freshState }),
       ])
       return sheet
@@ -758,6 +761,12 @@ export const ProgrammeSheetHost = {
       await loadEpgState({ fresh: true })
     }
 
+    const shownFieldsOf = ({ program, channel }) => ({
+      channel_id: channel?.id ?? program.channelId ?? program.channel_id,
+      program_id: program.program_id,
+      ...shownProgrammeFieldsOf(program),
+    })
+
     const recordOneOff = () => {
       const { program, channel } = selected.value
       return runSheetAction({
@@ -765,8 +774,7 @@ export const ProgrammeSheetHost = {
         failure: 'Record failed',
         task: async (token) => {
           const result = await holdAtLeast({ task: () => api('POST', '/api/epg/record', {
-            channel_id: channel?.id ?? program.channelId,
-            program_id: program.program_id,
+            ...shownFieldsOf({ program, channel }),
             epg_program_id: program.epg_program_id,
             lead_time: leadTime.value,
             lag_time: lagTime.value,
@@ -786,8 +794,7 @@ export const ProgrammeSheetHost = {
         task: async (token) => {
           const result = await holdAtLeast({ task: () => api('POST', '/api/epg/record-series', {
             series_link: program.series_link,
-            channel_id: channel?.id ?? program.channelId,
-            program_id: program.program_id,
+            ...shownFieldsOf({ program, channel }),
             epg_program_id: program.epg_program_id,
             lead_time: leadTime.value,
             lag_time: lagTime.value,
@@ -809,12 +816,12 @@ export const ProgrammeSheetHost = {
     }
 
     const cancelSelected = () => {
-      const { program } = selected.value
+      const { program, channel } = selected.value
       return runSheetAction({
         key: 'cancel',
         failure: 'Cancel failed',
         task: async (token) => {
-          const result = await holdAtLeast({ task: () => api('POST', '/api/epg/cancel', { program_id: program.program_id }) })
+          const result = await holdAtLeast({ task: () => api('POST', '/api/epg/cancel', shownFieldsOf({ program, channel })) })
           flash({ msg: cancelledMessage({ title: program.title, result }) })
           await afterRecordingChange(token)
         },
@@ -831,7 +838,7 @@ export const ProgrammeSheetHost = {
     }
 
     const askStop = () => {
-      const { program } = selected.value
+      const { program, channel } = selected.value
       const channelLabel = selected.value.channel?.name || channelName(program.channelId)
       const seriesLabel = seriesChannelLabel()
       const addsToLibrary = selectedScheduled.value?.libraryChoice !== 'exclude'
@@ -841,10 +848,11 @@ export const ProgrammeSheetHost = {
           recordedMs: recordedMsOf({ recordingSince: selectedRecording.value?.recordingSince, nowMs: now.value.getTime() }),
           seriesChannelLabel: seriesLabel,
           addsToLibrary,
+          onFreetvbox: onFreetvbox.value,
         }),
         run: async () => ({
           title: program.title,
-          result: await api('POST', '/api/epg/cancel', { program_id: program.program_id }),
+          result: await api('POST', '/api/epg/cancel', shownFieldsOf({ program, channel })),
         }),
       }
     }

@@ -1,5 +1,6 @@
-import { ref, watch, onMounted } from '/vendor/vue.esm-browser.prod.js'
+import { ref, computed, watch, onMounted } from '/vendor/vue.esm-browser.prod.js'
 import { api } from '/shared/api.js'
+import { holdCheck } from '/pending.js'
 import { saveOnEnterOf } from '/tmdb-key-field.js'
 import { labellerStatusLineOf } from '/labeller-status.js'
 
@@ -8,7 +9,7 @@ export const LabellerKeySetting = {
     <div class="settings-group" data-setting="labeller-key">
       <div class="settings-group-head">
         <h3 class="ui-group-label">Category labeller</h3>
-        <info-button title="Category labeller" doc="guide/for-you#category-labeller">
+        <info-button title="Category labeller" doc="guide/film-tv-info#category-labeller">
           <p>Freetvarr takes the categories of a show from the first of these that has an answer:</p>
           <div class="ui-group">
             <div class="settings-row"><span class="settings-toggle-text"><strong>1. Your changes</strong><span class="settings-row-meta">Change categories on a show</span></span></div>
@@ -24,19 +25,16 @@ export const LabellerKeySetting = {
           <label class="field-label" for="settings-labeller-key">TypeSafe API key (optional)</label>
           <div class="field-action">
             <div class="field-action-controls">
-              <input v-no-autofill id="settings-labeller-key" type="password" :class="['field-input', { 'is-invalid': (statusText && statusKind === 'err') || (!statusText && saved.kind === 'err') }]" v-model="typedKey"
+              <input v-no-autofill id="settings-labeller-key" type="password" :class="['field-input', { 'is-invalid': busy !== 'test' && (statusText ? statusKind : saved.kind) === 'err' }]" v-model="typedKey"
                 @keydown.enter.prevent="saveOnEnterOf({ typedKey, busy }) && saveKey()"
                 :placeholder="keySet ? '••••• (stored)' : 'Paste a TypeSafe API key'" autocomplete="off" spellcheck="false" />
-              <button type="button" :class="['ui-button', { 'is-pending': busy === 'test' }]" :disabled="busy || (!typedKey && !keySet)" @click="testKey">
-                <template v-if="busy === 'test'"><span class="spinner" aria-hidden="true"></span> Testing…</template><template v-else><pulse-icon /> Test key</template>
-              </button>
+              <check-button class="ui-button" :checking="busy === 'test'" :disabled="Boolean(busy) || (!typedKey && !keySet)" @click="testKey"><pulse-icon /> Test key</check-button>
             </div>
           </div>
-          <p v-if="statusText" :class="['status-readout', 'field-status', statusKind]" role="status">{{ statusText }}</p>
-          <p v-else-if="saved.text" :class="['status-readout', 'field-status', saved.kind]" role="status">{{ saved.text }}<template v-if="saved.address"> <code>{{ saved.address }}</code>{{ saved.after }}</template></p>
+          <check-status rich :class="['status-readout', 'field-status', statusText ? statusKind : saved.kind]" :text="statusText || savedText" :checking="busy === 'test'" />
           <p class="settings-hint">
             Optional. With a TypeSafe key, Freetvarr uses Jev, a classification model, for more accurate show categories.
-            <a href="https://furey.github.io/freetvarr/guide/for-you#category-labeller" target="_blank" rel="noopener noreferrer">How to get a TypeSafe key</a>
+            <a href="https://furey.github.io/freetvarr/guide/film-tv-info#category-labeller" target="_blank" rel="noopener noreferrer">How to get a TypeSafe key</a>
           </p>
           <div class="field-action-more">
             <button type="button" :class="['ui-button', { 'is-pending': busy === 'save' }]" :disabled="busy || !typedKey" @click="saveKey">
@@ -59,6 +57,8 @@ export const LabellerKeySetting = {
     const statusKind = ref('info')
     const saved = ref({ text: '', kind: 'info' })
 
+    const savedText = computed(() => [saved.value.text, saved.value.address].filter(Boolean).join(' ') + (saved.value.after ?? ''))
+
     watch(keySet, (isSet) => emit('key-change', isSet))
 
     const report = (text, kind) => {
@@ -74,7 +74,7 @@ export const LabellerKeySetting = {
 
     const runAs = async (action, task) => {
       busy.value = action
-      report('', 'info')
+      if (action !== 'test') report('', 'info')
       try {
         await task()
       } catch (err) {
@@ -85,7 +85,7 @@ export const LabellerKeySetting = {
     }
 
     const testKey = () => runAs('test', async () => {
-      const result = await api('POST', '/api/labeller/test', typedKey.value ? { key: typedKey.value } : {})
+      const result = await holdCheck(() => api('POST', '/api/labeller/test', typedKey.value ? { key: typedKey.value } : {}))
       report(result.message, result.ok ? 'ok' : 'err')
       if (!typedKey.value) await refresh()
     })
@@ -105,6 +105,6 @@ export const LabellerKeySetting = {
 
     onMounted(refresh)
 
-    return { keySet, typedKey, busy, statusText, statusKind, saved, testKey, saveKey, removeKey, saveOnEnterOf }
+    return { keySet, typedKey, busy, statusText, statusKind, saved, savedText, testKey, saveKey, removeKey, saveOnEnterOf }
   },
 }

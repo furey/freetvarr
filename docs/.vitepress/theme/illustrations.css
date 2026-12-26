@@ -4,10 +4,11 @@
   --ill-k2: #26323e;
   --ill-k3: #3a4856;
   --ill-ink: #8d9aa7;
-  --ill-hi: #f2f5f7;
+  --ill-hi: #83919f;
   --ill-b: #3ba4ff;
   --ill-o: #f28c28;
   --ill-y: #f5c542;
+  --ill-w: #e9eef3;
 }
 
 html:not(.dark) .ftv-ill {
@@ -18,8 +19,9 @@ html:not(.dark) .ftv-ill {
   --ill-ink: #5b6773;
   --ill-hi: #0b1117;
   --ill-b: #1a87e6;
-  --ill-o: #d9730f;
-  --ill-y: #e0b000;
+  --ill-o: #e07a14;
+  --ill-y: #e8b800;
+  --ill-w: #ffffff;
 }
 
 .ftv-ill text {

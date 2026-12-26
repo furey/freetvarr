@@ -1,4 +1,5 @@
 import { createPathIndex, findInPathIndex, isSameFileByTail } from './plex-library.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export const ARR_APPS_BY_KIND = {
   episode: ['sonarr'],
@@ -78,4 +79,4 @@ const segmentsOf = (filePath) => String(filePath ?? '').split(/[\\/]+/).filter(B
 
 const fileNameOf = (filePath) => segmentsOf(filePath).at(-1) ?? ''
 
-const joinPath = (folder, relative) => (folder && relative ? `${String(folder).replace(/\/+$/, '')}/${relative}` : null)
+const joinPath = (folder, relative) => (folder && relative ? `${stripTrailingSlashes(String(folder))}/${relative}` : null)

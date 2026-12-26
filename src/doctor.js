@@ -6,6 +6,8 @@ import path from 'path'
 import { db, getSetting } from './db.js'
 import { boxTunerNetworksOf, isIptvInputName, tvhRead, walkTuners, resolveConnection } from './tvheadend.js'
 import { findOpenAdminEntries } from './tvheadend-bootstrap.js'
+import { boxProblemText, boxTunersText, readFreetvbox } from './freetvbox.js'
+import { FREETVBOX_CHANNELS_TEXT, FREETVBOX_GUIDE_TEXT, FREETVBOX_NO_ANSWER, FREETVBOX_RECORDING_PATH_TEXT, FREETVBOX_WARNINGS } from './web/freetvbox-text.js'
 import { countPlexSectionItems, listPlexSections, storedPlexToken } from './plex.js'
 import { hasOneOffPlaceholder, hasRecordingFiles } from './one-off-placeholder.js'
 import { checkRecordingsFolder, checkMediaRoot, compareRecordingPaths, folderWriteAccess, probeHardlink } from './path-check.js'
@@ -88,11 +90,12 @@ export const runDoctor = async ({ now = Date.now(), timeoutMs = DEFAULT_TIMEOUT_
   const merged = { ...defaultDeps(), ...deps }
   const ctx = { deps: merged, now, timeoutMs, settings: await merged.settings() }
   ctx.read = memoiseReads({ read: merged.tvhRead, conn: () => ctx.conn })
+  const boxProbe = merged.connection().then(merged.freetvbox).catch(() => NO_BOX)
   const reach = await runCheck({ spec: TVH_REACH, ctx })
   const auth = ctx.tvhAnswered ? await runCheck({ spec: TVH_AUTH, ctx }) : skipped(TVH_AUTH)
   ctx.tvhReady = isHealthy(reach) && isHealthy(auth)
-  const rest = await Promise.all(LATER_CHECKS.map((spec) =>
-    spec.needsTvh && !ctx.tvhReady ? skipped(spec) : runCheck({ spec, ctx })))
+  ctx.box = ctx.tvhAnswered ? await boxProbe : NO_BOX
+  const rest = await Promise.all(LATER_CHECKS.map((spec) => laterCheck({ spec, ctx })))
   const checks = [reach, auth, ...rest].filter((check) => check.status !== HIDDEN)
   return {
     ranAt: new Date(startedAt).toISOString(),
@@ -100,6 +103,21 @@ export const runDoctor = async ({ now = Date.now(), timeoutMs = DEFAULT_TIMEOUT_
     summary: summarise(checks),
     checks,
   }
+}
+
+const laterCheck = ({ spec, ctx }) => {
+  if (spec.managedTvhOnly && ctx.box.box) return { status: HIDDEN }
+  if (spec.needsTvh && !ctx.tvhReady && !spec.boxCheck) return skipped(spec)
+  return runCheck({ spec, ctx })
+}
+
+export const freetvboxCheck = (box) => {
+  if (!box?.box) return { status: HIDDEN }
+  if (box.state === 'ok') return { status: 'pass', detail: boxTunersText(box.reply) }
+  if (FREETVBOX_WARNINGS[box.state]) return { status: 'warn', ...FREETVBOX_WARNINGS[box.state] }
+  const problem = boxProblemText(box)
+  if (problem) return { status: 'fail', ...problem, action: SETTINGS_TVHEADEND }
+  return { status: 'warn', ...FREETVBOX_NO_ANSWER }
 }
 
 export const classifyDiskFree = ({ free, total }) => {
@@ -145,7 +163,7 @@ const TVH_REACH = {
       return {
         status: 'fail',
         detail: 'No TVHeadend address is set.',
-        fix: 'Enter the TVHeadend address in Settings, or use AUTO-DISCOVER.',
+        fix: 'Enter the TVHeadend address in Settings → SYSTEM → TVHeadend, or press Auto-discover TVHeadend there.',
         action: SETTINGS_TVHEADEND,
       }
     }
@@ -158,7 +176,7 @@ const TVH_REACH = {
       return {
         status: 'fail',
         detail: withFullStop(info.unreachable.message),
-        fix: `Freetvarr can't reach TVHeadend at ${ctx.conn.url}. Check the address, or use AUTO-DISCOVER in Settings.`,
+        fix: `Freetvarr can't reach TVHeadend at ${ctx.conn.url}. Check the address in Settings → SYSTEM → TVHeadend, or press Auto-discover TVHeadend there.`,
         action: SETTINGS_TVHEADEND,
       }
     }
@@ -193,7 +211,16 @@ const TVH_AUTH = {
 
 const LATER_CHECKS = [
   {
+    id: 'tvh.box',
+    group: 'tvheadend',
+    title: 'Freetvbox',
+    doc: 'guide/freetvbox#health-checks',
+    boxCheck: true,
+    run: async (ctx) => freetvboxCheck(ctx.box),
+  },
+  {
     id: 'tvh.rights',
+    managedTvhOnly: true,
     group: 'tvheadend',
     title: 'User rights',
     doc: 'guide/tvheadend-by-hand#_8-make-a-user-for-freetvarr',
@@ -221,6 +248,7 @@ const LATER_CHECKS = [
     title: 'Open access',
     doc: 'guide/tvheadend-by-hand#_2-secure-tvheadend',
     needsTvh: true,
+    managedTvhOnly: true,
     run: async (ctx) => {
       const body = await ctx.read('access/entry/grid', { limit: ACCESS_ENTRY_LIMIT })
       const open = findOpenAdminEntries(body?.entries || [])
@@ -229,7 +257,7 @@ const LATER_CHECKS = [
       return {
         status: 'warn',
         detail: `TVHeadend has an access entry with username * and admin rights (${networks}): anyone on your network can change TVHeadend.`,
-        fix: 'If Freetvarr installed TVHeadend for you, press RUN THE WHOLE SETUP FROM THE START under SETTINGS → SETUP, then press SECURE AND CONNECT. If you installed TVHeadend yourself, make an admin user in TVHeadend, then delete the * entry under Configuration → Users → Access Entries.',
+        fix: 'If Freetvarr installed TVHeadend for you, press Run the whole setup from the start under Settings → SYSTEM → Setup, then press Secure and connect. If you installed TVHeadend yourself, make an admin user in TVHeadend, then delete the * entry under Configuration → Users → Access Entries.',
       }
     },
   },
@@ -239,6 +267,7 @@ const LATER_CHECKS = [
     title: 'Tuners',
     doc: 'guide/troubleshooting#missing-tuner',
     needsTvh: true,
+    managedTvhOnly: true,
     run: async (ctx) => {
       const [walked, body, boxes] = await Promise.all([
         ctx.deps.walkTuners(ctx.conn),
@@ -269,7 +298,7 @@ const LATER_CHECKS = [
         return {
           status: 'fail',
           detail: 'TVHeadend has no channels.',
-          fix: 'No channels yet. Scan for channels under SETTINGS → SETUP → CHANNELS, or scan and map services in TVHeadend.',
+          fix: ctx.box.box ? FREETVBOX_CHANNELS_TEXT : 'No channels yet. Scan for channels under Settings → SYSTEM → Setup → Channels, or scan and map services in TVHeadend.',
         }
       }
       return { status: 'pass', detail: `${plural(total, 'channel')} in TVHeadend.` }
@@ -346,7 +375,7 @@ const LATER_CHECKS = [
       return {
         status,
         detail,
-        fix: shortGuide
+        fix: ctx.box.box ? FREETVBOX_GUIDE_TEXT : shortGuide
           ? `The guide only runs to ${lastStopMs ? fmtStamp(lastStopMs) : 'now'}. Enable an XMLTV grabber and link its channels.`
           : 'Link the empty channels under Configuration → Channel/EPG → EPG Grabber Channels.',
       }
@@ -360,7 +389,7 @@ const LATER_CHECKS = [
     needsTvh: true,
     run: async (ctx) => {
       const [config, grid] = await Promise.all([
-        ctx.read('config/load'),
+        ctx.read('config/load').catch((err) => (ctx.box.box ? null : Promise.reject(err))),
         ctx.read('channel/grid', { limit: CHANNEL_LIMIT }),
       ])
       const params = config?.entries?.[0]?.params || []
@@ -399,6 +428,7 @@ const LATER_CHECKS = [
     group: 'guide',
     title: 'Guide sources',
     doc: 'guide/doctor#guide-sources',
+    managedTvhOnly: true,
     run: async (ctx) => {
       const view = await ctx.deps.guideSources()
       if (!view?.available) {
@@ -439,7 +469,8 @@ const LATER_CHECKS = [
     doc: 'guide/troubleshooting#check-tvheadend-mismatch',
     needsTvh: true,
     run: async (ctx) => {
-      const body = await ctx.read('dvr/config/grid')
+      const body = await ctx.read('dvr/config/grid').catch((err) => (ctx.box.box ? null : Promise.reject(err)))
+      if (!body) return { status: 'skip', detail: FREETVBOX_RECORDING_PATH_TEXT }
       const entries = body?.entries || []
       const profile = entries.find((c) => c.name === '') || entries[0]
       const { tvhPath, configured, matches } = compareRecordingPaths({
@@ -457,7 +488,7 @@ const LATER_CHECKS = [
         return {
           status: 'fail',
           detail: `TVHeadend writes to ${tvhPath}; Freetvarr expects ${configured || 'nothing'}.`,
-          fix: 'Change Recording system path in TVHeadend, or the TVHeadend recordings path in Settings, so the two match.',
+          fix: 'Change Recording system path in TVHeadend, or “As TVHeadend sees it” in Settings → RECORDING → Media library, so the two match.',
           action: SETTINGS_STORAGE,
         }
       }
@@ -548,7 +579,7 @@ const LATER_CHECKS = [
     id: 'disk.free',
     group: 'storage',
     title: 'Free space',
-    doc: 'guide/recordings',
+    doc: 'guide/troubleshooting#full-disk',
     run: async (ctx) => {
       const folders = [...new Set([ctx.settings.recordingsRoot, ctx.settings.mediaRoot].filter(Boolean))]
       const readings = (await Promise.all(folders.map((folder) => diskReading({ folder, statfs: ctx.deps.statfs }))))
@@ -886,7 +917,7 @@ export const guidePicturesCheck = ({
   return {
     status: 'warn',
     detail: `Only ${percentOf(pictured, titles.size)} of guide titles have a picture. ${detail}`,
-    fix: 'Check that Freetvarr can reach the internet, and that Missing pictures is on under SETTINGS → FILM AND TV INFO. Freetvarr fills in pictures after each guide load, so run the check again after the next one.',
+    fix: 'Check that Freetvarr can reach the internet, and that Missing pictures is on under Settings → WATCHING → Film and TV info. Freetvarr fills in pictures after each guide load, so run the check again after the next one.',
     action: OPEN_PICTURE_SETTINGS,
     summary: 'Many guide titles have no picture.',
   }
@@ -898,7 +929,7 @@ export const labellerCheck = (status) => {
     return {
       status: 'fail',
       detail: 'TypeSafe did not accept the saved key, so Freetvarr stopped asking Jev for categories.',
-      fix: 'Paste a new TypeSafe key under SETTINGS → FILM AND TV INFO, or remove the key.',
+      fix: 'Paste a new TypeSafe key under Settings → WATCHING → Film and TV info, or remove the key.',
       action: OPEN_PICTURE_SETTINGS,
       summary: 'TypeSafe did not accept the key.',
     }
@@ -908,7 +939,7 @@ export const labellerCheck = (status) => {
     return {
       status: 'warn',
       detail: `The TypeSafe account is out of credit, so Freetvarr stopped asking Jev. Categories carry on from the other sources. ${labelled}`,
-      fix: 'Add credit under Billing in the TypeSafe console at console.typesafe.ai. Freetvarr tries again once a day, or at once when you save the key again under SETTINGS → FILM AND TV INFO.',
+      fix: 'Add credit under Billing in the TypeSafe console at console.typesafe.ai. Freetvarr tries again once a day, or at once when you save the key again under Settings → WATCHING → Film and TV info.',
       action: OPEN_PICTURE_SETTINGS,
       summary: 'The TypeSafe account is out of credit.',
     }
@@ -946,11 +977,11 @@ export const broadcastGuideCheck = ({ broadcast, suggestions = null }) => {
 export const suggestedFeedsFixOf = (suggestions) => {
   const [first] = suggestions?.feeds ?? []
   if (!first) return 'Enable the XMLTV URL grabber in TVHeadend with a guide address for your country.'
-  return `SETTINGS → GUIDE lists XMLTV feeds for ${suggestions.country}, such as ${first.url} (third-party, licence not checked by Freetvarr). To use one, paste it into the XMLTV URL grabber in TVHeadend.`
+  return `Settings → WATCHING → Guide lists XMLTV feeds for ${suggestions.country}, such as ${first.url} (third-party, licence not checked by Freetvarr). To use one, paste it into the XMLTV URL grabber in TVHeadend.`
 }
 
 const suggestedFeedsPointerOf = (suggestions) => (suggestions?.feeds?.length
-  ? ` SETTINGS → GUIDE lists third-party XMLTV feeds for ${suggestions.country}.`
+  ? ` Settings → WATCHING → Guide lists third-party XMLTV feeds for ${suggestions.country}.`
   : '')
 
 export const guideSourcesCheck = ({ view, grabber = null, nowMs = Date.now(), staleMs = MERGED_STALE_MS }) => {
@@ -964,14 +995,14 @@ export const guideSourcesCheck = ({ view, grabber = null, nowMs = Date.now(), st
     ...(pinnedDegraded.length ? [`You chose ${joinAnd(pinnedDegraded)}, so Freetvarr keeps using it while it is degraded.`] : []),
     ...(grabber && !(grabber.enabled && isGuideFeedUrl(grabber.url)) ? ['The TVHeadend guide grabber does not read the Freetvarr merged guide.'] : []),
   ]
-  const waiting = !view.mergedOn && view.repoint?.state !== 'kept' ? ' The merged guide is not in use yet; turn it on under SETTINGS → GUIDE.' : ''
+  const waiting = !view.mergedOn && view.repoint?.state !== 'kept' ? ' The merged guide is not in use yet; turn it on under Settings → WATCHING → Guide.' : ''
   if (!problems.length) return { status: 'pass', detail: `${detail}${waiting}` }
   return {
     status: 'warn',
     detail: `${problems.join(' ')} ${detail}`,
     fix: pinnedDegraded.length
       ? 'Switch to Automatic, so Freetvarr uses the next source for each channel whose listings are degraded.'
-      : `Open SETTINGS → GUIDE to see each source and channel.${suggestedFeedsPointerOf(view.suggestions)}`,
+      : `Open Settings → WATCHING → Guide to see each source and channel.${suggestedFeedsPointerOf(view.suggestions)}`,
     action: pinnedDegraded.length ? SWITCH_TO_AUTOMATIC : OPEN_GUIDE_SETTINGS,
     summary: problems[0],
   }
@@ -1376,7 +1407,7 @@ const aerialTunersCheck = ({ count, inputs, tunerWord }) => {
     return {
       status: 'warn',
       detail: `TVHeadend sees ${plural(count, tunerWord)}, but none is turned on.`,
-      fix: 'Scan for channels under SETTINGS → SETUP → CHANNELS, or turn the tuner on in TVHeadend under Configuration → DVB Inputs → TV adapters.',
+      fix: 'Scan for channels under Settings → SYSTEM → Setup → Channels, or turn the tuner on in TVHeadend under Configuration → DVB Inputs → TV adapters.',
     }
   }
   const detail = `${plural(count, tunerWord)}: ${inputs.join('; ')}.`
@@ -1399,7 +1430,7 @@ const NETWORK_GRID_LIMIT = 1000
 const iptvOnlyTuners = () => ({
   status: 'warn',
   detail: 'TVHeadend sees no aerial tuner, only custom (IPTV) channels. Live TV and recording still work for custom channels.',
-  fix: 'To watch or record free-to-air channels, connect an aerial tuner, then scan for channels under SETTINGS → SETUP → CHANNELS.',
+  fix: 'To watch or record free-to-air channels, connect an aerial tuner, then scan for channels under Settings → SYSTEM → Setup → Channels.',
   doc: 'guide/custom-channels',
 })
 
@@ -1407,7 +1438,7 @@ const noTunerFix = ({ dockerVm, interfaces }) => {
   const vm = dockerVm()
   if (vm) {
     return {
-      fix: `Docker on a Mac or Windows PC (${vm}) cannot find a network tuner by itself. Enter the tuner's address under SETTINGS → SETUP → CHANNELS, or run Freetvarr on Linux (a NAS, mini PC, or Raspberry Pi).`,
+      fix: `Docker on a Mac or Windows PC (${vm}) cannot find a network tuner by itself. Enter the tuner's address under Settings → SYSTEM → Setup → Channels, or run Freetvarr on Linux (a NAS, mini PC, or Raspberry Pi).`,
       action: OPEN_SETUP_CHANNELS,
     }
   }
@@ -1415,7 +1446,7 @@ const noTunerFix = ({ dockerVm, interfaces }) => {
     ? 'Set network_mode: host on the tvheadend and freetvarr services.'
     : 'Check that the tuner is on and connected to your network.'
   return {
-    fix: `${network} Or enter the tuner's address under SETTINGS → SETUP → CHANNELS. For a USB or PCIe tuner, pass /dev/dvb into the tvheadend service.`,
+    fix: `${network} Or enter the tuner's address under Settings → SYSTEM → Setup → Channels. For a USB or PCIe tuner, pass /dev/dvb into the tvheadend service.`,
     action: OPEN_SETUP_CHANNELS,
   }
 }
@@ -1479,6 +1510,7 @@ const defaultDeps = () => ({
   connection: () => resolveConnection(),
   tvhRead,
   walkTuners,
+  freetvbox: (conn) => readFreetvbox(conn, { fresh: true }),
   guide: getGuideSnapshot,
   plexSections: listPlexSections,
   plexSectionSize: countPlexSectionItems,
@@ -1643,6 +1675,7 @@ const PICTURE_HOST_FAIL_SHARE = 0.5
 const PICTURE_MIN_SHARE = 0.8
 const PICTURE_WINDOW_MS = 48 * HOUR_MS
 const HIDDEN = 'hidden'
+const NO_BOX = { state: 'absent', box: false }
 const NOTHING_AIRS_SOON = { status: 'skip', detail: 'The guide has no programmes in the next 48 h yet.' }
 const GB = 1e9
 const NO_CHANNELS_YET = 'No channels yet.'

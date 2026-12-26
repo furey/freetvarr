@@ -1,5 +1,6 @@
 import { ARR_APPS } from './arr-client.js'
 import { findArr, loadArrSettings, loadDiscoveryHosts, saveArrSettings, testArr } from './arr-store.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export const mountArrRoutes = ({ app, csrf, limiter, onChange = () => {} }) => {
   app.get('/api/arr', async (req, res) => {
@@ -46,7 +47,7 @@ export const arrPatchFrom = (body = {}) => {
     if (entry.url !== undefined) {
       const url = String(entry.url ?? '').trim()
       if (url && !isHttpUrl(url)) return { error: `${app}.url must start with http:// or https://` }
-      next.url = url.replace(/\/+$/, '')
+      next.url = stripTrailingSlashes(url)
     }
     if (entry.api_key !== undefined) {
       const key = String(entry.api_key ?? '').trim()

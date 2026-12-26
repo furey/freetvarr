@@ -1,104 +1,98 @@
 ---
 title: Configuration
 description: >-
-  The deploy-level .env settings, the two storage paths that have to agree, and
-  where the runtime settings live instead.
+  Change Freetvarr's port, folders or user in the .env file, set up the
+  recordings and library folders, and allow a web address of your own.
 ---
 
 # Configuration
 
-Freetvarr reads settings from two places. Freetvarr's `.env`, next to its [Docker Compose](https://docs.docker.com/compose/) file in the `freetvarr` folder that the [install script](/guide/getting-started#_1-install) creates, holds deploy settings. You set everything else (the [TVHeadend](https://tvheadend.org/) URL and login, the [Plex](https://www.plex.tv/) token, the schedule) in Freetvarr's Settings page in a browser.
+Most of what you'd want to change is in Freetvarr's own [Settings](/guide/settings). This page covers the rest: the `.env` file, the folders on your disk, and the web addresses where you can open Freetvarr.
 
-## Compose environment
+## The `.env` file {#compose-environment}
 
-Set these in the `.env` alongside `docker-compose.yml`. After a change, restart the Docker containers with the new values. In a terminal in that folder, run:
+The `.env` file sits beside `docker-compose.yml` in your `freetvarr` folder. It has one setting on each line, such as `FREETVARR_PORT=3800`, and you can leave out any that you don't need. After a change, run this in that folder:
 
 ```sh
 docker compose up -d
 ```
 
-Every value is optional:
+If a setting does nothing, your `docker-compose.yml` may be older than the setting, because an update doesn't change that file. `FREETVARR_LOGIN` and `FREETVARR_TRUSTED_PROXIES` need one from 3.5.0 or later, for example. Copy the missing line from [`docker-compose.example.yml`](https://github.com/furey/freetvarr/blob/main/docker-compose.example.yml).
 
-| Variable                    | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CONFIG_PATH`               | Optional. Host folder for the config of each Docker container (Freetvarr, TVHeadend, and Plex with the `plex` profile; default `./config`); Freetvarr's database lives in `${CONFIG_PATH}/freetvarr`                                                                                                                                                                                                                                                               |
-| `DATA_PATH`                 | Optional. Host folder (default `./data`) that holds `recordings/` (TVHeadend's output), `media/tv` (your TV library), and `media/one-offs` (recordings with no series folder), and nothing else. [One shared mount](#one-shared-mount) explains why                                                                                                                                                                                                                |
-| `PLEX_PREFS_PATH`           | Optional. Path to Plex's `Preferences.xml`, used by the Auto-detect token button, for a Plex you installed yourself on the same computer; omit otherwise                                                                                                                                                                                                                                                                                                           |
-| `COMPOSE_PROFILES`          | Optional. `plex` adds the Plex service to `docker compose up -d` ([No Plex yet?](/guide/plex#no-plex-yet))                                                                                                                                                                                                                                                                                                                                                         |
-| `PLEX_CLAIM`                | Optional, `plex` profile only. The claim code from `https://plex.tv/claim`, which signs the new Plex in to your Plex account. A code expires 4 minutes after you get it                                                                                                                                                                                                                                                                                            |
-| `CSRF_SECRET`               | Optional override. Freetvarr otherwise generates a secret on first start and saves it to `${CONFIG_PATH}/freetvarr/csrf-secret`. See [CSRF secret](#csrf-secret)                                                                                                                                                                                                                                                                                                   |
-| `TZ`                        | Optional IANA timezone (e.g. `Australia/Sydney`). Pre-fills Freetvarr's time zone in setup; a zone chosen in Settings → SYSTEM → Schedule wins over it. Applies to TVHeadend when set. TVHeadend otherwise follows the host clock                                                                                                                                                                                                                                  |
-| `PUID`/`PGID`               | Optional. UID and GID to run as (default `1000`). Set your own user, or the files show an unknown owner in the host's file manager. Every Docker container uses the same pair                                                                                                                                                                                                                                                                                      |
-| `FREETVARR_PORT`            | Host port to serve on (default `3733`)                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `TVH_URL`                   | Optional. Fixes the address **Auto-discover TVHeadend** offers, e.g. `http://192.168.1.10:9981`; omit to let Freetvarr probe port `9981` on the host                                                                                                                                                                                                                                                                                                               |
-| `LIVE_TV_MAX_SESSIONS`      | Optional. The upper limit for [Live streams at once](/guide/player#live-streams-at-once) in Settings → WATCHING → Playback (`1` or more, and no more than your tuner count; the choices in Settings stop at `4`); when set, it is also the default. Omit it to let the startup measurement of the computer set the default                                                                                                                                         |
-| `LIVE_TV_BUFFER_MINUTES`    | Optional. How many minutes of [live TV](/guide/live-tv#pause-and-rewind) the player can pause and rewind (default `30`, `0` turns it off, maximum `120`)                                                                                                                                                                                                                                                                                                           |
-| `LIVE_TV_TRANSCODE`         | Optional. How [live TV](/guide/live-tv#video-handling) handles H.264: `auto` (default), `hardware`, `software`, or `copy`                                                                                                                                                                                                                                                                                                                                          |
-| `LIVE_TV_VAAPI_DEVICE`      | Optional. The render device for [hardware encoding](/guide/hardware-requirements#hardware-transcoding) (default `/dev/dri/renderD128`)                                                                                                                                                                                                                                                                                                                             |
-| `MOVIES_ROOT`               | Optional. The default [movies folder](#the-one-off-folder) inside the Freetvarr Docker container, e.g. `/data/media/movies`. A movies folder saved in Settings wins. Clear the movies folder in Settings to use this value again                                                                                                                                                                                                                                   |
-| `IMAGE_CACHE_MAX_MB`        | Optional. Megabytes of resized guide images and channel logos kept in `${CONFIG_PATH}/freetvarr/image-cache` (default `100`); the least recently shown go first                                                                                                                                                                                                                                                                                                    |
-| `FREETVARR_ALLOWED_HOSTS`   | Optional. Extra names Freetvarr answers to, separated by commas, e.g. `freetvarr.example.com`. They join the names in Settings → SYSTEM → Setup → **Allowed hostnames**. IP addresses, one-word names, and local names such as `nas.local` always work; [Allowed hostnames](/guide/troubleshooting#allowed-hostnames) has the full list. Freetvarr refuses other names with `403`. A reverse proxy on the same computer must pass `Host` or set `X-Forwarded-Host` |
-| `FREETVARR_LOGIN`           | Optional. `off` turns [Sign-in](/guide/sign-in) off and keeps the password, e.g. when you forgot it. Remove the line to turn sign-in on again                                                                                                                                                                                                                                                                                                                      |
-| `FREETVARR_TRUSTED_PROXIES` | Optional. Addresses of sign-in proxies on other computers, separated by commas, e.g. `192.168.1.20`. Freetvarr reads the [sign-in proxy](/guide/sign-in#sign-in-proxy) header from these addresses and from the computer that runs it, and takes the client address from their `X-Forwarded-For`                                                                                                                                                                   |
-| `RENDER_GID`                | Only with [`docker-compose.override.yml`](/guide/hardware-requirements#hardware-transcoding). The group ID that owns the render device                                                                                                                                                                                                                                                                                                                             |
-| `SONARR_CONFIG_PATH`        | Optional. Host path to [Sonarr](https://sonarr.tv/)'s `config.xml`. The Freetvarr Docker container mounts it read-only and reads Sonarr's API key from it ([Sonarr and Radarr](/guide/sonarr-radarr#read-the-api-keys-for-you)); omit otherwise                                                                                                                                                                                                                    |
-| `RADARR_CONFIG_PATH`        | Optional. Host path to [Radarr](https://radarr.video/)'s `config.xml`, read the same way for Radarr's API key; omit otherwise                                                                                                                                                                                                                                                                                                                                      |
+### Files, port and time zone
 
-## Backups
+| Setting           | What it does                                                                                                                                                          |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUID` and `PGID` | The user and group that own your files (default `1000`). Use your own: `id -u` and `id -g` show them                                                                  |
+| `CONFIG_PATH`     | The folder for settings (default `./config`)                                                                                                                          |
+| `DATA_PATH`       | The folder for recordings and your library (default `./data`). See [One shared mount](#one-shared-mount)                                                              |
+| `FREETVARR_PORT`  | The port you open Freetvarr on (default `3733`)                                                                                                                       |
+| `TZ`              | Your time zone, such as `Australia/Sydney`. It fills in the zone in setup, and sets TVHeadend's. A zone you choose in Settings → SYSTEM → Schedule wins for Freetvarr |
 
-Freetvarr keeps its database, its CSRF secret, your uploaded pictures, and its caches in one folder: `${CONFIG_PATH}/freetvarr` on the host (`/config` in the Freetvarr Docker container). The database is `state.db`, a [SQLite](https://www.sqlite.org/) file. SQLite runs it in WAL mode, so recent changes sit in the files `state.db-wal` and `state.db-shm` beside it until SQLite folds them into `state.db`. A copy of `state.db` alone can miss those changes. Back up the whole folder:
+If you change `CONFIG_PATH` or `DATA_PATH` later, stop everything with `docker compose down` while nothing is recording, and move the folders yourself before you start it again. Otherwise it starts fresh in the new place, with none of your settings.
 
-1. Stop Freetvarr. In a terminal in the `freetvarr` folder, run:
+### Plex, Sonarr and Radarr
 
-   ```sh
-   docker compose stop freetvarr
-   ```
+| Setting                                       | What it does                                                                                                                              |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `COMPOSE_PROFILES`                            | `plex` installs [Plex](https://www.plex.tv/) as well ([No Plex yet?](/guide/plex#no-plex-yet))                                            |
+| `PLEX_CLAIM`                                  | The code from `https://plex.tv/claim` that signs the new Plex in to your account. It expires after 4 minutes, so get it last              |
+| `PLEX_PREFS_PATH`                             | The path to `Preferences.xml` of a Plex you installed yourself on this computer, so Freetvarr can [find its token](/guide/plex#the-token) |
+| `SONARR_CONFIG_PATH` and `RADARR_CONFIG_PATH` | The path to each one's `config.xml`, so Freetvarr can [read its API key](/guide/sonarr-radarr#read-the-api-keys-for-you)                  |
 
-2. Copy the whole `${CONFIG_PATH}/freetvarr` folder, including `state.db-wal` and `state.db-shm`.
-3. Start Freetvarr again:
+### Web addresses and sign-in
 
-   ```sh
-   docker compose start freetvarr
-   ```
+| Setting                     | What it does                                                                                                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FREETVARR_ALLOWED_HOSTS`   | Extra names that Freetvarr answers to, separated by commas, such as `tv.example.com` ([Allowed hostnames](#allowed-hostnames))                                                      |
+| `FREETVARR_LOGIN`           | `off` turns [Sign-in](/guide/sign-in) off if you've forgotten the password. Take the line out to turn it on again                                                                   |
+| `FREETVARR_TRUSTED_PROXIES` | The addresses of [sign-in proxies](/guide/sign-in#sign-in-proxy) on other computers, separated by commas. Anyone at these addresses can say who is signed in, so list only your own |
 
-To restore, stop Freetvarr, put the copied folder back in place of `${CONFIG_PATH}/freetvarr`, and start Freetvarr. TVHeadend keeps its own settings and recording list in `${CONFIG_PATH}/tvheadend`, so back that folder up too.
+### Live TV
 
-## CSRF secret
+| Setting                  | What it does                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `LIVE_TV_BUFFER_MINUTES` | How far back you can [rewind live TV](/guide/live-tv#pause-and-rewind) (default `30`, up to `120`). `0` turns it off                 |
+| `LIVE_TV_MAX_SESSIONS`   | The most [live streams at once](/guide/player#live-streams-at-once). Leave it out and Freetvarr picks a number to suit your computer |
+| `LIVE_TV_TRANSCODE`      | How Freetvarr [converts video](/guide/hardware-requirements#video-conversion): `auto` (default), `hardware`, `software` or `copy`    |
+| `RENDER_GID`             | The group that owns the graphics chip. You need it for [hardware transcoding](/guide/hardware-requirements#hardware-transcoding)     |
+| `LIVE_TV_VAAPI_DEVICE`   | The graphics device, if it isn't `/dev/dri/renderD128`                                                                               |
 
-CSRF (cross-site request forgery) protection stops another website open in your browser from sending changes to Freetvarr. Freetvarr signs its CSRF cookie with a secret. On first start, with `CSRF_SECRET` unset, it generates a random secret and saves it to the file `csrf-secret` in its config folder (`/config/csrf-secret` in the container, `${CONFIG_PATH}/freetvarr/csrf-secret` on the host). Only the Freetvarr user can read the file. Later starts reuse it. A `CSRF_SECRET` in your `.env` overrides the file.
+<a id="csrf-secret"></a>
 
-If the config folder is not writable, Freetvarr exits with a message to check that `CONFIG_PATH` is owned by `PUID:PGID`. To replace the secret with a new one, delete the file and restart Freetvarr. Freetvarr generates a new secret at the next start, and browsers get a fresh CSRF token automatically.
+### Rarely needed
 
-## The two recordings paths
+| Setting              | What it does                                                                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MOVIES_ROOT`        | The [movies folder](#the-one-off-folder), as Freetvarr sees it, such as `/data/media/movies`. A folder saved in Settings wins                                    |
+| `TVH_URL`            | The address that **Auto-discover TVHeadend** offers, such as `http://192.168.1.10:9981`                                                                          |
+| `IMAGE_CACHE_MAX_MB` | The space for resized pictures and channel logos, in megabytes (default `100`)                                                                                   |
+| `CSRF_SECRET`        | The secret that stops other websites sending changes to Freetvarr. It makes its own and keeps it in `config/freetvarr/csrf-secret`, so you don't need to set one |
 
-Freetvarr keeps two settings for one folder. These are the settings most likely to be wrong:
+<a id="backups"></a>
 
-- **Recordings root** (`recordings_root`; `/recordings` in the code, `/data/recordings` in the example Docker Compose file) is where Freetvarr sees TVHeadend's files, inside the Freetvarr Docker container.
-- **TVHeadend recordings path** (`tvh_recordings_path`, default `/recordings`) is the path TVHeadend reports in the filenames it hands out, inside the TVHeadend Docker container.
-
-In the example Docker Compose file, TVHeadend mounts `${DATA_PATH}/recordings` at `/recordings`, and Freetvarr mounts `${DATA_PATH}` at `/data`. TVHeadend reports `/recordings/...` and Freetvarr sees the same file at `/data/recordings/...`, so the two settings differ and you don't need to touch them. Freetvarr rewrites every TVHeadend filename from the second path to the first. Freetvarr skips a file outside that prefix and adds a note saying so.
-
-The third path, **media root** (`media_root`; `/media/tv` in the code, `/data/media/tv` in the example Docker Compose file), is where Freetvarr files finished episodes for your media library.
-
-## The one-off folder
-
-The **one-off folder** (`oneoff_root`; `/media/one-offs` in the code, `/data/media/one-offs` in the example Docker Compose file) holds recordings that match no [series folder](/guide/series#recordings-with-no-series). On the host it is `${DATA_PATH}/media/one-offs`. The example Docker Compose file creates the host folder. Create it yourself only if you moved `oneoff_root`, and make `PUID:PGID` the owner. If the folder is missing, these recordings show as **Skipped** with a note. The same goes for the media root and the movies folder.
-
-The optional **movies folder** (`movies_root` in Settings, or `MOVIES_ROOT` in the `.env`) takes [films](/guide/series#films) with no series folder. Leave both empty to send films to the one-off folder. It must sit inside the same [shared mount](#one-shared-mount) as the recordings, for example `/data/media/movies`. Clear the movies folder in Settings to use `MOVIES_ROOT` again. Films already filed stay where they are, and new films go to `MOVIES_ROOT`. If `MOVIES_ROOT` seems ignored, press **Save settings** once with the movies folder empty, or enter the folder in Settings.
-
-When a title moves between the Shows and One-offs shelves of [Recordings](/guide/recordings), Freetvarr moves its files between the TV library and the one-off folder.
-
-**Import every recording**, under **WHAT TO IMPORT** in Settings → RECORDING → Media library, turns the one-off folder on or off. With it off, Freetvarr imports only recordings that match a series folder, or that you recorded with **Add to library** on. **Add to library by default** in the same group sets the starting choice for new recordings in the TV guide. To have Plex refresh the one-off library after an import, choose it as the **One-off library** in Settings → RECORDING → Plex ([The one-off library](/guide/plex#the-one-off-library)); for films, choose the **Movies library** ([The movies library](/guide/plex#the-movies-library)).
+Your settings and history are in `config/freetvarr`. [Updating](/guide/updating#back-up) shows how to back them up.
 
 ## One shared mount
 
-Keep the recordings and your library inside one folder, mounted into the Freetvarr Docker container once. Imports are then hardlinks (a second name for the same file): instant, with no duplicate copy of TVHeadend's `.ts` file. With two separate mounts, Freetvarr copies every recording instead, which is slower and takes twice the space.
+Freetvarr keeps everything in one folder on your disk, `data`:
 
-The example Docker Compose file does this. It mounts `${DATA_PATH}` once, at `/data`, and the recordings, the TV library, and the one-off folder are all folders inside it:
+```text
+data/
+├── recordings/       TVHeadend records here
+└── media/
+    ├── tv/           series
+    ├── one-offs/     everything else
+    └── movies/       films, if you make this folder
+```
+
+Keep it that way if you can. When the recordings and the library are inside one mounted folder, on one disk, Freetvarr can add a recording to your library instantly, with no extra space used. If you mount them separately, every import is a full copy, which is slower and takes twice the space while TVHeadend still has the original.
+
+If your folders are in different places, move them into one, or mount one parent folder that holds them all. This is the part of `docker-compose.yml` to match:
 
 ```yaml
     volumes:
-      - ${DATA_PATH}:/data
+      - ${DATA_PATH:-./data}:/data
     environment:
       - MEDIA_ROOT=/data/media/tv
       - ONEOFF_ROOT=/data/media/one-offs
@@ -106,35 +100,75 @@ The example Docker Compose file does this. It mounts `${DATA_PATH}` once, at `/d
       - TVH_RECORDINGS_PATH=/recordings
 ```
 
-Keep only `recordings/` and `media/` in `${DATA_PATH}`. Freetvarr can write to everything in the mount.
+Don't keep anything else in that folder, because Freetvarr can write to all of it. The Hardlinks check in [Health](/guide/doctor#paths-hardlink) tells you whether imports are instant or copied.
 
-If your folders live in separate places, mount one parent folder that holds both, or move them under one. The [Health](/guide/doctor#paths-hardlink) Hardlinks check tells you whether imports are instant or copied.
+## The two recordings paths
 
-The copy happens because Linux refuses a hardlink across two mounts, with the `EXDEV` error.
+Freetvarr and TVHeadend share a recordings folder, but each runs in its own Docker container and can see it at a different path. So Settings → RECORDING → Media library has two fields for it, under **RECORDINGS FOLDER**:
 
-To move the TV library or the one-off folder, move the folder on the host yourself, then change `media_root` or `oneoff_root` in Settings. Freetvarr updates the file paths stored in its database at startup and when you save Settings, so you do not edit the database. The media root, the one-off folder, and the movies folder must be separate folders: Settings refuses a save that puts one inside another, or makes two the same.
+| Field                    | In the standard install |
+| ------------------------ | ----------------------- |
+| **As Freetvarr sees it** | `/data/recordings`      |
+| **As TVHeadend sees it** | `/recordings`           |
 
-## Runtime settings
+If you used the standard install, both are already right. If you mount the folder somewhere else, **Test path** checks the first one and **Check TVHeadend** compares the second with what TVHeadend uses. When they're wrong, recordings show as **Skipped**.
 
-The TVHeadend URL, username, and password, the Plex URL, token, and section, the Sonarr and Radarr URLs and API keys, the storage paths, the ad-removal switches, and the sync schedule are all set in Freetvarr's **Settings** (or in its [setup](/guide/getting-started#_2-run-setup)) and stored in Freetvarr's database. Settings groups its pages as follows:
+## The one-off and movies folders {#the-one-off-folder}
 
-- **ABOUT**: About Freetvarr (versions and licences) and System diagram. On a wide screen, Settings opens on About Freetvarr.
-- **WATCHING**: Playback, Channels, Film and TV info, For you, and Watch on TV.
-- **RECORDING**: Series rules, Title matches, Media library, Ad removal, Plex, Sonarr and Radarr, and Recording log.
-- **SYSTEM**: Setup, Health, Activity, Schedule, and TVHeadend.
-- **DANGER ZONE**: Reset.
+A recording that doesn't belong to a series goes to the one-off folder, `data/media/one-offs`. If you'd like [films](/guide/series#films) in a folder of their own:
 
-Freetvarr sends a saved password, token, or API key only to the address it was saved with. When you change the TVHeadend, Plex, Sonarr, or Radarr address, enter its password, token, or API key again in the same save.
+1. Make the folder `movies` in `data/media`, owned by the user and group in your `.env` file.
+2. In Settings → RECORDING → Media library, set **Movies folder** to `/data/media/movies`.
+3. Press **Test path**, then **Save settings**.
 
-[Settings](/guide/settings) describes each page. Press **Save settings** to keep your changes. An optional [TMDB](https://www.themoviedb.org/) (The Movie Database) API key for film posters, film ratings, reviews, and film cast photos goes in Settings → WATCHING → Film and TV info ([TMDB key](/guide/tv-guide#tmdb-key)); Freetvarr stores it in its database and never sends it to the browser. In Settings → RECORDING → Media library, **Test path** checks each folder (the media root, the one-off folder, the movies folder, and Freetvarr's recordings folder), and **Check TVHeadend** reads TVHeadend's recording path from its DVR profile and compares it with yours.
+New films go there from then on. The ones you already have stay where they are.
 
-<!-- markdownlint-disable MD033 -->
-<BrowserFrame label="http://freetvarr.lan/#/settings/storage">
-  <img src="../img/screenshot-settings.png" alt="Settings → RECORDING → Media library" width="2560" height="1872" loading="lazy">
-</BrowserFrame>
-<!-- markdownlint-enable MD033 -->
+To move the TV library or the one-off folder, move it on the disk first, then change its path in Settings → RECORDING → Media library. Freetvarr updates its own records to match. You can't put one library folder inside another, and if a library folder goes missing, recordings that belong in it show as **Skipped**.
 
-> [!NOTE]<br>
-> `MEDIA_ROOT`, `ONEOFF_ROOT`, `MOVIES_ROOT`, `RECORDINGS_ROOT`, `TVH_RECORDINGS_PATH`, and `PLEX_PREFS_PATH` also act as defaults for their matching runtime settings. Freetvarr uses the value in Settings first, then the environment variable, then the built-in default.
+To keep one-offs out of your library altogether, turn off **Import every recording** in Settings → RECORDING → Media library. Freetvarr then adds only your series, and recordings you made with **Add to library** on.
 
-The full environment reference, including container-side variables like `DB_PATH`, `PORT`, and `NODE_ENV`, is in the [deep dive](/deep-dive#full-environment-reference).
+If you use Plex, give it a library for each folder: [the one-off library](/guide/plex#the-one-off-library) and [the movies library](/guide/plex#the-movies-library).
+
+## Changing a server's address {#runtime-settings}
+
+When you change the address of TVHeadend, Plex, Sonarr or Radarr in Settings, enter its password, token or API key again before you save. Freetvarr only sends a saved one to the address it was saved with.
+
+## Allowed hostnames
+
+If you open Freetvarr by a name such as `tv.example.com` and see **Hostname not allowed**, the name isn't on its list. This protects you from websites that try to reach Freetvarr through your browser.
+
+These always work:
+
+- IP addresses, such as `http://192.168.1.10:3733`.
+- `localhost`, and one-word names such as `nas`.
+- Names that end in `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`, `.corp` or `.localhost`.
+- The name of the computer that runs Freetvarr.
+
+You need to add anything else, such as a reverse proxy name, a full Tailscale name (`nas.tail1234.ts.net`, see [Away from home](/guide/away-from-home)) or a router name such as `nas.fritz.box`.
+
+1. Open Freetvarr by its IP address.
+2. Go to Settings → SYSTEM → Setup → **Allowed hostnames**.
+3. Type the name, with no `http://`, port or path, and press **Add**.
+
+[Health](/guide/doctor#host-names) lists the names it has refused, and can add one that you opened yourself.
+
+> [!WARNING]<br>
+> Add only names you use. One you don't recognise can be a website that tried to reach Freetvarr through a browser on your network.
+
+`*.example.com` allows every name under `example.com`, but not `example.com` itself. A single `*` allows any name at all, which turns the protection off.
+
+If you can't open Settings, put the names in `FREETVARR_ALLOWED_HOSTS` in your `.env` file, then run `docker compose up -d`. Settings marks those **from the .env file**, and to remove one you edit the file. If you installed before 2.8.0, your `docker-compose.yml` also needs this line under `environment:` of the `freetvarr` service:
+
+```yaml
+      - FREETVARR_ALLOWED_HOSTS=${FREETVARR_ALLOWED_HOSTS:-}
+```
+
+A Home Screen app has no address bar, so if it's the app that shows the message, add its name from another device. Or delete the icon and add it again from the IP address.
+
+### Behind a reverse proxy
+
+A reverse proxy on the same computer has to pass on the name you typed, in the `Host` header or in `X-Forwarded-Host`. nginx doesn't do that by default, which turns the check off for everything that comes through it. For nginx, add this line, then add the proxy's name to the list:
+
+```nginx
+proxy_set_header Host $host;
+```

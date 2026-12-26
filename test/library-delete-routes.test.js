@@ -52,6 +52,7 @@ before(async () => {
     if (url.pathname.startsWith('/sonarr/')) return answerSonarr({ req, res, url })
     if (req.method === 'POST' || url.pathname.endsWith('/refresh')) fake.posts.push(url.pathname)
     const bodies = {
+      '/api/serverinfo': { sw_version: '4.3-2400' },
       '/api/dvr/entry/grid_finished': { entries: fake.finished },
       '/api/dvr/entry/grid_upcoming': { entries: fake.active },
     }
@@ -185,6 +186,25 @@ test('delete: a Plex file no app manages is deleted from the disk, leaves the li
   await assert.rejects(fs.stat(file))
   assert.equal((await db('library_items').where({ rating_key: '77' })).length, 0)
   assert.ok(fake.posts.some((route) => route.endsWith('/library/sections/7/refresh')))
+})
+
+test('delete: a file linked to Sonarr goes only while Sonarr has no saved address; an address without a key refuses', async () => {
+  const file = await plexOnlyFile({ key: '79', episode: 3 })
+  await db('library_items').where({ rating_key: '79' }).update({ manager: 'sonarr', manager_file_id: 5, manager_series_id: 3 })
+  const request = { recording_ids: ['plex-79'], expected_count: 1 }
+  await db('settings').insert({ key: 'sonarr_url', value: 'http://nas:8989' })
+  try {
+    assert.equal((await post('/api/library/delete/preview', request)).body.items[0].copies[0].route, 'not-connected')
+    assert.equal((await post('/api/library/delete', request)).body.results[0].ok, false)
+    await fs.access(file)
+  } finally {
+    await db('settings').where({ key: 'sonarr_url' }).delete()
+  }
+  const [copy] = (await post('/api/library/delete/preview', request)).body.items[0].copies
+  assert.deepEqual([copy.route, copy.uncheckedApps], ['disk', ['sonarr']])
+  assert.equal((await db('library_items').where({ rating_key: '79' }).first()).manager, 'sonarr')
+  assert.equal((await post('/api/library/delete', request)).body.results[0].ok, true)
+  await assert.rejects(fs.access(file))
 })
 
 test('delete: a show scope includes its Plex episodes, and a missing file counts as done', async () => {

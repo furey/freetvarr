@@ -79,6 +79,7 @@ before(async () => {
       return { entries: entries.slice(start, start + limit), total: entries.length }
     }
     const bodies = {
+      '/api/serverinfo': { sw_version: '4.3-2400' },
       '/api/dvr/entry/grid_finished': page(tvh.finished),
       '/api/dvr/entry/grid_upcoming': { entries: tvh.upcoming },
       '/api/dvr/entry/grid_removed': page(tvh.removed),
@@ -317,6 +318,27 @@ const setCutSeries = async ({ adRemovalEnabled }) => {
 }
 
 const recordingRow = (id) => db('recordings').where({ recording_id: id }).first()
+
+test('sync: a series on Cut is removed from TVHeadend after import while Enable ad removal is off', async () => {
+  await setCutSeries({ adRemovalEnabled: false })
+  tvh.finished = [await importable('rec-1')]
+  const summary = await runSync()
+  assert.deepEqual(summary.delete?.removed, ['rec-1'])
+})
+
+test('sync: a failed ad cut keeps the TVHeadend copy, and a later successful cut removes it in the next sync', async () => {
+  await setCutSeries({ adRemovalEnabled: true })
+  tvh.finished = [await importable('rec-1')]
+  await runSync()
+  const failed = await recordingRow('rec-1')
+  assert.equal(failed.ad_status, 'cut_failed')
+  assert.ok(failed.tvh_remove_pending_at)
+  await runSync()
+  assert.deepEqual(removeCalls(), [])
+  await db('recordings').where({ recording_id: 'rec-1' }).update({ ad_status: 'cut' })
+  const summary = await runSync()
+  assert.deepEqual(summary.delete?.removed, ['rec-1'])
+})
 
 const insertWaiting = async ({ ids, ...patch }) => {
   for (const id of ids) {

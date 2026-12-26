@@ -9,7 +9,7 @@ process.env.DB_PATH = path.join(tmpDir, 'state.db')
 
 const { db } = await import('../src/db.js')
 const { withPendingSkipsApplied } = await import('../src/epg.js')
-const { addPendingSkip, listPendingSkips, rekeyPendingSkip, removePendingSkipsFor } = await import('../src/pending-skips.js')
+const { addPendingSkip, isStaleSkip, listPendingSkips, matchesPendingSkip, rekeyPendingSkip, removePendingSkipsFor } = await import('../src/pending-skips.js')
 
 before(() => db.migrate.latest())
 
@@ -134,4 +134,14 @@ test('withPendingSkipsApplied: moves a held skip to its entry when the guide mov
     reloadState: async () => assert.fail('no reload when nothing was skipped'),
   })
   assert.deepEqual(moved, [['h-old', 'h-new']])
+})
+
+test('pending skips: a missing programme id is never stored, matched, or counted as a change', async () => {
+  const skip = skipOf('n-1', START)
+  const entry = { ...skip, programId: null }
+  await addPendingSkip(entry)
+  assert.deepEqual(await listPendingSkips({ nowMs: START - 1 }), [])
+  assert.equal(isStaleSkip({ skip, entry }), false)
+  assert.equal(matchesPendingSkip({ skip: { ...skip, programId: 'null', name: 'Another show' }, entry }), false)
+  assert.equal(matchesPendingSkip({ skip, entry }), true)
 })

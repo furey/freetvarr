@@ -130,8 +130,12 @@ export const createLibraryScan = ({
 }
 
 export const managerUpdatesOf = ({ rows, index }) => {
-  const paths = createPathIndex(index.values())
-  return rows.map((row) => managerUpdateOf({ row, found: findInPathIndex({ index: paths, filePath: row.file_path }) }))
+  const paths = createPathIndex(index.files.values())
+  const isChecked = (row) => appsForKind(row.kind).every((app) => index.apps.includes(app))
+  return rows
+    .map((row) => ({ row, found: findInPathIndex({ index: paths, filePath: row.file_path }) }))
+    .filter(({ row, found }) => found || isChecked(row))
+    .map(managerUpdateOf)
 }
 
 const managerUpdateOf = ({ row, found }) => ({

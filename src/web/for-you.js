@@ -36,14 +36,14 @@ export const OTHER_LANGUAGE_OPTIONS = [
 export const SECTION_TITLES = {
   'ready-to-watch': 'Ready to watch',
   'finish-started': 'Finish what you started',
-  'coming-up': 'Coming up this week for you',
-  'new-seasons': 'New seasons and returning',
+  'coming-up': 'Coming up from your shows',
+  'new-seasons': 'New seasons and returns',
   'might-like': 'You might like',
   'tonight-movies': 'Movies worth recording tonight',
   'top-rated-series': 'Top rated series this week',
   'top-rated': 'Top rated movies this week',
-  movies: 'Movies for you',
-  premieres: 'Premieres and movies this week',
+  movies: 'Movies this week',
+  premieres: 'Premieres this week',
 }
 
 export const TIER_LABELS = { basic: 'Basic', standard: 'Standard', plus: 'Plus' }
@@ -486,6 +486,13 @@ export const undoneMovieKindToastOf = ({ title, kind }) => (kind === 'not-movie'
   : `${title} is no longer listed as a movie`)
 
 export const tierLabelOf = (tier) => TIER_LABELS[tier] ?? 'Basic'
+
+export const withFreshProbe = ({ settings, fresh }) => ({
+  ...settings,
+  ...Object.fromEntries(PROBE_FIELDS.map((field) => [field, fresh[field]])),
+})
+
+const PROBE_FIELDS = ['tier', 'tierReason', 'probe', 'embeddings']
 
 export const tierSummaryOf = (settings) => {
   const tier = tierLabelOf(settings?.tier)

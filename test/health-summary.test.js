@@ -44,6 +44,8 @@ test('healthSummaryOf: Doctor checks name the check, TVHeadend ones say so', () 
   const plex = healthSummaryOf({ doctorChecks: [{ group: 'plex', title: 'Plex library', status: 'fail' }] })
   assert.match(plex.sentence, /\bPlex library check\b.*failed/)
   assert.doesNotMatch(plex.sentence, /TVHeadend/)
+  const box = healthSummaryOf({ doctorChecks: [{ group: 'tvheadend', title: 'Freetvbox', status: 'fail' }] })
+  assert.match(box.sentence, /^The Freetvbox check failed/)
   assert.equal(healthSummaryOf({ doctorChecks: [{ title: 'Syncs', status: 'skip' }] }).level, 'ok')
 })
 

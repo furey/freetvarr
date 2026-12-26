@@ -1,61 +1,39 @@
 ---
 title: Sonarr and Radarr
 description: >-
-  Optional Sonarr and Radarr connection: Freetvarr deletes the episodes and films they
-  downloaded through them, so a deleted file does not download again.
+  If you use Sonarr or Radarr, connect them so that an episode or film you delete
+  in Freetvarr doesn't download again.
 ---
 
 # Sonarr and Radarr
 
-<Illustration name="sonarr-radarr" />
+If you use [Sonarr](https://sonarr.tv/) or [Radarr](https://radarr.video/) to download shows and films, their files appear in Freetvarr's Recordings too, once [Plex](/guide/plex#your-whole-library) is connected. Connect Sonarr and Radarr here too, so that when you delete one of those files in Freetvarr, the app that downloaded it doesn't fetch it again. If you don't use either, you can skip this page.
 
-[Sonarr](https://sonarr.tv/) and [Radarr](https://radarr.video/) are apps that download TV episodes and films. They are optional. When [Plex](https://www.plex.tv/) is connected, Recordings lists your [whole Plex library](/guide/plex#your-whole-library), including the episodes and films Sonarr and Radarr downloaded. Connect Sonarr and Radarr so that a delete in Freetvarr goes through them:
-
-1. When **Stop downloading it again** is on (the default), Freetvarr asks Sonarr or Radarr to stop monitoring the episode or film.
-2. Freetvarr asks Sonarr or Radarr to delete the file. The file goes to its recycle bin when the recycle bin is on.
-3. Freetvarr refreshes the Plex library.
-
-If the delete fails, Freetvarr asks Sonarr or Radarr to monitor the episode or film again (if it stopped monitoring first), and the dialog says that nothing was deleted.
-
-Without a connection, Freetvarr leaves files that Sonarr or Radarr downloaded alone, so Sonarr and Radarr don't quietly download them again. Files that no app manages, such as [Fetch exports](/guide/leaving-fetch#saving-your-fetch-recordings) or copies you made yourself, are deleted from the disk after a dialog that shows the full path.
+> [!WARNING]<br>
+> Connect Sonarr and Radarr before you delete anything they downloaded. Until then, Freetvarr can't tell their files from your own. It deletes the file from the disk, there's no recycle bin, and Sonarr or Radarr may download it again.
 
 ## Connect Sonarr and Radarr
 
 <!-- markdownlint-disable MD033 -->
 <BrowserFrame label="http://freetvarr.lan/#/settings/arr">
-  <img src="../img/screenshot-arr.png" alt="Settings → RECORDING → Sonarr and Radarr, with both apps connected" width="2560" height="1872" loading="lazy">
+  <img src="../img/screenshot-arr.png" alt="Settings → RECORDING → Sonarr and Radarr, with both apps connected and both recycle bins off" width="2560" height="1872" loading="lazy">
 </BrowserFrame>
 <!-- markdownlint-enable MD033 -->
 
-1. Open Settings → RECORDING → Sonarr and Radarr.
-2. Press **Find Sonarr and Radarr**. Freetvarr looks on its own server, at ports `8989` and `7878`, and fills in each empty address it finds. The line beside the button says what it found, such as `Sonarr found. Radarr found; paste its API key.`
-3. Check the **Sonarr URL** and **Radarr URL**. Each is the address you open Sonarr or Radarr at in a browser, such as `http://192.168.1.10:8989`.
-4. If an **API key** field is empty, open Sonarr or Radarr, go to **Settings → General**, copy the **API Key**, and paste it into the field.
-5. Press **Save settings**.
-6. Press **Test connection** under each app. `Connected` shows the version, the number of series or films, and the recycle bin setting. `Not connected` shows the reason.
+1. In Freetvarr, open Settings → RECORDING → Sonarr and Radarr.
+2. Press **Find Sonarr and Radarr**. If it misses one, enter the address that you open the app at in a browser, for example `http://192.168.1.10:8989`.
+3. In Sonarr or Radarr, open **Settings → General** and copy the **API Key**.
+4. Paste it into **API key** in Freetvarr.
+5. Press **Test connection** under each app.
+6. Press **Save settings**.
 
-## Read the API keys for you
+The test also tells you whether the app's recycle bin is on. If it's off, you can't get a deleted file back. You turn it on in Sonarr or Radarr.
 
-Freetvarr can read each API key from Sonarr's and Radarr's `config.xml`, the same way it reads the [Plex token](/guide/plex#the-token). The [Docker Compose](https://docs.docker.com/compose/) file mounts each file read-only into the Freetvarr Docker container.
-
-1. Add the host path of each file to the `.env` file beside your `docker-compose.yml`:
-
-   ```bash
-   SONARR_CONFIG_PATH=/path/to/sonarr/config.xml
-   RADARR_CONFIG_PATH=/path/to/radarr/config.xml
-   ```
-
-2. In a terminal in the folder that holds your `docker-compose.yml` ([The compose folder](/guide/updating#the-compose-folder)), recreate the Freetvarr Docker container:
-
-   ```sh
-   docker compose up -d freetvarr
-   ```
-
-Under each **API key** field, Settings then says `Read from Sonarr's config.xml.` or `Read from Radarr's config.xml.` Freetvarr uses the key from the file only for an address on its own server at the port in `config.xml`. A key you paste in Settings wins over the file. If you set the key with an environment variable in Sonarr or Radarr, the file does not hold it, so paste it in Settings.
+Sonarr and Radarr need to see your library at the same paths as Plex, or at paths that end in the same show and season folders. If they don't, Freetvarr treats their files as your own.
 
 ## When you delete
 
-An episode can have two copies: Freetvarr's recording and a file that Sonarr, Radarr, or you added. The delete dialog for that episode asks which to delete: **Both**, **Recording**, or the other copy (**Sonarr copy**, **Radarr copy**, or **Other copy**). The dialog lists each file, its size, and whether it goes through Sonarr, through Radarr, or from the disk.
+Before anything goes, Freetvarr lists what it will delete, and whether that happens through Sonarr, through Radarr or straight from the disk. If you have both a recording and a download of an episode, you choose which to delete, or both. That choice is only there for a single episode. When you delete several at once, both copies go.
 
 <!-- markdownlint-disable MD033 -->
 <BrowserFrame label="http://freetvarr.lan/#/recordings/show/ncis">
@@ -63,12 +41,32 @@ An episode can have two copies: Freetvarr's recording and a file that Sonarr, Ra
 </BrowserFrame>
 <!-- markdownlint-enable MD033 -->
 
-**Stop downloading it again**, in the **WHEN YOU DELETE** group of Settings → RECORDING → Sonarr and Radarr, is on by default. Turn it off only if you want Sonarr and Radarr to download a deleted episode or film again.
+> [!WARNING]<br>
+> Files that you added yourself are deleted from the disk for good. For a single episode, the dialog shows the full path. For several, it shows only how many files and their size.
 
-**Delete all episodes** on a show that Sonarr downloads also offers **Remove the series from Sonarr too**. It is off until you tick it. When ticked, Sonarr removes the series and adds it to its import list exclusions (Sonarr's list of series that an import list must not add), so a list does not add it back.
+If Freetvarr knows that a file came from Sonarr or Radarr but that app has no API key or isn't answering, it won't delete the file. If you've stopped using the app, clear its address in Settings → RECORDING → Sonarr and Radarr. Freetvarr can then delete the file from the disk for good.
 
-## Notes
+If Sonarr or Radarr can't delete a file, it stays where it is and the app goes on monitoring it.
 
-- Sonarr and Radarr must see the library at the same paths as Plex, or at paths that end in the same show and season folders.
-- A file that holds two episodes, such as `S01E01-E02`, is deleted once; the dialog lists both episodes.
-- A file with another hard link on the disk (a second name for the same file data) frees no space when you delete it. The dialog says so.
+New episodes still download after you delete old ones. To stop the whole show, choose **Delete all episodes** and tick **Remove the series from Sonarr too**. That also adds it to Sonarr's list of excluded series, so an import list won't bring it back.
+
+To let deleted episodes and films download again, turn off **Stop downloading it again** in Settings → RECORDING → Sonarr and Radarr.
+
+## API keys from config.xml {#read-the-api-keys-for-you}
+
+If Sonarr and Radarr run on the same computer as Freetvarr, you can let Freetvarr read the keys from their settings files.
+
+1. Add the path of each file to `.env` in the [folder with your `docker-compose.yml`](/guide/updating#the-compose-folder):
+
+   ```ini
+   SONARR_CONFIG_PATH=/path/to/sonarr/config.xml
+   RADARR_CONFIG_PATH=/path/to/radarr/config.xml
+   ```
+
+2. In a terminal in that folder, run:
+
+   ```sh
+   docker compose up -d freetvarr
+   ```
+
+A key that you paste in Settings is used ahead of the one in the file.

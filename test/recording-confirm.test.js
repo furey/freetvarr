@@ -62,6 +62,22 @@ test('removeFromTvhConfirm: library copy stays, history kept, cannot undo', () =
   assert.match(dialog.body[3], /cannot undo/)
 })
 
+const NOW_MS = Date.parse('2026-12-04T00:00:00Z')
+
+test('removeFromTvhConfirm: says when the library copy was cut, and how long the original stays', () => {
+  const cut = { ad_cut_at: '2026-12-01T00:00:00.000Z' }
+  const only = removeFromTvhConfirm({ recording: recording(cut), timeZone: 'UTC', nowMs: NOW_MS })
+  assert.equal(only.body.length, 5)
+  assert.match(only.body[2], /cut the ads.*TVHeadend has the only copy of the original/)
+  const kept = { ...cut, ad_backup_saved_at: cut.ad_cut_at, ad_backup_uncut: 1, ad_backup_kept_until: '2026-12-08T00:00:00.000Z' }
+  assert.match(removeFromTvhConfirm({ recording: recording(kept), timeZone: 'UTC', nowMs: NOW_MS }).body[2], /cut the ads.*original until Tue 8 Dec\./)
+  const late = removeFromTvhConfirm({ recording: recording(kept), timeZone: 'UTC', nowMs: Date.parse('2026-12-09T00:00:00Z') })
+  assert.match(late.body[2], /original.*next sync/)
+  assert.doesNotMatch(late.body[2], /Dec/)
+  const cutTwice = removeFromTvhConfirm({ recording: recording({ ...kept, ad_backup_uncut: 0 }), timeZone: 'UTC', nowMs: NOW_MS })
+  assert.match(cutTwice.body[2], /only copy of the original/)
+})
+
 test('removeFromTvhConfirm: warns when the library copy is already gone', () => {
   const dialog = removeFromTvhConfirm({ recording: recording({ library_file_present: false }) })
   assert.ok(dialog.body[1].includes(FILE))

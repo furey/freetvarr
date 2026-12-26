@@ -8,6 +8,9 @@ export const NEW_RECORDINGS_LIMIT = 12
 export const continueWatchingUrl = '/api/library/episodes?state=in-progress&limit=1'
 export const newRecordingsUrl = `/api/library/episodes?state=new&limit=${NEW_RECORDINGS_LIMIT}`
 
+export const hasNothingRecorded = ({ inProgress = [], newRecordings = [], shows = [] }) =>
+  !inProgress.length && !newRecordings.length && !shows.some((show) => show.counts?.total)
+
 export const episodeCodeOf = ({ season, episode }) => {
   const parts = [season != null ? `S${season}` : '', episode != null ? `E${episode}` : '']
   return parts.filter(Boolean).join(' ')

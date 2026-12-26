@@ -5,6 +5,7 @@ import { ARR_APPS, ARR_DEFAULT_PORTS, arrConfigOf, createArrClient, pingArr, rec
 import { createCircuitBreaker } from './outbound-http.js'
 import { radarrEntryOf, sonarrEntryOf } from './arr-files.js'
 import { hostOf as urlHostOf, isThisMachineHost, keepsSecretBinding, portOf } from './url-binding.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export const loadArrSettings = async ({ readConfig = readArrConfig } = {}) => {
   const entries = await Promise.all(ARR_APPS.map(async (app) => {
@@ -20,7 +21,7 @@ export const loadArrSettings = async ({ readConfig = readArrConfig } = {}) => {
 }
 
 export const arrSettingOf = ({ app, url, savedKey, fileConfig, interfaces }) => {
-  const cleanUrl = (url || '').trim().replace(/\/+$/, '') || null
+  const cleanUrl = stripTrailingSlashes((url || '').trim()) || null
   const fileKey = fileConfig?.apiKey && fileKeyFits({ app, url: cleanUrl, fileConfig, interfaces }) ? fileConfig.apiKey : null
   return {
     url: cleanUrl,
@@ -29,6 +30,8 @@ export const arrSettingOf = ({ app, url, savedKey, fileConfig, interfaces }) => 
     configFound: Boolean(fileConfig),
   }
 }
+
+export const addressedAppsOf = (settings) => ARR_APPS.filter((app) => settings[app]?.url)
 
 export const saveArrSettings = async (patch) => {
   const cleared = []
@@ -113,7 +116,7 @@ export const loadDiscoveryHosts = async () => discoveryHostsOf({
 export const buildManagerIndex = async ({ settings, clientFor = arrClientFor } = {}) => {
   const chosen = settings ?? await loadArrSettings()
   const [sonarr, radarr] = await Promise.all([clientFor('sonarr', { settings: chosen }), clientFor('radarr', { settings: chosen })])
-  if (!sonarr && !radarr) return new Map()
+  if (!sonarr && !radarr) return null
   const index = new Map()
   if (sonarr) {
     for (const series of await sonarr.series()) {
@@ -123,7 +126,7 @@ export const buildManagerIndex = async ({ settings, clientFor = arrClientFor } =
   if (radarr) {
     for (const movie of await radarr.movies()) addEntry(index, radarrEntryOf(movie))
   }
-  return index
+  return { files: index, apps: [sonarr && 'sonarr', radarr && 'radarr'].filter(Boolean) }
 }
 
 export const listSonarrSeries = async ({ clientFor = arrClientFor } = {}) => {

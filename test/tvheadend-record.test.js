@@ -39,6 +39,7 @@ const server = http.createServer(async (req, res) => {
   const form = await readBody(req)
   res.setHeader('Content-Type', 'application/json')
   if (pathname === '/api/dvr/entry/grid_upcoming') return res.end(JSON.stringify({ entries: tvh.upcoming }))
+  if (pathname === '/api/serverinfo') return res.end(JSON.stringify({ sw_version: '4.3-2400' }))
   if (pathname === '/api/dvr/config/grid') return res.end(JSON.stringify({ entries: [{ uuid: 'cfg', name: '' }] }))
   if (pathname === '/api/dvr/entry/create_by_event') {
     tvh.creates.push(Object.fromEntries(form))

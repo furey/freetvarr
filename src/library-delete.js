@@ -55,6 +55,11 @@ export const deletionTargets = (row, roots) => {
   }
 }
 
+export const isOnlyOnBox = (row) => row.source !== 'plex'
+  && !row.deleted_from_tvh_at
+  && !row.other_versions?.length
+  && (!row.file_path || row.library_state === 'not_in_library')
+
 export const isSafeTarget = ({ realFile, realRoot }) => isInside(realFile, realRoot)
 
 export const bytesFreed = (entries = []) => {
@@ -167,7 +172,9 @@ const deleteOne = async ({ row, roots, tvh, fs, ownedElsewhere }) => {
   if (library.status === 'failed') {
     return { ...library, library: 'failed', tvh: 'skipped', libraryChanged: library.changed }
   }
-  const removal = await removeFromTvh({ row, tvh, fs })
+  const removal = tvh.keptOnBox && !row.deleted_from_tvh_at
+    ? { status: 'kept_on_box', entries: [] }
+    : await removeFromTvh({ row, tvh, fs })
   return {
     kind: library.kind,
     library: library.status,
@@ -257,7 +264,7 @@ const previewEntriesOf = async ({ row, roots, tvh, fs, ownedElsewhere }) => {
   for (const target of files) inspected.push(await inspectTarget({ target, realRoot, fs }))
   const present = inspected.filter((outcome) => outcome.status === 'present')
   const missing = Boolean(targets.root) && !(targets.file && inspected[0]?.status === 'present')
-  const source = row.deleted_from_tvh_at ? null : tvh.sourcePathFor?.(row) || null
+  const source = row.deleted_from_tvh_at || tvh.keptOnBox ? null : tvh.sourcePathFor?.(row) || null
   const sourceStat = source ? (await attempt(() => fs.lstat(source))).value : null
   const entries = [...present.map((outcome) => entryOf(outcome.stat))]
   if (sourceStat?.isFile()) entries.push(entryOf(sourceStat))

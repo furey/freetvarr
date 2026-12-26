@@ -9,7 +9,7 @@ import {
 import { RESET_CONFIRM_BODY, resetConfirm, restoreOpenAccessConfirm } from '/confirm-copy.js'
 import { useConfirm } from '/components/dialogs.js'
 import { dataCreditsOf } from '/data-credits.js'
-import { holdAtLeast } from '/pending.js'
+import { fieldAfterCheck, holdAtLeast, holdCheck, runNow } from '/pending.js'
 import { clearedSecretToastOf, rootFieldErrorOf } from '/save-notice.js'
 import { toast } from '/shared/toast.js'
 import { createSettingBaseline } from '/setting-baseline.js'
@@ -17,8 +17,10 @@ import { api, fetchSettings } from '/shared/api.js'
 import { forYouWrite } from '/shared/taste-store.js'
 import { FLASH_DEFAULT_MS } from '/shared/composables.js'
 import { tvhDetectSummary, tvhTestSummary } from '/shared/format.js'
+import { FREETVBOX_TVHEADEND_TEXT, freetvboxStatusText } from '/freetvbox-text.js'
 import {
   makeStatus,
+  mediaFolderStatus,
   usePathCheck,
   recordingsFolderStatus,
   tvhRecordingsPathStatus,
@@ -70,11 +72,8 @@ export const SettingsView = {
             <h3 class="ui-group-label">Server</h3>
             <div class="ui-group">
               <div class="settings-row settings-row-actions">
-                <button type="button" class="ui-button" @click="detectTvh" :disabled="tvhDetecting">
-                  <template v-if="tvhDetecting">Scanning…</template><template v-else><search-icon /> Auto-discover TVHeadend</template>
-                </button>
-                <span v-if="tvhDiscoverText" :class="['status-readout', tvhDiscoverKind]">{{ tvhDiscoverText }}</span>
-                <span v-else class="settings-row-meta">Looks on this computer, port 9981.</span>
+                <check-button class="ui-button" :checking="tvhDetecting" busy-label="Scanning…" @click="detectTvh"><search-icon /> Auto-discover TVHeadend</check-button>
+                <check-status :class="['status-readout', tvhDiscoverKind]" :text="tvhDiscoverText" :checking="tvhDetecting"><template #idle><span class="settings-row-meta">Looks on this computer, port 9981.</span></template></check-status>
               </div>
               <div v-if="tvhCandidates.length > 1" class="settings-row">
                 <p class="settings-row-meta">Several TVHeadend servers answered. Pick one:</p>
@@ -101,14 +100,21 @@ export const SettingsView = {
                 </div>
               </div>
               <div class="settings-row settings-row-actions">
-                <button type="button" class="ui-button" @click="testTvh" :disabled="tvhTesting">
-                  <template v-if="tvhTesting">Testing…</template><template v-else><pulse-icon /> Test connection</template>
-                </button>
-                <span v-if="tvhStatus" :class="['status-readout', tvhStatusKind]">{{ tvhStatus }}</span>
+                <check-button class="ui-button" :checking="tvhTesting" @click="testTvh"><pulse-icon /> Test connection</check-button>
+                <check-status :class="['status-readout', tvhStatusKind]" :text="tvhStatus" :checking="tvhTesting" />
               </div>
             </div>
           </div>
-          <div v-if="tvhOpenEntryBackupSet" class="settings-group" data-setting="open-access">
+          <div v-if="freetvbox?.box" class="settings-group" data-setting="freetvbox">
+            <h3 class="ui-group-label">Freetvbox</h3>
+            <div class="ui-group">
+              <div class="settings-row">
+                <p class="settings-row-meta is-balanced">{{ FREETVBOX_TVHEADEND_TEXT }}</p>
+                <p class="settings-row-meta">{{ freetvboxStatusText(freetvbox) }}</p>
+              </div>
+            </div>
+          </div>
+          <div v-if="tvhOpenEntryBackupSet && !freetvbox?.box" class="settings-group" data-setting="open-access">
             <h3 class="ui-group-label">Open access</h3>
             <div class="ui-group">
               <div class="settings-row settings-row-actions">
@@ -159,39 +165,33 @@ export const SettingsView = {
                 <label class="field-label" for="settings-media-root">Media root <span class="settings-label-note">(inside container)</span></label>
                 <div class="field-action">
                   <div class="field-action-controls">
-                    <input v-no-autofill id="settings-media-root" type="text" :class="['field-input', { 'is-invalid': mediaRootStatus && mediaRootStatusKind === 'err' }]" v-model="mediaRoot" placeholder="/data/media/tv" />
-                    <button type="button" :class="['ui-button', { 'is-pending': mediaRootTesting }]" @click="testMediaRoot" :disabled="mediaRootTesting">
-                      <template v-if="mediaRootTesting"><span class="spinner" aria-hidden="true"></span> Testing…</template><template v-else><pulse-icon /> Test path</template>
-                    </button>
+                    <input v-no-autofill id="settings-media-root" type="text" :class="['field-input', { 'is-invalid': mediaRootCheck.text && mediaRootCheck.kind === 'err' && !mediaRootCheck.checking }]" v-model="mediaRoot" placeholder="/data/media/tv" />
+                    <check-button class="ui-button" :checking="mediaRootCheck.checking" busy-label="Checking…" @click="mediaRootCheck.run"><pulse-icon /> Test path</check-button>
                   </div>
                 </div>
-                <p v-if="mediaRootStatus" :class="['status-readout', 'field-status', mediaRootStatusKind]" role="status">{{ mediaRootStatus }}</p>
+                <check-status :class="['status-readout', 'field-status', mediaRootCheck.kind]" :text="mediaRootCheck.text" :checking="mediaRootCheck.checking" />
                 <p class="settings-hint">The folder Freetvarr saves TV episodes to. Plex reads it. Enter the path Freetvarr sees, from the <code>volumes</code> in <code>docker-compose.yml</code>. If you change the folder there, change it here too.</p>
               </div>
               <div class="settings-row" data-setting="oneoff-root">
                 <label class="field-label" for="settings-oneoff-root">One-off folder <span class="settings-label-note">(inside container)</span></label>
                 <div class="field-action">
                   <div class="field-action-controls">
-                    <input v-no-autofill id="settings-oneoff-root" type="text" :class="['field-input', { 'is-invalid': oneOffRootStatus && oneOffRootStatusKind === 'err' }]" v-model="oneOffRoot" placeholder="/data/media/one-offs" />
-                    <button type="button" :class="['ui-button', { 'is-pending': oneOffRootTesting }]" @click="testOneOffRoot" :disabled="oneOffRootTesting">
-                      <template v-if="oneOffRootTesting"><span class="spinner" aria-hidden="true"></span> Testing…</template><template v-else><pulse-icon /> Test path</template>
-                    </button>
+                    <input v-no-autofill id="settings-oneoff-root" type="text" :class="['field-input', { 'is-invalid': oneOffRootCheck.text && oneOffRootCheck.kind === 'err' && !oneOffRootCheck.checking }]" v-model="oneOffRoot" placeholder="/data/media/one-offs" />
+                    <check-button class="ui-button" :checking="oneOffRootCheck.checking" busy-label="Checking…" @click="oneOffRootCheck.run"><pulse-icon /> Test path</check-button>
                   </div>
                 </div>
-                <p v-if="oneOffRootStatus" :class="['status-readout', 'field-status', oneOffRootStatusKind]" role="status">{{ oneOffRootStatus }}</p>
+                <check-status :class="['status-readout', 'field-status', oneOffRootCheck.kind]" :text="oneOffRootCheck.text" :checking="oneOffRootCheck.checking" />
                 <p class="settings-hint">Recordings that match no series go here, one folder per title. In Plex, add an "Other Videos" library for this folder.</p>
               </div>
               <div class="settings-row" data-setting="movies-root">
                 <label class="field-label" for="settings-movies-root">Movies folder <span class="settings-label-note">(inside container, optional)</span></label>
                 <div class="field-action">
                   <div class="field-action-controls">
-                    <input v-no-autofill id="settings-movies-root" type="text" :class="['field-input', { 'is-invalid': moviesRootStatus && moviesRootStatusKind === 'err' }]" v-model="moviesRoot" placeholder="empty: films go to the one-off folder" />
-                    <button type="button" :class="['ui-button', { 'is-pending': moviesRootTesting }]" @click="testMoviesRoot" :disabled="moviesRootTesting || !moviesRoot.trim()">
-                      <template v-if="moviesRootTesting"><span class="spinner" aria-hidden="true"></span> Testing…</template><template v-else><pulse-icon /> Test path</template>
-                    </button>
+                    <input v-no-autofill id="settings-movies-root" type="text" :class="['field-input', { 'is-invalid': moviesRootCheck.text && moviesRootCheck.kind === 'err' && !moviesRootCheck.checking }]" v-model="moviesRoot" placeholder="empty: films go to the one-off folder" />
+                    <check-button class="ui-button" :checking="moviesRootCheck.checking" busy-label="Checking…" :disabled="!moviesRoot.trim()" @click="moviesRootCheck.run"><pulse-icon /> Test path</check-button>
                   </div>
                 </div>
-                <p v-if="moviesRootStatus" :class="['status-readout', 'field-status', moviesRootStatusKind]" role="status">{{ moviesRootStatus }}</p>
+                <check-status :class="['status-readout', 'field-status', moviesRootCheck.kind]" :text="moviesRootCheck.text" :checking="moviesRootCheck.checking" />
                 <p class="settings-hint">Films that match no series go here, as <code>Title (Year)/Title (Year).ts</code>. In Plex, add a "Movies" library for this folder.</p>
               </div>
             </div>
@@ -203,25 +203,21 @@ export const SettingsView = {
                 <label class="field-label" for="settings-recordings-root">As Freetvarr sees it</label>
                 <div class="field-action">
                   <div class="field-action-controls">
-                    <input v-no-autofill id="settings-recordings-root" type="text" :class="['field-input', { 'is-invalid': recordingsCheck.text && recordingsCheck.kind === 'err' }]" v-model="recordingsRoot" placeholder="/data/recordings" />
-                    <button type="button" :class="['ui-button', { 'is-pending': recordingsCheck.checking }]" @click="recordingsCheck.run" :disabled="recordingsCheck.checking">
-                      <template v-if="recordingsCheck.checking"><span class="spinner" aria-hidden="true"></span> Checking…</template><template v-else><pulse-icon /> Test path</template>
-                    </button>
+                    <input v-no-autofill id="settings-recordings-root" type="text" :class="['field-input', { 'is-invalid': recordingsCheck.text && recordingsCheck.kind === 'err' && !recordingsCheck.checking }]" v-model="recordingsRoot" placeholder="/data/recordings" />
+                    <check-button class="ui-button" :checking="recordingsCheck.checking" busy-label="Checking…" @click="recordingsCheck.run"><pulse-icon /> Test path</check-button>
                   </div>
                 </div>
-                <p v-if="recordingsCheck.text" :class="['status-readout', 'field-status', recordingsCheck.kind]" role="status">{{ recordingsCheck.text }}</p>
+                <check-status :class="['status-readout', 'field-status', recordingsCheck.kind]" :text="recordingsCheck.text" :checking="recordingsCheck.checking" />
               </div>
               <div class="settings-row" data-setting="tvh-recordings-path">
                 <label class="field-label" for="settings-tvh-recordings-path">As TVHeadend sees it</label>
                 <div class="field-action">
                   <div class="field-action-controls">
-                    <input v-no-autofill id="settings-tvh-recordings-path" type="text" :class="['field-input', { 'is-invalid': tvhPathCheck.text && tvhPathCheck.kind === 'err' }]" v-model="tvhRecordingsPath" placeholder="/recordings" />
-                    <button type="button" :class="['ui-button', { 'is-pending': tvhPathCheck.checking }]" @click="tvhPathCheck.run" :disabled="tvhPathCheck.checking">
-                      <template v-if="tvhPathCheck.checking"><span class="spinner" aria-hidden="true"></span> Checking…</template><template v-else><pulse-icon /> Check TVHeadend</template>
-                    </button>
+                    <input v-no-autofill id="settings-tvh-recordings-path" type="text" :class="['field-input', { 'is-invalid': tvhPathCheck.text && tvhPathCheck.kind === 'err' && !tvhPathCheck.checking }]" v-model="tvhRecordingsPath" placeholder="/recordings" />
+                    <check-button class="ui-button" :checking="tvhPathCheck.checking" busy-label="Checking…" @click="tvhPathCheck.run"><pulse-icon /> Check TVHeadend</check-button>
                   </div>
                 </div>
-                <p v-if="tvhPathCheck.text" :class="['status-readout', 'field-status', tvhPathCheck.kind]" role="status">{{ tvhPathCheck.text }}</p>
+                <check-status :class="['status-readout', 'field-status', tvhPathCheck.kind]" :text="tvhPathCheck.text" :checking="tvhPathCheck.checking" />
               </div>
             </div>
             <p class="settings-note">TVHeadend and Freetvarr must share this folder. Each can see it at a different path; enter the path each one sees.</p>
@@ -240,11 +236,8 @@ export const SettingsView = {
             <h3 class="ui-group-label">Plex server</h3>
             <div class="ui-group">
               <div class="settings-row settings-row-actions">
-                <button type="button" class="ui-button" @click="discoverPlex" :disabled="plexDiscovering">
-                  <template v-if="plexDiscovering">Scanning…</template><template v-else><search-icon /> Auto-discover Plex</template>
-                </button>
-                <span v-if="plexDiscoverText" :class="['status-readout', plexDiscoverKind]">{{ plexDiscoverText }}</span>
-                <span v-else class="settings-row-meta">Looks on your home network.</span>
+                <check-button class="ui-button" :checking="plexDiscovering" busy-label="Scanning…" @click="discoverPlex"><search-icon /> Auto-discover Plex</check-button>
+                <check-status :class="['status-readout', plexDiscoverKind]" :text="plexDiscoverText" :checking="plexDiscovering"><template #idle><span class="settings-row-meta">Looks on your home network.</span></template></check-status>
               </div>
               <div v-if="plexCandidates.length > 1" class="settings-row">
                 <p class="settings-row-meta">Freetvarr found more than one Plex server. Pick yours:</p>
@@ -264,12 +257,10 @@ export const SettingsView = {
                   <div class="field-action-controls">
                     <input v-no-autofill id="settings-plex-token" type="password" :class="['field-input', { 'is-invalid': plexTokenStatus && plexTokenStatusKind === 'err' }]" v-model="plexToken"
                       :placeholder="plexTokenSet ? '••••• (stored)' : 'paste your Plex token'" autocomplete="off" />
-                    <button type="button" :class="['ui-button', { 'is-pending': plexDetecting }]" @click="detectPlexToken" :disabled="plexDetecting">
-                      <template v-if="plexDetecting"><span class="spinner" aria-hidden="true"></span> Detecting…</template><template v-else><bolt-icon /> Auto-detect token</template>
-                    </button>
+                    <check-button class="ui-button" :checking="plexDetecting" busy-label="Detecting…" @click="detectPlexToken"><bolt-icon /> Auto-detect token</check-button>
                   </div>
                 </div>
-                <p v-if="plexTokenStatus" :class="['status-readout', 'field-status', plexTokenStatusKind]" role="status">{{ plexTokenStatus }}</p>
+                <check-status :class="['status-readout', 'field-status', plexTokenStatusKind]" :text="plexTokenStatus" :checking="plexDetecting" />
                 <p class="settings-hint">Auto-detect token reads the token from Plex's settings file. It works with the Plex in Freetvarr's compose file.</p>
                 <details class="settings-disclosure" :open="plexPrefsOpen">
                   <summary class="ui-disclosure-summary">Token not found?</summary>
@@ -321,13 +312,9 @@ export const SettingsView = {
                   placeholder="number of the one-off library" />
               </div>
               <div class="settings-row settings-row-actions">
-                <button type="button" class="ui-button ui-button-sm" @click="loadPlexSections" :disabled="plexProbing">
-                  <template v-if="plexProbing">Loading…</template><template v-else><download-icon /> Load libraries</template>
-                </button>
-                <button type="button" class="ui-button ui-button-sm" @click="refreshPlexNow" :disabled="plexRefreshing">
-                  <template v-if="plexRefreshing">Refreshing…</template><template v-else><refresh-icon /> Refresh Plex now</template>
-                </button>
-                <span v-if="plexStatus" :class="['status-readout', plexStatusKind]">{{ plexStatus }}</span>
+                <check-button class="ui-button ui-button-sm" :checking="plexProbing" busy-label="Loading…" @click="loadPlexSectionsNow"><download-icon /> Load libraries</check-button>
+                <check-button class="ui-button ui-button-sm" :checking="plexRefreshing" busy-label="Refreshing…" @click="refreshPlexNow"><refresh-icon /> Refresh Plex now</check-button>
+                <check-status :class="['status-readout', plexStatusKind]" :text="plexStatus" :checking="plexProbing || plexRefreshing" />
               </div>
               <plex-library-setup class="settings-row" :plex-url="plexUrl" :plex-token="plexToken" :loads="plexSectionLoads"
                 @created="usePlexLibraries" />
@@ -400,7 +387,7 @@ export const SettingsView = {
         <section id="section-film-tv-info" class="settings-section">
           <p class="settings-intro">Pictures, ratings, reviews, cast, and genres from online film and TV databases.</p>
           <teleport v-if="section === 'film-tv-info'" defer to="#settings-page-info">
-            <info-button title="Film and TV info" doc="guide/tv-guide#missing-pictures" piece="metadata">
+            <info-button title="Film and TV info" doc="guide/film-tv-info#missing-pictures" piece="metadata">
               <p>Most programme pictures come from the TV guide. When a guide picture is missing, Freetvarr uses the show's poster from your Plex library, then from TVmaze, a free online TV database. For films and other shows TVmaze does not list, it finds the matching Wikipedia article through Wikidata and uses its picture, or the TMDB poster when you add a TMDB key.</p>
               <p>Films and drama series also get a score on the programme sheet. Film scores come from TMDB users. Show scores come from TMDB users when you add a TMDB key and TMDB has enough votes, and from TVmaze users otherwise. With a TMDB key, the sheet also shows a line from a TMDB review.</p>
               <p>A recorded show's page lists its cast and crew from TMDB and TVmaze, reality hosts included. More info on the programme sheet, the Info sheet, and the player shows the same cast and crew. Films without a TMDB key get cast and crew names from Wikidata, with no photos.</p>
@@ -547,7 +534,7 @@ export const SettingsView = {
         </div>
       </div>
 
-      <tv-apps-panel :tvh-url="tvhUrl" :show-info="section === 'tv-apps'" />
+      <tv-apps-panel :tvh-url="tvhUrl" :freetvbox="Boolean(freetvbox?.box)" :show-info="section === 'tv-apps'" />
 
       <section id="section-help" class="settings-section">
         <div class="settings-group">
@@ -637,6 +624,10 @@ export const SettingsView = {
     const tvhStatus = ref('')
     const tvhStatusKind = ref('ok')
     const tvhOpenEntryBackupSet = ref(false)
+    const freetvbox = ref(null)
+    const readFreetvbox = async ({ fresh = false } = {}) => {
+      freetvbox.value = await api('GET', `/api/freetvbox${fresh ? '?fresh=1' : ''}`).catch(() => freetvbox.value)
+    }
     const tvhUndoing = ref(false)
     const [tvhUndoText, tvhUndoKind, setTvhUndo] = makeStatus()
     const { confirming, confirmBusy, askConfirm, closeConfirm, runConfirmed } = useConfirm()
@@ -661,7 +652,7 @@ export const SettingsView = {
     }))
     const tvhPathCheck = usePathCheck(() => tvhRecordingsPathStatus({
       path: tvhRecordingsPath.value,
-      fill: (value) => (tvhRecordingsPath.value = value),
+      fill: (value) => { tvhRecordingsPath.value ||= value },
     }))
     const syncCron = ref('')
     const syncCronEffective = ref('')
@@ -702,9 +693,7 @@ export const SettingsView = {
     const resetting = ref(false)
     const resetError = ref('')
     const oneOffRoot = ref('')
-    const oneOffRootTesting = ref(false)
-    const oneOffRootStatus = ref('')
-    const oneOffRootStatusKind = ref('ok')
+    const oneOffRootCheck = usePathCheck(() => mediaFolderStatus(oneOffRoot.value || '/media/one-offs'))
     const importUnmatched = ref(true)
     const addToLibraryDefault = ref(true)
     const showArtworkLookup = ref(true)
@@ -722,14 +711,10 @@ export const SettingsView = {
     const tmdbKeySet = ref(false)
     const plexOneOffSectionId = ref('')
     const moviesRoot = ref('')
-    const moviesRootTesting = ref(false)
-    const moviesRootStatus = ref('')
-    const moviesRootStatusKind = ref('ok')
+    const moviesRootCheck = usePathCheck(() => mediaFolderStatus(moviesRoot.value))
     const plexMoviesSectionId = ref('')
     const mediaRoot = ref('')
-    const mediaRootTesting = ref(false)
-    const mediaRootStatus = ref('')
-    const mediaRootStatusKind = ref('ok')
+    const mediaRootCheck = usePathCheck(() => mediaFolderStatus(mediaRoot.value))
 
     const clearStatusLater = createClearTimer({ clear: () => (status.value = '') })
     const flash = ({ msg, kind = 'ok', ms = FLASH_DEFAULT_MS }) => {
@@ -738,18 +723,15 @@ export const SettingsView = {
       clearStatusLater(ms)
     }
 
-    const rootFieldStatus = {
-      media_root: [mediaRootStatus, mediaRootStatusKind],
-      oneoff_root: [oneOffRootStatus, oneOffRootStatusKind],
-      movies_root: [moviesRootStatus, moviesRootStatusKind],
-    }
+    const rootFieldChecks = () => ({
+      media_root: mediaRootCheck,
+      oneoff_root: oneOffRootCheck,
+      movies_root: moviesRootCheck,
+      recordings_root: recordingsCheck,
+      tvh_recordings_path: tvhPathCheck,
+    })
     const showRootFieldError = (problem) => {
-      if (!problem) return
-      if (problem.field === 'recordings_root') return recordingsCheck.show({ text: problem.text, kind: 'err' })
-      if (problem.field === 'tvh_recordings_path') return tvhPathCheck.show({ text: problem.text, kind: 'err' })
-      const [text, kind] = rootFieldStatus[problem.field]
-      text.value = problem.text
-      kind.value = 'err'
+      rootFieldChecks()[problem?.field]?.show({ text: problem.text, kind: 'err' })
     }
 
     const clearPlexStatusLater = createClearTimer({ clear: () => (plexStatus.value = '') })
@@ -785,6 +767,7 @@ export const SettingsView = {
     }
     onMounted(async () => {
       await loadSettings()
+      readFreetvbox()
       if (!isLandingPending()) await scrollToRouteSection()
     })
     const fillFrom = (s) => {
@@ -937,18 +920,18 @@ export const SettingsView = {
     const tvhDetecting = ref(false)
     const tvhCandidates = ref([])
     const [tvhDiscoverText, tvhDiscoverKind, setTvhDiscover] = makeStatus()
-    const useTvhCandidate = (c) => {
-      tvhUrl.value = c.url
+    const useTvhCandidate = (c, asked = tvhUrl.value) => {
+      tvhUrl.value = fieldAfterCheck({ asked, now: tvhUrl.value, answer: c.url })
       tvhCandidates.value = []
       setTvhDiscover(tvhDetectSummary(c), c.loopback ? 'info' : 'ok', 0)
     }
     const detectTvh = async () => {
       tvhDetecting.value = true
       tvhCandidates.value = []
-      setTvhDiscover('Scanning this host (~2s)…', 'busy', 0)
+      const asked = tvhUrl.value
       try {
-        const r = await api('POST', '/api/tvh-detect')
-        if (r.candidates.length === 1) useTvhCandidate(r.candidates[0])
+        const r = await holdCheck(() => api('POST', '/api/tvh-detect'))
+        if (r.candidates.length === 1) useTvhCandidate(r.candidates[0], asked)
         else {
           tvhCandidates.value = r.candidates
           setTvhDiscover(`${r.candidates.length} TVHeadend servers answered.`, 'info', 0)
@@ -962,16 +945,15 @@ export const SettingsView = {
 
     const testTvh = async () => {
       tvhTesting.value = true
-      tvhStatus.value = 'Contacting TVHeadend…'
-      tvhStatusKind.value = 'busy'
       try {
-        const r = await api('POST', '/api/tvh-test', settingsTvhTestBodyOf({
+        const r = await holdCheck(() => api('POST', '/api/tvh-test', settingsTvhTestBodyOf({
           url: tvhUrl.value,
           username: tvhUsername.value,
           password: tvhPassword.value,
-        }))
+        })))
         tvhStatus.value = tvhTestSummary(r)
         tvhStatusKind.value = 'ok'
+        readFreetvbox({ fresh: true })
       } catch (err) {
         tvhStatus.value = `Failed: ${err.message}${err.stage ? ` (stage: ${err.stage})` : ''}`
         tvhStatusKind.value = 'err'
@@ -980,12 +962,12 @@ export const SettingsView = {
       }
     }
 
-    const loadPlexSections = async () => {
+    const loadPlexSections = async ({ hold = runNow } = {}) => {
       plexProbing.value = true
       try {
         const body = { plex_url: plexUrl.value }
         if (plexToken.value) body.plex_token = plexToken.value
-        const { sections = [] } = await api('POST', '/api/plex-sections', body)
+        const { sections = [] } = await hold(() => api('POST', '/api/plex-sections', body))
         plexSections.value = sections
         plexSectionLoads.value++
         if (sections.length === 0) {
@@ -1000,6 +982,8 @@ export const SettingsView = {
       }
     }
 
+    const loadPlexSectionsNow = () => loadPlexSections({ hold: holdCheck })
+
     const usePlexLibraries = (selected) => {
       if (selected.tv) plexSectionId.value = selected.tv
       if (selected.oneoff) plexOneOffSectionId.value = selected.oneoff
@@ -1009,14 +993,15 @@ export const SettingsView = {
 
     const detectPlexToken = async () => {
       plexDetecting.value = true
+      const asked = plexToken.value
       try {
-        if (plexPrefsPath.value) {
-          await api('POST', '/api/settings', { plex_prefs_path: plexPrefsPath.value })
-        }
-        const r = await api('POST', '/api/plex-detect-token')
+        const r = await holdCheck(async () => {
+          if (plexPrefsPath.value) await api('POST', '/api/settings', { plex_prefs_path: plexPrefsPath.value })
+          return api('POST', '/api/plex-detect-token')
+        })
         if (r.ok) {
           plexTokenSet.value = true
-          plexToken.value = ''
+          plexToken.value = fieldAfterCheck({ asked, now: plexToken.value, answer: '' })
           setPlexTokenStatus(`Token detected from ${r.source}.`, 'ok', 5000)
         } else {
           setPlexTokenStatus(`Auto-detect failed: ${r.reason}`, 'err', 8000)
@@ -1032,13 +1017,13 @@ export const SettingsView = {
     const discoverPlex = async () => {
       plexDiscovering.value = true
       plexCandidates.value = []
-      setPlexDiscover('Searching your network (~2s)…', 'busy', 0)
+      const asked = plexUrl.value
       try {
-        const { servers = [] } = await api('POST', '/api/discover-plex')
+        const { servers = [] } = await holdCheck(() => api('POST', '/api/discover-plex'))
         if (servers.length === 0) {
           setPlexDiscover('No Plex server found on your network.', 'err', 5000)
         } else if (servers.length === 1) {
-          usePlexCandidate(servers[0])
+          usePlexCandidate(servers[0], asked)
         } else {
           plexCandidates.value = servers
           setPlexDiscover(`Found ${servers.length} Plex servers. Choose one below.`, 'info', 5000)
@@ -1050,60 +1035,11 @@ export const SettingsView = {
       }
     }
 
-    const usePlexCandidate = (c) => {
-      plexUrl.value = `http://${c.ip}:${c.port}`
+    const usePlexCandidate = (c, asked = plexUrl.value) => {
       plexCandidates.value = []
+      if (plexUrl.value !== asked) return setPlexDiscover(`Found ${c.name || 'Plex'} at ${c.ip}:${c.port}.`, 'info', 5000)
+      plexUrl.value = `http://${c.ip}:${c.port}`
       setPlexDiscover(`Selected ${c.name || 'Plex'} at ${c.ip}:${c.port}. Save to persist.`, 'ok', 5000)
-    }
-
-    const testOneOffRoot = async () => {
-      oneOffRootTesting.value = true
-      oneOffRootStatus.value = ''
-      try {
-        const r = await api('POST', '/api/media-root-test', { path: oneOffRoot.value || '/media/one-offs' })
-        oneOffRootStatus.value = r.ok ? `${r.path} is writable.` : r.error
-        oneOffRootStatusKind.value = r.ok ? 'ok' : 'err'
-      } catch (err) {
-        oneOffRootStatus.value = `Test failed: ${err.message}`
-        oneOffRootStatusKind.value = 'err'
-      } finally {
-        oneOffRootTesting.value = false
-      }
-    }
-
-    const testMoviesRoot = async () => {
-      moviesRootTesting.value = true
-      moviesRootStatus.value = ''
-      try {
-        const r = await api('POST', '/api/media-root-test', { path: moviesRoot.value })
-        moviesRootStatus.value = r.ok ? `${r.path} is writable.` : r.error
-        moviesRootStatusKind.value = r.ok ? 'ok' : 'err'
-      } catch (err) {
-        moviesRootStatus.value = `Test failed: ${err.message}`
-        moviesRootStatusKind.value = 'err'
-      } finally {
-        moviesRootTesting.value = false
-      }
-    }
-
-    const testMediaRoot = async () => {
-      mediaRootTesting.value = true
-      mediaRootStatus.value = ''
-      try {
-        const r = await api('POST', '/api/media-root-test', { path: mediaRoot.value })
-        if (r.ok) {
-          mediaRootStatus.value = `${r.path} is writable.`
-          mediaRootStatusKind.value = 'ok'
-        } else {
-          mediaRootStatus.value = r.error
-          mediaRootStatusKind.value = 'err'
-        }
-      } catch (err) {
-        mediaRootStatus.value = `Test failed: ${err.message}`
-        mediaRootStatusKind.value = 'err'
-      } finally {
-        mediaRootTesting.value = false
-      }
     }
 
     const askResetFreetvarr = () => askConfirm({
@@ -1133,7 +1069,7 @@ export const SettingsView = {
           plex_tv_section_id: plexSectionId.value,
         }
         if (plexToken.value) body.plex_token = plexToken.value
-        const r = await api('POST', '/api/plex-refresh', body)
+        const r = await holdCheck(() => api('POST', '/api/plex-refresh', body))
         if (r.triggered) setPlexStatus(`Plex refresh sent (HTTP ${r.status}).`)
         else if (r.skipped) setPlexStatus(`Not configured: ${r.reason}.`, 'info', 6000)
         else setPlexStatus(`Plex refresh failed: ${r.error}.`, 'err', 8000)
@@ -1146,7 +1082,7 @@ export const SettingsView = {
 
     return {
       routeSection, tvhUrl, tvhUsername, tvhPassword, tvhPasswordSet, tvhTesting, tvhStatus, tvhStatusKind,
-      tvhOpenEntryBackupSet, tvhUndoing, tvhUndoText, tvhUndoKind, askUndoTvhSecure,
+      tvhOpenEntryBackupSet, freetvbox, FREETVBOX_TVHEADEND_TEXT, freetvboxStatusText, tvhUndoing, tvhUndoText, tvhUndoKind, askUndoTvhSecure,
       confirming, confirmBusy, closeConfirm, runConfirmed,
       recordingsRoot, tvhRecordingsPath, recordingsCheck, tvhPathCheck,
       syncCron, syncCronEffective, syncSchedule, timeZone, tzSource,
@@ -1163,11 +1099,11 @@ export const SettingsView = {
       adRemovalEnabled, adOriginalRetentionDays, remuxMkvEnabled, comskipIniOverride,
       status, statusKind, plexStatus, plexStatusKind, saving, loaded, loading, loadError, loadSettings,
       resetting, resetError, askResetFreetvarr,
-      mediaRoot, mediaRootTesting, mediaRootStatus, mediaRootStatusKind, testMediaRoot,
-      oneOffRoot, oneOffRootTesting, oneOffRootStatus, oneOffRootStatusKind, testOneOffRoot,
+      mediaRoot, mediaRootCheck,
+      oneOffRoot, oneOffRootCheck,
       importUnmatched, addToLibraryDefault, showArtworkLookup, episodePictureOrder, episodePictureChoices: EPISODE_PICTURE_CHOICES, ratingsLookupEnabled, faceFocusEnabled, reviewsLookupEnabled, creditsLookupEnabled, genreLookup, genreCredits, tmdbKeySet, licences: LICENCES, dataCredits, plexOneOffSectionId, plexMoviesSectionId,
-      moviesRoot, moviesRootTesting, moviesRootStatus, moviesRootStatusKind, testMoviesRoot,
-      canSaveSettings, save, loadPlexSections, refreshPlexNow, detectPlexToken,
+      moviesRoot, moviesRootCheck,
+      canSaveSettings, save, loadPlexSectionsNow, refreshPlexNow, detectPlexToken,
       discoverPlex, usePlexCandidate,
       testTvh, detectTvh, tvhDetecting, tvhCandidates, useTvhCandidate,
       tvhDiscoverText, tvhDiscoverKind,
