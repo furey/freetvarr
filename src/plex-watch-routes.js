@@ -9,7 +9,7 @@ export const mountPlexWatchRoutes = ({ app, csrf, limiter, sync, loadConfig, loa
     res.json(await statusBody())
   })
 
-  app.put('/api/plex/watch-sync', limiter, csrf, async (req, res) => {
+  app.put('/api/plex/watch-sync', csrf, limiter, async (req, res) => {
     const patch = togglePatchFrom(req.body)
     if (patch.error) return res.status(400).json({ error: patch.error })
     const before = await loadToggles()
@@ -18,7 +18,7 @@ export const mountPlexWatchRoutes = ({ app, csrf, limiter, sync, loadConfig, loa
     res.json(await statusBody())
   })
 
-  app.post('/api/plex/watch-sync/run', limiter, csrf, async (req, res) => {
+  app.post('/api/plex/watch-sync/run', csrf, limiter, async (req, res) => {
     if (!(await loadConfig())) return res.status(409).json({ error: 'Plex is not set up', ...(await statusBody()) })
     try {
       await sync.run({ trigger: 'manual', full: true })

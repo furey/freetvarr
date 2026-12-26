@@ -6,7 +6,7 @@ import { libraryRootReadyFor } from './library-roots.js'
 import { startSync as startSyncDefault } from './sync.js'
 
 export const mountRecordingTvhRoutes = ({ app, csrf, limiter, startSync = startSyncDefault }) => {
-  app.post('/api/recordings/:recording_id/delete-from-tvh', limiter, csrf, async (req, res) => {
+  app.post('/api/recordings/:recording_id/delete-from-tvh', csrf, limiter, async (req, res) => {
     const recordingId = req.params.recording_id
     const row = await db('recordings').where({ recording_id: recordingId }).first()
     if (!row) return res.status(404).json({ error: 'recording not found' })
@@ -30,7 +30,7 @@ export const mountRecordingTvhRoutes = ({ app, csrf, limiter, startSync = startS
     }
   })
 
-  app.post('/api/recordings/:recording_id/library', limiter, csrf, async (req, res) => {
+  app.post('/api/recordings/:recording_id/library', csrf, limiter, async (req, res) => {
     const recordingId = req.params.recording_id
     const choice = req.body?.choice
     if (!LIBRARY_CHOICES.includes(choice)) {

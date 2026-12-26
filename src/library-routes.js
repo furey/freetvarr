@@ -43,7 +43,7 @@ export const mountLibraryRoutes = ({ app, csrf, ruleLimiter, watchedLimiter, pla
     res.json({ ...show, trailers: await trailersOfShow(show).catch(() => []) })
   })
 
-  app.patch('/api/library/shows/:key/rule', ruleLimiter, csrf, async (req, res) => {
+  app.patch('/api/library/shows/:key/rule', csrf, ruleLimiter, async (req, res) => {
     const { patch, error } = rulePatchFrom(req.body || {})
     if (error) return res.status(400).json({ error })
     try {
@@ -55,7 +55,7 @@ export const mountLibraryRoutes = ({ app, csrf, ruleLimiter, watchedLimiter, pla
     }
   })
 
-  app.post('/api/library/shows/:key/watched', watchedLimiter, csrf, async (req, res) => {
+  app.post('/api/library/shows/:key/watched', csrf, watchedLimiter, async (req, res) => {
     const { watched, through_recording_id: through } = req.body || {}
     if (typeof watched !== 'boolean') return res.status(400).json({ error: 'watched must be true or false' })
     if (through != null && typeof through !== 'string') {
@@ -68,13 +68,13 @@ export const mountLibraryRoutes = ({ app, csrf, ruleLimiter, watchedLimiter, pla
     res.json({ ok: true, ...result })
   })
 
-  app.post('/api/library/shows/:key/refresh-artwork', ruleLimiter, csrf, async (req, res) => {
+  app.post('/api/library/shows/:key/refresh-artwork', csrf, ruleLimiter, async (req, res) => {
     const result = await refreshShowArtwork({ key: req.params.key, forgetLookups })
     if (!result) return res.status(404).json({ error: 'show not found' })
     res.json({ ok: true, ...result })
   })
 
-  app.post('/api/library/recordings/show', ruleLimiter, csrf, async (req, res) => {
+  app.post('/api/library/recordings/show', csrf, ruleLimiter, async (req, res) => {
     const { ids, title, automatic, error } = showMoveFrom(req.body || {})
     if (error) return res.status(400).json({ error })
     const result = await moveRecordingsToShow({ ids, title, automatic, ...(loadInProgressIds ? { loadInProgressIds } : {}) })
@@ -111,7 +111,7 @@ export const mountLibraryRoutes = ({ app, csrf, ruleLimiter, watchedLimiter, pla
     res.json(await getLibraryEpisodes({ state, limit, kind }))
   })
 
-  app.post('/api/recordings/:recording_id/watched', watchedLimiter, csrf, async (req, res) => {
+  app.post('/api/recordings/:recording_id/watched', csrf, watchedLimiter, async (req, res) => {
     const watched = req.body?.watched
     if (typeof watched !== 'boolean') return res.status(400).json({ error: 'watched must be true or false' })
     const result = await setEpisodeWatched({ recordingId: req.params.recording_id, watched })

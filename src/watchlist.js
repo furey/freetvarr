@@ -28,7 +28,7 @@ export const mountWatchlist = ({ app, csrf, limiter = passThrough, onSeriesCreat
     }
   })
 
-  app.post('/api/watchlist', limiter, csrf, async (req, res) => {
+  app.post('/api/watchlist', csrf, limiter, async (req, res) => {
     const { title: rawTitle, mode: rawMode, channel_id: rawChannelId, lead_time: leadTime, lag_time: lagTime } = req.body || {}
     const title = watchTitleFrom(rawTitle)
     const mode = watchModeFrom(rawMode)
@@ -54,7 +54,7 @@ export const mountWatchlist = ({ app, csrf, limiter = passThrough, onSeriesCreat
     }
   })
 
-  app.patch('/api/watchlist/:id', limiter, csrf, async (req, res) => {
+  app.patch('/api/watchlist/:id', csrf, limiter, async (req, res) => {
     const { mode: rawMode, seen_through: rawSeenThrough } = req.body || {}
     const existing = await db('watchlist').where({ id: Number(req.params.id) }).first()
     if (!existing) return res.status(404).json({ error: 'watchlist entry not found' })
@@ -78,7 +78,7 @@ export const mountWatchlist = ({ app, csrf, limiter = passThrough, onSeriesCreat
     }
   })
 
-  app.delete('/api/watchlist/:id', limiter, csrf, async (req, res) => {
+  app.delete('/api/watchlist/:id', csrf, limiter, async (req, res) => {
     const removed = await db('watchlist').where({ id: Number(req.params.id) }).delete()
     if (!removed) return res.status(404).json({ error: 'watchlist entry not found' })
     res.json({ ok: true })

@@ -8,7 +8,7 @@ export const mountArrRoutes = ({ app, csrf, limiter, onChange = () => {} }) => {
     res.json(arrBodyOf(await loadArrSettings()))
   })
 
-  app.put('/api/arr', limiter, csrf, async (req, res) => {
+  app.put('/api/arr', csrf, limiter, async (req, res) => {
     const patch = arrPatchFrom(req.body)
     if (patch.error) return res.status(400).json({ error: patch.error })
     const saved = await saveArrSettings(patch)
@@ -16,11 +16,11 @@ export const mountArrRoutes = ({ app, csrf, limiter, onChange = () => {} }) => {
     res.json(arrBodyOf(saved))
   })
 
-  app.post('/api/arr/find', limiter, csrf, async (req, res) => {
+  app.post('/api/arr/find', csrf, limiter, async (req, res) => {
     res.json(await findArr({ hosts: await loadDiscoveryHosts() }))
   })
 
-  app.post('/api/arr/:app/test', limiter, csrf, async (req, res) => {
+  app.post('/api/arr/:app/test', csrf, limiter, async (req, res) => {
     if (!ARR_APPS.includes(req.params.app)) return res.status(404).json({ error: 'unknown app' })
     res.json(await testArr(req.params.app))
   })

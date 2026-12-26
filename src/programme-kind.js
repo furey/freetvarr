@@ -46,7 +46,7 @@ export const mountProgrammeKindRoutes = ({ app, csrf, limiter = passThrough, onC
     }
   })
 
-  app.put('/api/programme-kind/:showKey', limiter, csrf, async (req, res) => {
+  app.put('/api/programme-kind/:showKey', csrf, limiter, async (req, res) => {
     const showKey = showKeyFrom(req.params.showKey)
     if (!showKey) return res.status(400).json({ error: SHOW_KEY_ERROR })
     const kind = kindOverrideFrom(req.body)
@@ -64,7 +64,7 @@ export const mountProgrammeKindRoutes = ({ app, csrf, limiter = passThrough, onC
     }
   })
 
-  app.delete('/api/programme-kind/:showKey', limiter, csrf, async (req, res) => {
+  app.delete('/api/programme-kind/:showKey', csrf, limiter, async (req, res) => {
     const showKey = showKeyFrom(req.params.showKey)
     if (!showKey) return res.status(400).json({ error: SHOW_KEY_ERROR })
     try {
