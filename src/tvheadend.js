@@ -1473,16 +1473,21 @@ const request = async ({ method, path, params, form, signal, conn }) => {
 
 const sendAuthenticated = async (config, conn) => {
   const send = async (headers) => {
-    const res = await axios({
+    let refusal = null
+    return axios({
       ...config,
       headers: { ...config.headers, ...headers },
       timeout: config.timeout ?? REQUEST_TIMEOUT_MS,
-      maxRedirects: 0,
+      maxRedirects: MAX_SAME_HOST_REDIRECTS,
+      beforeRedirect: (options, { headers: { location } }) => {
+        if (keepsRequest({ options, config })) return
+        refusal = redirectError({ location, requested: config.url, base: conn.url })
+        throw refusal
+      },
       validateStatus: () => true,
+    }).catch((err) => {
+      throw refusal ?? (isFailedRedirect(err) ? redirectError({ requested: config.url, base: conn.url }) : err)
     })
-    if (!REDIRECT_STATUSES.has(res.status)) return res
-    res.data?.destroy?.()
-    throw redirectError({ location: res.headers.location, requested: config.url, base: conn.url })
   }
   const key = `${conn.url}|${conn.username}`
   const sign = (cached) => cached && authorizationFor({
@@ -1505,6 +1510,11 @@ const sendAuthenticated = async (config, conn) => {
   return second
 }
 
+const keepsRequest = ({ options, config }) => options.hostname === new URL(config.url).hostname.replace(/^\[|\]$/g, '')
+  && options.method.toLowerCase() === config.method
+
+const isFailedRedirect = (err) => String(err?.code || '').startsWith('ERR_FR_')
+
 const redirectError = ({ location, requested, base }) => new TvheadendError(
   redirectTextOf(redirectedBaseOf({ location, requested, base })),
   { stage: 'redirect', code: REDIRECTED_CODE },
@@ -1525,7 +1535,7 @@ const redirectedBaseOf = ({ location, requested, base }) => {
 
 const REDIRECTED_CODE = 'redirected'
 
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
+const MAX_SAME_HOST_REDIRECTS = 5
 
 const challenges = createChallengeCache()
 

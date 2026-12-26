@@ -44,7 +44,7 @@ test('openFeedStream: passes a plain feed and a gzipped feed through unchanged',
 })
 
 test('openFeedStream: accepts XMLTV after a byte order mark or white space, also in one-byte pieces', async () => {
-  for (const feed of [`﻿${FEED}`, `\n\n  ${FEED}`, '<tv></tv>', `﻿ \n<tv date="1">${'x'.repeat(200)}</tv>`, '<!DOCTYPE tv SYSTEM "xmltv.dtd"><tv></tv>']) {
+  for (const feed of [`﻿${FEED}`, `\n\n  ${FEED}`, '<tv></tv>', `﻿ \n<tv date="1">${'x'.repeat(200)}</tv>`, '<!DOCTYPE tv SYSTEM "xmltv.dtd"><tv></tv>', '<tv/>', `<!-- made by ${'a grabber '.repeat(20)}-->\n${FEED}`, '<?xml-stylesheet href="tv.xsl"?><!-- one --><!-- two --><tv></tv>']) {
     await withServer(async (req, res) => {
       for (const byte of Buffer.from(feed).subarray(0, 80)) {
         res.write(Buffer.from([byte]))

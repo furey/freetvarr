@@ -142,17 +142,23 @@ const verifiedFeed = ({ streams, onClose }) => new Promise((resolve, reject) => 
 
 const isXmltvOpening = (bytes) => XMLTV_OPENING.test(openingTextOf(bytes))
 
-const isOpeningComplete = (bytes) => bytes.length >= MAX_OPENING_BYTES || openingTextOf(bytes).length >= OPENING_CHARS
+const isOpeningComplete = (bytes) => {
+  if (bytes.length >= MAX_OPENING_BYTES) return true
+  const text = openingTextOf(bytes)
+  return text.length >= OPENING_CHARS && !UNFINISHED_NOTE.test(text)
+}
 
-const openingTextOf = (bytes) => bytes.toString('utf8').trimStart()
+const openingTextOf = (bytes) => bytes.toString('utf8').replace(LEADING_NOTES, '').trimStart()
 
 const notXmltvError = () => new Error('the guide address did not return an XMLTV guide')
 
 const PROGRAMME_TAG = '<programme'
 const VERIFIED = 'verified'
-const XMLTV_OPENING = /^(?:<\?xml\s|<tv[\s>]|<!DOCTYPE\s+tv\b)/i
+const XMLTV_OPENING = /^(?:<\?xml\s|<tv[\s/>]|<!DOCTYPE\s+tv\b)/i
+const LEADING_NOTES = /^(?:\s|<!--(?:(?!-->)[^])*-->|<\?xml-(?:(?!\?>)[^])*\?>)+/
+const UNFINISHED_NOTE = /^<(?:!--|\?xml-)/
 const OPENING_CHARS = 64
-const MAX_OPENING_BYTES = 4096
+const MAX_OPENING_BYTES = 64 * 1024
 const GZIP_URL = /\.gz(?:$|\?)/i
 const MAX_REDIRECTS = 5
 const FEED_TIMEOUT_MS = 30_000
