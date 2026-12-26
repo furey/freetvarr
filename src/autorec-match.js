@@ -257,9 +257,10 @@ const quantifierAt = (source, at) => {
 const groupPrefixAt = (source, at) => /^\?(<[^>=!]*>|<=|<!|[:=!])/.exec(source.slice(at + 1))?.[0] ?? ''
 
 const classEndOf = (source, at) => {
-  for (let end = at + 1; end < source.length; end++) {
+  const start = source[at + 1] === '^' ? at + 2 : at + 1
+  for (let end = start; end < source.length; end++) {
     if (source[end] === '\\') end++
-    else if (source[end] === ']' && end > at + 1) return end
+    else if (source[end] === ']') return end
   }
   return source.length
 }

@@ -9,7 +9,7 @@ import { isLibraryChanging } from './library-busy.js'
 import { isRemuxRunning, remuxAfterAdChange } from './remux.js'
 
 export const mountAdOriginalRoutes = ({ app, csrf, limiter, isFilePresent }) => {
-  app.post('/api/recordings/:recording_id/ad-scan', limiter, csrf, async (req, res) => {
+  app.post('/api/recordings/:recording_id/ad-scan', csrf, limiter, async (req, res) => {
     const recordingId = req.params.recording_id
     const row = await db('recordings').where({ recording_id: recordingId }).first()
     const refusal = await adJobRefusalOf({ row, isFilePresent })
@@ -27,7 +27,7 @@ export const mountAdOriginalRoutes = ({ app, csrf, limiter, isFilePresent }) => 
     res.status(202).json({ started: true, mode })
   })
 
-  app.post('/api/recordings/:recording_id/restore-original', limiter, csrf, async (req, res) => {
+  app.post('/api/recordings/:recording_id/restore-original', csrf, limiter, async (req, res) => {
     const recordingId = req.params.recording_id
     const row = await db('recordings').where({ recording_id: recordingId }).first()
     const refusal = await adJobRefusalOf({ row, isFilePresent })

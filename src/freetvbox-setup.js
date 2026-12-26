@@ -24,7 +24,7 @@ export class FreetvboxSetupError extends Error {
   }
 }
 
-export const mountSetupWriteGuard = ({ app, isBox, connectionOf }) => {
+export const mountSetupWriteGuard = ({ app, csrfProtection, isBox, connectionOf }) => {
   const guard = async (req, res, next) => {
     try {
       if (await isBox(await connectionOf(req))) return res.status(409).json(freetvboxRefusal())
@@ -33,7 +33,7 @@ export const mountSetupWriteGuard = ({ app, isBox, connectionOf }) => {
     }
     next()
   }
-  for (const [method, path] of SETUP_WRITE_ROUTES) app[method](path, guard)
+  for (const [method, path] of SETUP_WRITE_ROUTES) app[method](path, csrfProtection, guard)
 }
 
 export const setupConnectionOf = ({ resolveConnection, bootstrapUrlOf }) => async (req) => {

@@ -1320,7 +1320,7 @@ const fetchImage = async ({ source, conn, timeout = REQUEST_TIMEOUT_MS, maxBytes
       url: `${conn.url}/${source.replace(/^\//, '')}`,
       responseType: 'arraybuffer',
       ...limits,
-    }, conn)
+    }, conn).catch(noImageOnRedirect)
   if (res && isTransientStatus(res.status)) throw Object.assign(new Error(`image HTTP ${res.status}`), { code: IMAGE_UNAVAILABLE })
   if (!res || res.status >= 400) return null
   const body = Buffer.from(res.data)
@@ -1344,13 +1344,16 @@ const fetchGuideImage = ({ source, limits }) => {
         throw Object.assign(new Error(`image redirect to ${options.protocol}//${options.hostname} refused`), { code: IMAGE_REDIRECT_REFUSED })
       }
     },
-  }).catch((err) => {
-    if (isRefusedRedirect(err)) return null
-    throw err
-  })
+  }).catch(noImageOnRedirect)
+}
+
+const noImageOnRedirect = (err) => {
+  if (isRefusedRedirect(err)) return null
+  throw err
 }
 
 const isRefusedRedirect = (err) => err?.code === 'ERR_FR_TOO_MANY_REDIRECTS'
+  || err?.code === REDIRECTED_CODE
   || [err, err?.cause, err?.cause?.cause].some((cause) => cause?.code === IMAGE_REDIRECT_REFUSED)
 
 const channelNumber = (raw) => {
@@ -1387,6 +1390,7 @@ export const verifyLogin = async ({ url, username, password }) => {
   const res = await axios.get(target, {
     headers: { Authorization: authorization },
     timeout: REQUEST_TIMEOUT_MS,
+    maxRedirects: 0,
     validateStatus: () => true,
   })
   return { ok: res.status === 200, status: res.status }
@@ -1447,6 +1451,7 @@ const request = async ({ method, path, params, form, signal, conn }) => {
       headers: form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {},
     }, conn)
   } catch (err) {
+    if (err instanceof TvheadendError) throw err
     throw new TvheadendError(
       `TVHeadend request failed: ${err.code || err.message}`,
       { stage: path, code: err.code },
@@ -1467,12 +1472,23 @@ const request = async ({ method, path, params, form, signal, conn }) => {
 }
 
 const sendAuthenticated = async (config, conn) => {
-  const send = (headers) => axios({
-    ...config,
-    headers: { ...config.headers, ...headers },
-    timeout: config.timeout ?? REQUEST_TIMEOUT_MS,
-    validateStatus: () => true,
-  })
+  const send = async (headers) => {
+    let refusal = null
+    return axios({
+      ...config,
+      headers: { ...config.headers, ...headers },
+      timeout: config.timeout ?? REQUEST_TIMEOUT_MS,
+      maxRedirects: MAX_SAME_HOST_REDIRECTS,
+      beforeRedirect: (options, { headers: { location } }) => {
+        if (keepsRequest({ options, config })) return
+        refusal = redirectError({ location, requested: config.url, base: conn.url })
+        throw refusal
+      },
+      validateStatus: () => true,
+    }).catch((err) => {
+      throw refusal ?? (isFailedRedirect(err) ? redirectError({ requested: config.url, base: conn.url }) : err)
+    })
+  }
   const key = `${conn.url}|${conn.username}`
   const sign = (cached) => cached && authorizationFor({
     challenge: cached.challenge,
@@ -1493,6 +1509,33 @@ const sendAuthenticated = async (config, conn) => {
   if (second.status === 401) challenges.forget(key)
   return second
 }
+
+const keepsRequest = ({ options, config }) => options.hostname === new URL(config.url).hostname.replace(/^\[|\]$/g, '')
+  && options.method.toLowerCase() === config.method
+
+const isFailedRedirect = (err) => String(err?.code || '').startsWith('ERR_FR_')
+
+const redirectError = ({ location, requested, base }) => new TvheadendError(
+  redirectTextOf(redirectedBaseOf({ location, requested, base })),
+  { stage: 'redirect', code: REDIRECTED_CODE },
+)
+
+const redirectTextOf = (address) => (address
+  ? `The TVHeadend URL redirects to ${address}. Save ${address} as the TVHeadend URL.`
+  : 'The TVHeadend URL redirects to another page. Save the address where TVHeadend itself answers, like http://192.168.1.10:9981.')
+
+const redirectedBaseOf = ({ location, requested, base }) => {
+  if (!location || !URL.canParse(location, requested)) return null
+  const target = new URL(location, requested)
+  const suffix = new URL(requested).pathname.slice(new URL(base).pathname.replace(/\/$/, '').length)
+  if (!/^https?:$/.test(target.protocol) || !target.pathname.endsWith(suffix)) return null
+  const address = `${target.origin}${target.pathname.slice(0, -suffix.length)}`
+  return address === stripTrailingSlashes(base) ? null : address
+}
+
+const REDIRECTED_CODE = 'redirected'
+
+const MAX_SAME_HOST_REDIRECTS = 5
 
 const challenges = createChallengeCache()
 
@@ -1530,7 +1573,7 @@ const PROBE_TIMEOUT_MS = 1500
 const probeServer = async (url) => {
   let res
   try {
-    res = await axios.get(`${url}/api/serverinfo`, { timeout: PROBE_TIMEOUT_MS, validateStatus: () => true })
+    res = await axios.get(`${url}/api/serverinfo`, { timeout: PROBE_TIMEOUT_MS, maxRedirects: 0, validateStatus: () => true })
   } catch {
     return null
   }

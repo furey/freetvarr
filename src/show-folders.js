@@ -2,6 +2,7 @@ import path from 'path'
 import fs from 'fs/promises'
 
 import { db } from './db.js'
+import { uncappedFilename } from './file-names.js'
 import { listShowFolders } from './folder-matcher.js'
 import { createValidFilename, getMediaRoot, matchShow, withoutIdHint } from './sync.js'
 import { identityFolderOf, showIdentityFor } from './show-identity.js'
@@ -71,11 +72,11 @@ export const newShowFolderOf = ({ title, folders = [], identity = null }) => fol
   || 'Recordings'
 
 export const existingFolderFor = ({ title, folders, exactOnly = false }) => {
-  const wanted = createValidFilename(title).toLowerCase()
+  const names = [createValidFilename(title), uncappedFilename(title)].map((name) => name.toLowerCase())
   const sorted = [...folders].sort()
-  const exact = sorted.find((folder) => folder.toLowerCase() === wanted)
+  const exact = sorted.find((folder) => names.includes(folder.toLowerCase()))
   if (exact || exactOnly) return exact
-  const suffixed = sorted.filter((folder) => isSuffixedFolderOf({ folder, wanted }))
+  const suffixed = sorted.filter((folder) => names.some((wanted) => isSuffixedFolderOf({ folder, wanted })))
   return suffixed.length === 1 ? suffixed[0] : undefined
 }
 

@@ -21,7 +21,7 @@ export const mountPlexLibraryRoutes = ({
     res.json(await wholeLibraryBody())
   })
 
-  app.put('/api/plex/whole-library', limiter, csrf, async (req, res) => {
+  app.put('/api/plex/whole-library', csrf, limiter, async (req, res) => {
     const patch = wholeLibraryPatchFrom(req.body)
     if (patch.error) return res.status(400).json({ error: patch.error })
     await saveWholeLibrarySettings(patch)

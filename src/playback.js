@@ -51,7 +51,7 @@ export const durationFrom = (probe) => {
   return Number.isFinite(duration) && duration > 0 ? duration : null
 }
 
-export const playbackArgsFor = ({ plan, file, offset = 0, dir, piped = false, probe = 'full' }) => [
+export const playbackArgsFor = ({ plan, file, offset = 0, dir, piped = false, probe = 'full', inputFormat = null }) => [
   '-hide_banner',
   '-loglevel', 'error',
   ...(piped ? [] : ['-nostdin']),
@@ -60,6 +60,7 @@ export const playbackArgsFor = ({ plan, file, offset = 0, dir, piped = false, pr
   '-fflags', '+genpts+discardcorrupt',
   ...(piped ? probeArgs(probe) : []),
   ...(plan.teletext?.textTrack ? [] : teletextDecoderArgs(plan)),
+  ...inputFormatArgs(inputFormat),
   '-i', piped ? 'pipe:0' : file,
   '-map', `0:${plan.video.index}`,
   ...(plan.audio ? ['-map', `0:${plan.audio.index}`] : []),
@@ -77,6 +78,8 @@ export const playbackArgsFor = ({ plan, file, offset = 0, dir, piped = false, pr
   '-var_stream_map', variantStreamMap(plan),
   path.join(dir, MEDIA_PLAYLIST),
 ]
+
+const inputFormatArgs = (inputFormat) => (inputFormat ? ['-f', inputFormat] : [])
 
 export const playbackCandidates = ({ row, tvhRecordingsPath, recordingsRoot }) => {
   if (!row || row.status === 'importing' || row.purged_at) return []
@@ -145,15 +148,16 @@ export const playbackSourceFor = async ({ file, libraryPath, realpath = fs.realp
   return libraryReal === file ? 'library' : 'tvheadend'
 }
 
-export const probeRecording = (file) => new Promise((resolve, reject) => {
+export const probeRecording = (file, { inputFormat = null } = {}) => new Promise((resolve, reject) => {
   execFile('ffprobe', [
     '-v', 'error',
     '-show_data',
     '-show_entries', 'format=duration:stream=index,codec_type,codec_name,height,extradata:stream_tags=language:stream_disposition=visual_impaired',
     '-of', 'json',
+    ...inputFormatArgs(inputFormat),
     file,
   ], { timeout: PROBE_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
-    if (err) return reject(new LiveTvError(`ffprobe could not read the recording: ${firstLine(err.message)}`, { code: 'probe', status: 422 }))
+    if (err) return reject(new LiveTvError('Freetvarr could not read this recording. The file may be damaged.', { code: 'probe', status: 422 }))
     try {
       resolve(JSON.parse(stdout))
     } catch {
@@ -200,7 +204,7 @@ export const createPlaybackSessions = ({
   const sessions = new Map()
 
   const start = async ({
-    recordingId, label, file, offset = 0, duration = null, plan, replace = null, player = null, feed = null, inProgress = null, client = null,
+    recordingId, label, file, inputFormat = null, offset = 0, duration = null, plan, replace = null, player = null, feed = null, inProgress = null, client = null,
   }) => {
     if (replace) await stop(replace)
     if (player) await Promise.all([...sessions.values()].filter((s) => s.player === player).map((s) => stop(s.id)))
@@ -215,6 +219,7 @@ export const createPlaybackSessions = ({
       client,
       label: label || 'a recording',
       file,
+      inputFormat,
       offset,
       duration,
       plan,
@@ -253,7 +258,7 @@ export const createPlaybackSessions = ({
   const spawnEncoder = (session) => {
     const piped = Boolean(session.feed)
     session.child = spawnProcess('ffmpeg', playbackArgsFor({
-      plan: session.plan, file: session.file, offset: session.offset, dir: session.dir, piped, probe: session.probe,
+      plan: session.plan, file: session.file, offset: session.offset, dir: session.dir, piped, probe: session.probe, inputFormat: session.inputFormat,
     }), { stdio: [piped ? 'pipe' : 'ignore', 'ignore', 'pipe'] })
     if (piped) startFeeding(session)
   }
@@ -470,8 +475,6 @@ const exitReasonOf = ({ session, code, signal }) => ({
 })
 
 const audioTypeOf = (stream) => (stream.disposition?.visual_impaired ? 3 : 0)
-
-const firstLine = (text) => String(text || '').trim().split('\n')[0]
 
 const CODEC_TYPES = {
   h264: 'H264',

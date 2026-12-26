@@ -1,3 +1,5 @@
+import { decodeNumericEntities } from '../numeric-entities.js'
+
 export const parseProgrammeElement = (xml) => {
   const open = String(xml).match(OPEN_TAG)
   if (!open) return null
@@ -72,13 +74,11 @@ export const escapeXml = (value) => String(value)
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;')
 
-export const decodeXml = (value) => String(value)
+export const decodeXml = (value) => decodeNumericEntities(String(value)
   .replace(/&lt;/g, '<')
   .replace(/&gt;/g, '>')
   .replace(/&quot;/g, '"')
-  .replace(/&apos;/g, "'")
-  .replace(/&#(\d+);/g, (all, code) => String.fromCodePoint(Number(code)))
-  .replace(/&#x([0-9a-f]+);/gi, (all, code) => String.fromCodePoint(parseInt(code, 16)))
+  .replace(/&apos;/g, "'"))
   .replace(/&amp;/g, '&')
 
 const readChild = ({ programme, element, name, childAttributes, text }) => {

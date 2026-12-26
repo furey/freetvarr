@@ -66,13 +66,13 @@ You can record, cancel, skip and stop from Freetvarr as with any other tuner. Yo
 
 Open Settings → SYSTEM → [Health](/guide/doctor) and find the **Freetvbox** check.
 
-| Health says                                       | What to do                                                  |
-| ------------------------------------------------- | ----------------------------------------------------------- |
-| The box refused the login for other apps          | Type the [box's login](#box-login) into Freetvarr again.    |
-| Other apps are turned off on the box              | Turn on [Let other apps use recordings](#box-login).        |
-| The box answers only devices on your home network | Run Freetvarr on a computer on the same network as the box. |
-| The login for other apps is changing on the box   | Wait a minute, then press **Run checks**.                   |
-| The box did not say which tuners are in use       | Check that the box is on, then press **Run checks**.        |
+| Health says                                       | What to do                                                                        |
+| ------------------------------------------------- | --------------------------------------------------------------------------------- |
+| The box needs its own login for other apps        | Type the [box's login](#box-login) into Freetvarr. The username is always `apps`. |
+| Other apps are turned off on the box              | Turn on [Let other apps use recordings](#box-login).                              |
+| The box answers only devices on your home network | Run Freetvarr on a computer on the same network as the box.                       |
+| The login for other apps is changing on the box   | Wait a minute, then press **Run checks**.                                         |
+| The box did not say which tuners are in use       | Check that the box is on, then press **Run checks**.                              |
 
 ## Stop using the box {#switching-back}
 

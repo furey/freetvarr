@@ -98,9 +98,9 @@ test('boxAppsUrlOf: the TVHeadend host on port 9990', () => {
 })
 
 const challenge = { status: 401, data: {}, headers: { 'www-authenticate': 'Basic realm="Freetvbox"' } }
-const memoryStore = (origin = null) => {
+const memoryStore = (origin = null, isSaved = async () => true) => {
   const state = { origin }
-  return { state, store: createSeenStore({ load: async () => state.origin, save: async (value) => { state.origin = value } }) }
+  return { state, store: createSeenStore({ load: async () => state.origin, save: async (value) => { state.origin = value }, isSaved }) }
 }
 const settle = () => new Promise(setImmediate)
 const BOX_CONN = { url: 'http://192.168.1.20:9981', username: 'apps', password: 'secret' }
@@ -145,6 +145,60 @@ test('client: the realm must match exactly, and an https TVHeadend never sends t
   const secure = createFreetvboxClient({ get: async (url, options) => { calls.push(options.auth); return challenge }, seenStore: memoryStore().store })
   assert.equal((await secure.read({ url: 'https://192.168.1.20:9981', username: 'apps', password: 'x' }, { wait: true })).state, 'login-refused')
   assert.deepEqual(calls, [undefined, undefined])
+})
+
+test('client: only the login of the box goes to port 9990, and any other login still finds the box', async () => {
+  for (const username of ['admin', 'freetvarr', 'Apps', 'apps2', '', undefined]) {
+    const calls = []
+    const client = createFreetvboxClient({
+      seenStore: memoryStore().store,
+      get: async (url, options) => {
+        calls.push(options.auth)
+        return okFor(IDLE)(url, options)
+      },
+    })
+    const conn = { ...BOX_CONN, username }
+    for (const fresh of [false, true]) {
+      const result = await client.read(conn, { wait: true, fresh })
+      assert.deepEqual([result.state, result.box], ['login-refused', true], String(username))
+      assert.match(freetvboxStatusText(freetvboxViewOf(result)), /Enter the username “apps” and the password that the box shows/)
+    }
+    assert.deepEqual(calls, [undefined, undefined], String(username))
+  }
+})
+
+test('client: the switch-off and login-changing answers mean a box, with or without a login sent', async () => {
+  const answers = { 'apps-off': [403, 'Other apps are turned off on the box'], 'login-changing': [503, 'The login for other apps is changing. Try again in a minute'] }
+  for (const [state, [status, error]] of Object.entries(answers)) {
+    for (const username of ['apps', 'admin']) {
+      for (const challenges of [true, false]) {
+        const client = createFreetvboxClient({
+          seenStore: memoryStore().store,
+          get: async (url, options) => (challenges && username === 'apps' && !options.auth ? challenge : { status, data: { error }, headers: {} }),
+        })
+        const result = await client.read({ ...BOX_CONN, username }, { wait: true })
+        assert.deepEqual([result.state, result.box], [state, true], username)
+      }
+    }
+  }
+})
+
+test('client: a box at an address that is not saved is stored only once the owner saves it', async () => {
+  let isSaved = false
+  const { state, store } = memoryStore(null, async () => isSaved)
+  let reply = async () => challenge
+  const client = createFreetvboxClient({ seenStore: store, get: () => reply() })
+  const request = { conn: { ...BOX_CONN, username: 'freetvarr' }, readVersion: async () => '4.3-2400' }
+  await client.read(request.conn, { fresh: true })
+  assert.equal(await client.stateOf(request), 'box')
+  await settle()
+  assert.equal(state.origin, null)
+  reply = async () => ({ status: 503, data: 'busy', headers: {} })
+  assert.equal(await client.stateOf(request), 'box')
+  isSaved = true
+  await client.reviewSaved(request)
+  assert.equal(state.origin, 'http://192.168.1.20:9981')
+  assert.equal(await client.stateOf(request), 'box')
 })
 
 test('client: a host that is not a box never gets the login', async () => {
@@ -592,7 +646,7 @@ test('setup writes: refused on a box at the route and at the TVHeadend client', 
     resolveConnection: async ({ url } = {}) => ({ url: url ?? stored }),
     bootstrapUrlOf: async (raw) => raw ?? stored,
   })
-  mountSetupWriteGuard({ app, isBox, connectionOf })
+  mountSetupWriteGuard({ app, csrfProtection: (req, res, next) => next(), isBox, connectionOf })
   for (const [method, route] of SETUP_WRITE_ROUTES) app[method](route, (req, res) => res.json({ ok: true, ran: true }))
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)) })
   const call = (method, route, body) => fetch(`http://127.0.0.1:${server.address().port}${route}`, {
@@ -658,14 +712,14 @@ test('Doctor on a box: one box check; rights, open access, tuners, and guide sou
   for (const id of ['tvh.rights', 'tvh.open', 'tvh.tuners', 'guide.sources']) assert.equal(ok[id], undefined, id)
   const refused = byId(await runDoctor({ deps: doctorDeps({ state: 'login-refused', box: true }), timeoutMs: 2000 }))['tvh.box']
   assert.equal(refused.doc, 'guide/freetvbox#health-checks')
-  assert.deepEqual([refused.status, refused.detail], ['fail', 'The box refused the login for other apps.'])
+  assert.deepEqual([refused.status, refused.detail], ['fail', 'The box needs its own login for other apps.'])
   const off = byId(await runDoctor({ deps: doctorDeps({ state: 'apps-off', box: true }), timeoutMs: 2000 }))['tvh.box']
   assert.deepEqual([off.status, off.detail, off.fix], ['fail', 'Other apps are turned off on the box.', 'On the box, turn on Let other apps use recordings under Settings → Recordings → Share recordings and live TV.'])
   assert.deepEqual(freetvboxCheck({ state: 'absent', box: false }), { status: 'hidden' })
   assert.equal(freetvboxCheck({ state: 'ok', box: true, reply: { ...IDLE, tunerCount: 2 } }).detail, 'Freetvbox box: 2 tuners.')
   assert.equal(
     FREETVBOX_PROBLEMS['login-refused'].fix,
-    'Enter the username and password of the login for other apps. On the TV, it’s in Settings → Recordings → Share recordings and live TV → Let other apps use recordings. In the web app, it’s in Settings → Recordings.',
+    'Enter the username “apps” and the password that the box shows. On the TV, it’s in Settings → Recordings → Share recordings and live TV → Let other apps use recordings. In the web app, it’s in Settings → Recordings.',
   )
   assert.match(FREETVBOX_LOGIN_HINT, /In the web app, it’s in Settings → Recordings\.$/)
   assert.match(FREETVBOX_TV_LOGIN_TEXT, /In the web app, it’s in Settings → Recordings\.$/)

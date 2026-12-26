@@ -47,8 +47,9 @@ import { lookUpDatabaseIds, needsDatabaseIds } from './database-ids.js'
 import { showIdentityFor } from './show-identity.js'
 import { ROOT_EMPTY, createRootCheck, getMediaRoot, getMoviesRoot, getOneOffRoot } from './library-roots.js'
 import { stripTrailingSlashes } from './trailing-slashes.js'
+import { createValidFilename, joinName, uncappedFilename } from './file-names.js'
 
-export { getMediaRoot, getMoviesRoot, getOneOffRoot }
+export { createValidFilename, getMediaRoot, getMoviesRoot, getOneOffRoot }
 
 export const getActiveSyncId = () => inFlight?.syncId ?? null
 
@@ -234,13 +235,13 @@ const parseSummary = (summaryJson) => {
 
 export { looksLikeFilm }
 
-export const filmName = (item) => {
-  const title = createValidFilename(item.title) || 'Film'
+export const filmName = (item, { capped = true } = {}) => {
+  const title = validNameOf({ name: item.title, capped }) || 'Film'
   return item.year ? `${title} (${item.year})` : title
 }
 
-export const buildFilmPath = ({ item, moviesRoot, copy = 1 }) => {
-  const name = filmName(item)
+export const buildFilmPath = ({ item, moviesRoot, copy = 1, capped = true }) => {
+  const name = filmName(item, { capped })
   const suffix = copy > 1 ? ` (${copy})` : ''
   const dest = path.join(moviesRoot, name, `${name}${suffix}.${item.ext || 'ts'}`)
   return guardWithinRoot({ dest, root: moviesRoot })
@@ -308,43 +309,41 @@ const isInsideRealRoot = async ({ filePath, root }) => {
   return Boolean(realFile && realRoot) && isInside({ filePath: realFile, root: realRoot })
 }
 
-export const createValidFilename = (name) =>
-  String(name)
-    .replace(/[\\/:*?"<>|]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-
 const isNumberOnlyTitle = (title) => /^episode \d+( of season \d+)?$/i.test(String(title ?? '').trim())
 
 export const withoutIdHint = (folder) => String(folder ?? '').replace(ID_HINT, ' ').replace(/\s+/g, ' ').trim()
 
-export const episodeFilename = ({ item, show }) => {
-  const base = createValidFilename(withoutIdHint(show.dest_folder))
-  const suffix = item.episode_title ? ` - ${createValidFilename(item.episode_title)}` : ''
+const validNameOf = ({ name, capped }) => (capped ? createValidFilename(name) : uncappedFilename(name))
+
+const episodeDetailOf = ({ item, capped }) => (item.episode_title ? ` - ${validNameOf({ name: item.episode_title, capped })}` : '')
+
+export const episodeFilename = ({ item, show, capped = true }) => {
+  const title = validNameOf({ name: withoutIdHint(show.dest_folder), capped })
+  const detail = episodeDetailOf({ item, capped })
   const ext = item.ext || 'ts'
   if (item.season != null && item.episode != null) {
-    const numberedSuffix = isNumberOnlyTitle(item.episode_title) ? '' : suffix
+    const numberedDetail = isNumberOnlyTitle(item.episode_title) ? '' : detail
     const ss = String(item.season).padStart(2, '0')
     const ee = String(item.episode).padStart(2, '0')
-    return `${base} - S${ss}E${ee}${numberedSuffix}.${ext}`
+    return `${joinName({ title, when: ` - S${ss}E${ee}`, detail: numberedDetail, capped })}.${ext}`
   }
-  return `${base} - ${localDate(item.start)}${suffix}.${ext}`
+  return `${joinName({ title, when: ` - ${localDate(item.start)}`, detail, capped })}.${ext}`
 }
 
-export const oneOffFilename = (item) => {
-  const title = createValidFilename(item.title) || 'Recording'
-  const suffix = item.episode_title ? ` - ${createValidFilename(item.episode_title)}` : ''
-  return `${title} - ${localStamp(item.start)}${suffix}.${item.ext || 'ts'}`
+export const oneOffFilename = (item, { capped = true } = {}) => {
+  const title = validNameOf({ name: item.title, capped }) || 'Recording'
+  const detail = episodeDetailOf({ item, capped })
+  return `${joinName({ title, when: ` - ${localStamp(item.start)}`, detail, capped })}.${item.ext || 'ts'}`
 }
 
-export const buildOneOffPath = ({ item, oneOffRoot }) => {
-  const folder = createValidFilename(item.title) || 'Recording'
-  return guardWithinRoot({ dest: path.join(oneOffRoot, folder, oneOffFilename(item)), root: oneOffRoot })
+export const buildOneOffPath = ({ item, oneOffRoot, capped = true }) => {
+  const folder = validNameOf({ name: item.title, capped }) || 'Recording'
+  return guardWithinRoot({ dest: path.join(oneOffRoot, folder, oneOffFilename(item, { capped })), root: oneOffRoot })
 }
 
-export const buildDestPath = ({ item, show, mediaRoot }) => {
+export const buildDestPath = ({ item, show, mediaRoot, capped = true }) => {
   const seasonDir = seasonFolderName({ template: show.season_template, season: item.season ?? 0 })
-  const dest = path.join(mediaRoot, show.dest_folder, seasonDir, episodeFilename({ item, show }))
+  const dest = path.join(mediaRoot, show.dest_folder, seasonDir, episodeFilename({ item, show, capped }))
   return guardWithinRoot({ dest, root: mediaRoot, label: `${show.dest_folder}/${seasonDir}` })
 }
 
@@ -767,18 +766,26 @@ export const refreshSection = async (key) => {
   return notifyPlexSectionRefresh({ sectionId })
 }
 
-const destinationFor = async ({ item, show, kind, roots }) => freeDestination({
-  mkvSiblings: await isRemuxEnabled(),
-  candidateFor: candidateBuilderFor({ item, show, kind, roots }),
-  recordingId: item.id,
-  sourcePath: item.sourcePath,
-})
+const destinationFor = async ({ item, show, kind, roots }) => {
+  const destinationOf = async (capped) => freeDestination({
+    mkvSiblings: await isRemuxEnabled(),
+    candidateFor: candidateBuilderFor({ item, show, kind, roots, capped }),
+    recordingId: item.id,
+    sourcePath: item.sourcePath,
+  })
+  return await fileUnderUncappedName(destinationOf) ?? destinationOf(true)
+}
 
-const candidateBuilderFor = ({ item, show, kind, roots }) => {
-  if (kind === 'film') return (copy) => buildFilmPath({ item, moviesRoot: roots.moviesRoot, copy })
+const fileUnderUncappedName = async (destinationOf) => {
+  const uncapped = await destinationOf(false)
+  return await statOrNull(uncapped.filePath) ? uncapped : null
+}
+
+const candidateBuilderFor = ({ item, show, kind, roots, capped }) => {
+  if (kind === 'film') return (copy) => buildFilmPath({ item, moviesRoot: roots.moviesRoot, copy, capped })
   const base = kind === 'tv'
-    ? buildDestPath({ item, show, mediaRoot: roots.mediaRoot })
-    : buildOneOffPath({ item, oneOffRoot: roots.oneOffRoot })
+    ? buildDestPath({ item, show, mediaRoot: roots.mediaRoot, capped })
+    : buildOneOffPath({ item, oneOffRoot: roots.oneOffRoot, capped })
   return (copy) => withCopySuffix(base, copy)
 }
 

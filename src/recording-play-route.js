@@ -1,6 +1,6 @@
 import fs from 'fs/promises'
 
-import { isBoxStreamable } from './box-recording-source.js'
+import { isBoxStreamable, relayFormatOf } from './box-recording-source.js'
 import { isPlexItemId } from './plex-library.js'
 import { durationFrom, planForFile, playbackSourceFor, resumeStartFor, startOffsetFor } from './playback.js'
 
@@ -32,8 +32,9 @@ const playRecording = async ({ req, res, deps }) => {
   if (!row) return res.status(404).json({ error: 'recording not found' })
   const { file, boxSource } = await deps.findSource(row)
   if (!file) return res.status(410).json({ error: 'The recording file is not on disk.', code: 'missing' })
+  const inputFormat = boxSource ? relayFormatOf(row) : null
   try {
-    const probe = boxSource ? await deps.probeRemote(file) : await deps.probeLocal(file)
+    const probe = boxSource ? await deps.probeRemote(file, { inputFormat }) : await deps.probeLocal(file)
     const duration = durationFrom(probe) ?? row.duration_s ?? null
     const resumed = req.body?.offset == null
     const offset = resumed
@@ -45,6 +46,7 @@ const playRecording = async ({ req, res, deps }) => {
       recordingId: row.recording_id,
       label: deps.labelOf(row),
       file,
+      inputFormat,
       offset,
       duration,
       plan,

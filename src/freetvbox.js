@@ -1,5 +1,6 @@
 import axios from 'axios'
 
+import { sameOrigin } from './url-binding.js'
 import { FREETVBOX_PROBLEMS, FREETVBOX_WARNINGS, freetvboxTunersText } from './web/freetvbox-text.js'
 
 export const createFreetvboxClient = ({
@@ -76,7 +77,7 @@ export const createFreetvboxClient = ({
   }
   const reviewSaved = async ({ conn, readVersion }) => {
     const origin = originOf(conn.url)
-    if (isBoxLogin(conn) || !(await seenStore.seen(origin))) return
+    if (!(await seenStore.seen(origin)) || isBoxLogin(conn)) return
     versions.clear()
     const [version, answer] = await Promise.all([versionOf({ conn, readVersion }), read(conn, { fresh: true })])
     if (!version || hasBoxVersion(version) || !CLEARLY_NO_BOX.has(answer.state)) return
@@ -126,7 +127,8 @@ export class FreetvboxUnavailableError extends Error {
 
 export const FREETVBOX_UNAVAILABLE = 'freetvbox-unavailable'
 
-export const createSeenStore = ({ load = loadSeenOrigins, save = saveSeenOrigins } = {}) => {
+export const createSeenStore = ({ load = loadSeenOrigins, save = saveSeenOrigins, isSaved = isSavedOrigin } = {}) => {
+  const seenThisRun = new Set()
   let loaded = null
   const current = () => {
     loaded ||= load().then(originsIn).catch((err) => {
@@ -139,11 +141,23 @@ export const createSeenStore = ({ load = loadSeenOrigins, save = saveSeenOrigins
     loaded = Promise.resolve(origins)
     return save([...origins].join(' ') || null).catch(() => {})
   }
-  return {
-    seen: async (origin) => (await current()).has(origin),
-    remember: async (origin) => ((await current()).has(origin) ? null : set(new Set([...await current(), origin]))),
-    forget: async (origin) => ((await current()).has(origin) ? set(new Set([...await current()].filter((seen) => seen !== origin))) : null),
+  const remember = async (origin) => {
+    seenThisRun.add(origin)
+    if ((await current()).has(origin) || !(await isSaved(origin).catch(() => false))) return
+    await set(new Set([...await current(), origin]))
   }
+  const seen = async (origin) => {
+    if ((await current()).has(origin)) return true
+    if (!seenThisRun.has(origin)) return false
+    await remember(origin)
+    return true
+  }
+  const forget = async (origin) => {
+    seenThisRun.delete(origin)
+    if (!(await current()).has(origin)) return
+    await set(new Set([...await current()].filter((known) => known !== origin)))
+  }
+  return { seen, remember, forget }
 }
 
 const originsIn = (text) => new Set(String(text || '').split(' ').filter(Boolean))
@@ -274,7 +288,7 @@ const NOT_HOME_ERROR = 'Ask from the home network'
 const LOGIN_CHANGING_ERROR = 'The login for other apps is changing. Try again in a minute'
 
 const askBox = async ({ get, conn, port, proof }) => {
-  const mayLogIn = Boolean(conn.username) && isPlainHttp(conn.url)
+  const mayLogIn = isBoxLogin(conn) && isPlainHttp(conn.url)
   const ask = (withLogin) => get(boxAppsUrlOf({ url: conn.url, port }), {
     ...(withLogin && { auth: { username: conn.username, password: conn.password || '' } }),
     timeout: BOX_TIMEOUT_MS,
@@ -366,6 +380,8 @@ const saveSeenOrigins = async (origins) => {
   const { deleteSetting, setSetting } = await import('./db.js')
   return origins ? setSetting(SEEN_ORIGIN_KEY, origins) : deleteSetting(SEEN_ORIGIN_KEY)
 }
+
+const isSavedOrigin = async (origin) => sameOrigin(origin, await (await import('./db.js')).getSetting('tvh_url'))
 
 const hostOf = (url) => new URL(url).host.replace(/:\d+$/, '')
 
