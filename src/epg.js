@@ -706,6 +706,7 @@ export const cancelProgram = async ({ programId, shown: sent = null }) => {
     const { skippedEntry, ...result } = await cancelRecording(args)
       .catch((err) => skipExpectedEpisode({ err, ...args }))
     if (skippedEntry) await addPendingSkip({ ...skippedEntry, programId: skippedEntry.programId ?? programId })
+    if (skippedEntry || result.pendingSkip) recheckSkipsSoon()
     return result
   } catch (err) {
     renewGuideAfterRefusal(err)
@@ -722,9 +723,17 @@ export const enforcePendingSkips = async () => {
 const hasRepeatsAwaitingOriginal = () => (recordingStateCache.peek()?.repeatRecordings || []).some(isRepeatAwaitingOriginal)
 
 export const watchPendingSkips = () => {
-  const enforce = () => enforcePendingSkips().catch((err) => console.warn(`[epg] saved skips: ${err.message}`))
-  onGuideLoaded(enforce)
-  setInterval(enforce, PENDING_SKIP_CHECK_MS).unref()
+  onGuideLoaded(enforceSkipsQuietly)
+  setInterval(enforceSkipsQuietly, PENDING_SKIP_CHECK_MS).unref()
+}
+
+const recheckSkipsSoon = () => SKIP_RECHECKS_MS.forEach((ms) => setTimeout(enforceSkipsQuietly, ms).unref())
+
+const enforceSkipsQuietly = () => enforcePendingSkips().catch((err) => console.warn(`[epg] saved skips: ${err.message}`))
+
+const applyRuleChange = () => {
+  invalidateRecordingState()
+  recheckSkipsSoon()
 }
 
 const skipExpectedEpisode = async ({ err, programId, shown, guideProgrammes }) => {
@@ -813,7 +822,7 @@ export const recordSeries = async ({ programId, channelId, shown: sent = null, .
   }
   const variants = await variantsForTitle(program.title).catch(() => [])
   const result = await enableSeriesTag({ ...args, channelId, title: program.title, variants })
-  invalidateRecordingState()
+  applyRuleChange()
   const channel = guide.channels.find((entry) => String(entry.id) === String(channelId))
   return { ...result, title: program.title, airing: seriesAiringOf({ program, channelName: channel?.name }) }
 }
@@ -852,9 +861,11 @@ const alreadyCancelled = ({ err, seriesLinkId }) => {
 }
 
 export const pauseSeries = async ({ seriesLinkIds, paused }) => {
-  const result = await setSeriesTagsEnabled({ seriesLinkIds, enabled: !paused })
-  invalidateRecordingState()
-  return result
+  try {
+    return await setSeriesTagsEnabled({ seriesLinkIds, enabled: !paused })
+  } finally {
+    applyRuleChange()
+  }
 }
 
 export const setSeriesTitleVariant = async ({
@@ -876,10 +887,13 @@ export const setSeriesTitleVariant = async ({
     throw new TitleVariantError(`"${variant}" is not another title of "${title}".`)
   }
   const variants = nextVariantsOf({ current, variant: chosen ?? variant, enabled })
-  await writeRule({ seriesLinkIds, variants })
-  await saveVariants({ title, variants })
-  await regroup()
-  invalidateRecordingState()
+  try {
+    await writeRule({ seriesLinkIds, variants })
+    await saveVariants({ title, variants })
+    await regroup()
+  } finally {
+    applyRuleChange()
+  }
   return { ok: true, title, variants }
 }
 
@@ -895,9 +909,11 @@ export const guideAiringsOf = (guide) => guide.channels.flatMap((channel) => (gu
   .map((p) => ({ channelId: channel.id, title: p.title, start: p.start, end: p.end })))
 
 export const updateSeriesRule = async ({ seriesLinkIds, patch }) => {
-  const result = await updateSeriesTags({ seriesLinkIds, patch })
-  invalidateRecordingState()
-  return result
+  try {
+    return await updateSeriesTags({ seriesLinkIds, patch })
+  } finally {
+    applyRuleChange()
+  }
 }
 
 export const getChannelImage = async ({ channelId } = {}) => {
@@ -2128,6 +2144,7 @@ const GUIDE_STALE_RETRY_MS = 60 * 1000
 const GUIDE_EMPTY_TTL_MS = 60 * 1000
 const STATE_TTL_MS = 45 * 1000
 const PENDING_SKIP_CHECK_MS = 5 * 60 * 1000
+const SKIP_RECHECKS_MS = [45_000, 90_000]
 const STATE_RETRY_MS = 60 * 1000
 const IMAGE_TTL_MS = 24 * 60 * 60 * 1000
 const IMAGE_MISS_TTL_MS = 10 * 60 * 1000
