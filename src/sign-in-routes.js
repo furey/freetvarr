@@ -74,7 +74,7 @@ export const mountSignInRoutes = ({
     res.json(summary(req))
   })
 
-  app.put('/api/sign-in/password', limiter, csrf, currentPassword, async (req, res) => {
+  app.put('/api/sign-in/password', csrf, limiter, currentPassword, async (req, res) => {
     const problem = passwordProblemOf(req.body?.password)
     if (problem) return res.status(400).json({ error: problem })
     await store.setPassword(req.body.password)
@@ -82,30 +82,30 @@ export const mountSignInRoutes = ({
     res.json(summary(req))
   })
 
-  app.delete('/api/sign-in', limiter, csrf, currentPassword, async (req, res) => {
+  app.delete('/api/sign-in', csrf, limiter, currentPassword, async (req, res) => {
     await store.turnOff()
     clearSessionCookie({ req, res })
     res.json(summary(req))
   })
 
-  app.post('/api/sign-in/sign-out-others', limiter, csrf, requirePassword(store), async (req, res) => {
+  app.post('/api/sign-in/sign-out-others', csrf, limiter, requirePassword(store), async (req, res) => {
     await store.signOutEveryDevice()
     setSessionCookie({ req, res, value: store.newSession(now()) })
     res.json(summary(req))
   })
 
-  app.post('/api/sign-in/api-key', limiter, csrf, requirePassword(store), currentPassword, async (req, res) => {
+  app.post('/api/sign-in/api-key', csrf, limiter, requirePassword(store), currentPassword, async (req, res) => {
     const key = await store.issueApiKey()
     res.setHeader('Cache-Control', 'no-store')
     res.json({ ...summary(req), api_key: key })
   })
 
-  app.delete('/api/sign-in/api-key', limiter, csrf, requirePassword(store), async (req, res) => {
+  app.delete('/api/sign-in/api-key', csrf, limiter, requirePassword(store), async (req, res) => {
     await store.removeApiKey()
     res.json(summary(req))
   })
 
-  app.put('/api/sign-in/trusted-header', limiter, csrf, requirePassword(store), currentPassword, async (req, res) => {
+  app.put('/api/sign-in/trusted-header', csrf, limiter, requirePassword(store), currentPassword, async (req, res) => {
     const header = String(req.body?.header ?? '').trim().toLowerCase()
     if (header && !TRUSTED_HEADERS.includes(header)) return res.status(400).json({ error: `Pick one of ${TRUSTED_HEADERS.join(', ')}, or none.` })
     await store.setTrustedHeader(header)

@@ -362,7 +362,7 @@ export const mountGuideSourceRoutes = ({ app, csrf, readLimiter, writeLimiter, s
     }
   })
 
-  app.post('/api/guide-sources/mode', writeLimiter, csrf, async (req, res) => {
+  app.post('/api/guide-sources/mode', csrf, writeLimiter, async (req, res) => {
     try {
       reply(res, await service.setMode(String(req.body?.mode ?? '')))
     } catch (err) {
@@ -370,7 +370,7 @@ export const mountGuideSourceRoutes = ({ app, csrf, readLimiter, writeLimiter, s
     }
   })
 
-  app.post('/api/guide-sources/pins', writeLimiter, csrf, async (req, res) => {
+  app.post('/api/guide-sources/pins', csrf, writeLimiter, async (req, res) => {
     try {
       reply(res, await service.setPin({ channel: req.body?.channel, source: String(req.body?.source ?? '') }))
     } catch (err) {
@@ -378,7 +378,7 @@ export const mountGuideSourceRoutes = ({ app, csrf, readLimiter, writeLimiter, s
     }
   })
 
-  app.post('/api/guide-sources/automatic', writeLimiter, csrf, async (req, res) => {
+  app.post('/api/guide-sources/automatic', csrf, writeLimiter, async (req, res) => {
     try {
       reply(res, await service.switchToAutomatic())
     } catch (err) {
@@ -386,7 +386,7 @@ export const mountGuideSourceRoutes = ({ app, csrf, readLimiter, writeLimiter, s
     }
   })
 
-  app.post('/api/guide-sources/keep-grabber', writeLimiter, csrf, async (req, res) => {
+  app.post('/api/guide-sources/keep-grabber', csrf, writeLimiter, async (req, res) => {
     try {
       reply(res, await service.keepGrabber())
     } catch (err) {
@@ -394,7 +394,7 @@ export const mountGuideSourceRoutes = ({ app, csrf, readLimiter, writeLimiter, s
     }
   })
 
-  app.post('/api/guide-sources/notice/hide', writeLimiter, csrf, async (req, res) => {
+  app.post('/api/guide-sources/notice/hide', csrf, writeLimiter, async (req, res) => {
     try {
       reply(res, await service.hideNotice())
     } catch (err) {
@@ -402,7 +402,7 @@ export const mountGuideSourceRoutes = ({ app, csrf, readLimiter, writeLimiter, s
     }
   })
 
-  app.post('/api/guide-sources/repoint', writeLimiter, csrf, async (req, res) => {
+  app.post('/api/guide-sources/repoint', csrf, writeLimiter, async (req, res) => {
     try {
       const outcome = await service.startRepoint()
       if (outcome.busy) return res.status(409).json({ error: 'Freetvarr is already changing the guide.' })
@@ -422,7 +422,7 @@ export const mountGuideSourceRoutes = ({ app, csrf, readLimiter, writeLimiter, s
     }
   })
 
-  app.post('/api/guide-sources/unmerge', writeLimiter, csrf, async (req, res) => {
+  app.post('/api/guide-sources/unmerge', csrf, writeLimiter, async (req, res) => {
     try {
       const outcome = await service.startUnmerge()
       if (outcome.busy) return res.status(409).json({ error: 'Freetvarr is already changing the guide.' })

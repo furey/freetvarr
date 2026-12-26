@@ -25,7 +25,7 @@ export const mountSeriesVariantRoutes = ({
       onError(res, err, 'series-title-notices')
     }
   })
-  app.post('/api/series/title-notices/hide', limiter, csrf, async (req, res) => {
+  app.post('/api/series/title-notices/hide', csrf, limiter, async (req, res) => {
     try {
       const kind = req.body?.kind
       if (kind !== 'warnings') await hideNotices()
@@ -38,7 +38,7 @@ export const mountSeriesVariantRoutes = ({
       onError(res, err, 'series-title-notices-hide')
     }
   })
-  app.post('/api/epg/series-title-variant', limiter, csrf, async (req, res) => {
+  app.post('/api/epg/series-title-variant', csrf, limiter, async (req, res) => {
     const { series_link_ids, variant, enabled } = req.body || {}
     const problem = titleVariantProblemOf({ seriesLinkIds: series_link_ids, variant, enabled })
     if (problem) return res.status(400).json({ error: problem })

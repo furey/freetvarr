@@ -118,7 +118,7 @@ export const mountArtworkChoiceRoutes = ({
     }
   })
 
-  app.put('/api/library/shows/:key/artwork/:kind', writeLimiter, csrf, async (req, res) => {
+  app.put('/api/library/shows/:key/artwork/:kind', csrf, writeLimiter, async (req, res) => {
     const key = showKeyFrom(req, res)
     if (!key) return
     const kind = kindFrom(req, res)
@@ -133,7 +133,7 @@ export const mountArtworkChoiceRoutes = ({
     res.json({ ok: true, kind, chosen: id, stamp: choiceStampOf(choice) })
   })
 
-  app.delete('/api/library/shows/:key/artwork/:kind', writeLimiter, csrf, async (req, res) => {
+  app.delete('/api/library/shows/:key/artwork/:kind', csrf, writeLimiter, async (req, res) => {
     const key = showKeyFrom(req, res)
     if (!key) return
     const kind = kindFrom(req, res)
@@ -142,7 +142,7 @@ export const mountArtworkChoiceRoutes = ({
     res.json({ ok: true, kind, chosen: null, stamp: null, removed: removed ? candidateIdOf({ kind, origin: removed.origin }) : null })
   })
 
-  app.post('/api/library/shows/:key/artwork/:kind/uploads', writeLimiter, csrf, uploadTargetFrom, uploadBody, async (req, res) => {
+  app.post('/api/library/shows/:key/artwork/:kind/uploads', csrf, writeLimiter, uploadTargetFrom, uploadBody, async (req, res) => {
     const { key, kind } = req.params
     if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'send the picture as the request body' })
     const found = await offeredFor(key)
@@ -168,7 +168,7 @@ export const mountArtworkChoiceRoutes = ({
     }
   })
 
-  app.delete('/api/library/shows/:key/artwork/:kind/uploads/:id', writeLimiter, csrf, uploadTargetFrom, async (req, res) => {
+  app.delete('/api/library/shows/:key/artwork/:kind/uploads/:id', csrf, writeLimiter, uploadTargetFrom, async (req, res) => {
     const { key, kind, id } = req.params
     if (!isCandidateId(id)) return res.status(400).json({ error: 'id must be a candidate id' })
     const upload = (await uploads.list({ key, kind })).find((entry) => candidateIdOf(entry) === id)

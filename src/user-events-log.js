@@ -31,7 +31,7 @@ export const mountUserEvents = ({ app, csrf, limiter = passThrough, onChoice = (
     res.json({ viewing_history_enabled: enabled, ...summary })
   })
 
-  app.put('/api/events/settings', limiter, csrf, async (req, res) => {
+  app.put('/api/events/settings', csrf, limiter, async (req, res) => {
     const enabled = req.body?.viewing_history_enabled
     if (typeof enabled !== 'boolean') {
       return res.status(400).json({ error: 'viewing_history_enabled must be true or false' })
@@ -40,7 +40,7 @@ export const mountUserEvents = ({ app, csrf, limiter = passThrough, onChoice = (
     res.json({ ok: true, viewing_history_enabled: enabled })
   })
 
-  app.post('/api/events/feedback', limiter, csrf, async (req, res) => {
+  app.post('/api/events/feedback', csrf, limiter, async (req, res) => {
     const { events, error } = feedbackEventsFrom(req.body)
     if (error) return res.status(400).json({ error })
     const logged = events.filter((event) => writer.log(event))
@@ -51,7 +51,7 @@ export const mountUserEvents = ({ app, csrf, limiter = passThrough, onChoice = (
     res.status(202).json({ ok: true, logged: logged.length })
   })
 
-  app.delete('/api/events', limiter, csrf, async (req, res) => {
+  app.delete('/api/events', csrf, limiter, async (req, res) => {
     try {
       writer.discard()
       await writer.flush()

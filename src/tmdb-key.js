@@ -15,7 +15,7 @@ export const mountTmdbKey = ({ app, csrf, limiter, validate = validateTmdbKey })
     res.json({ key_set: Boolean(await storedKey()) })
   })
 
-  app.post('/api/artwork/tmdb/test', limiter, csrf, async (req, res) => {
+  app.post('/api/artwork/tmdb/test', csrf, limiter, async (req, res) => {
     const typed = req.body?.key
     const apiKey = typed ? tmdbKeyFrom(typed) : await storedKey()
     if (!apiKey) return res.status(400).json({ ok: false, error: typed ? INVALID_SHAPE : 'Paste a TMDB API key first.' })
@@ -23,7 +23,7 @@ export const mountTmdbKey = ({ app, csrf, limiter, validate = validateTmdbKey })
     res.json({ ok: result.ok, message: tmdbKeyMessageOf(result) })
   })
 
-  app.put('/api/artwork/tmdb', limiter, csrf, async (req, res) => {
+  app.put('/api/artwork/tmdb', csrf, limiter, async (req, res) => {
     const apiKey = tmdbKeyFrom(req.body?.key)
     if (!apiKey) return res.status(400).json({ error: INVALID_SHAPE })
     const result = await validate({ apiKey })

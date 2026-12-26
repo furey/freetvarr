@@ -39,8 +39,8 @@ test('server: row actions and setup checks have their own limiters, apart from t
   assert.match(server, /mountRecordingTvhRoutes\(\{ app, csrf: doubleCsrfProtection, limiter: rowActionLimiter \}\)/)
   assert.match(server, /mountAdOriginalRoutes\(\{ app, csrf: doubleCsrfProtection, limiter: rowActionLimiter,/)
   for (const route of ['tvh-recordings-path-check', 'tvh-shows', 'tvh-test', 'tvh-detect', 'discover-plex', 'plex-libraries/create']) {
-    assert.match(server, new RegExp(`app\\.post\\('/api/${route}', setupCheckLimiter,`))
+    assert.match(server, new RegExp(`app\\.post\\('/api/${route}', doubleCsrfProtection, setupCheckLimiter,`))
   }
-  assert.match(server, /app\.post\('\/api\/sync', syncLimiter,/)
+  assert.match(server, /app\.post\('\/api\/sync', doubleCsrfProtection, syncLimiter,/)
   assert.match(server, /const epgLimiter = createRateLimiter\(\{ limit: EPG_LIMIT \}\)/)
 })

@@ -22,7 +22,7 @@ export const mountLabellerKey = ({ app, csrf, limiter, validate = checkJevKey, s
     })
   })
 
-  app.post('/api/labeller/test', limiter, csrf, async (req, res) => {
+  app.post('/api/labeller/test', csrf, limiter, async (req, res) => {
     const typed = req.body?.key
     const apiKey = typed ? labellerKeyFrom(typed) : await readKey()
     if (!apiKey) return res.status(400).json({ ok: false, error: typed ? INVALID_SHAPE : FAILURE_MESSAGES.empty })
@@ -32,7 +32,7 @@ export const mountLabellerKey = ({ app, csrf, limiter, validate = checkJevKey, s
     res.json({ ok: result.ok, message: labellerKeyMessageOf(result) })
   })
 
-  app.put('/api/labeller', limiter, csrf, async (req, res) => {
+  app.put('/api/labeller', csrf, limiter, async (req, res) => {
     const apiKey = labellerKeyFrom(req.body?.key)
     if (!apiKey) return res.status(400).json({ error: INVALID_SHAPE })
     const result = await validate({ apiKey })

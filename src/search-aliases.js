@@ -101,7 +101,7 @@ export const mountSearchRoutes = ({ app, csrf, limiter = passThrough, loadRecord
     }
   })
 
-  app.post('/api/show-nicknames/:key', limiter, csrf, async (req, res) => {
+  app.post('/api/show-nicknames/:key', csrf, limiter, async (req, res) => {
     const showKey = showKeyFrom(req.params.key)
     if (!showKey) return res.status(400).json({ error: SHOW_KEY_ERROR })
     const nickname = nicknameFrom(req.body?.name)
@@ -122,7 +122,7 @@ export const mountSearchRoutes = ({ app, csrf, limiter = passThrough, loadRecord
     }
   })
 
-  app.delete('/api/show-nicknames/:key/:id', limiter, csrf, async (req, res) => {
+  app.delete('/api/show-nicknames/:key/:id', csrf, limiter, async (req, res) => {
     const showKey = showKeyFrom(req.params.key)
     if (!showKey) return res.status(400).json({ error: SHOW_KEY_ERROR })
     try {

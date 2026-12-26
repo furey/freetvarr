@@ -93,7 +93,7 @@ export const mountCategoryOverrideRoutes = ({ app, csrf, limiter = passThrough, 
     }
   })
 
-  app.put(`${ROUTE}/:showKey`, limiter, csrf, async (req, res) => {
+  app.put(`${ROUTE}/:showKey`, csrf, limiter, async (req, res) => {
     const title = titleOf(req.body?.title)
     const showKey = await keyFrom({ raw: req.params.showKey, title })
     if (!showKey) return res.status(400).json({ error: SHOW_KEY_ERROR })
@@ -111,7 +111,7 @@ export const mountCategoryOverrideRoutes = ({ app, csrf, limiter = passThrough, 
     }
   })
 
-  app.delete(`${ROUTE}/:showKey`, limiter, csrf, async (req, res) => {
+  app.delete(`${ROUTE}/:showKey`, csrf, limiter, async (req, res) => {
     const title = titleOf(req.query.title)
     const showKey = await keyFrom({ raw: req.params.showKey, title })
     if (!showKey) return res.status(400).json({ error: SHOW_KEY_ERROR })
