@@ -52,14 +52,14 @@ The box stays connected to your TV, and you keep using the Fetch remote. You get
 It can also bring across the recordings already on the box. On my own Mighty, that worked after I'd closed my Fetch account, and the titles, episode numbers and dates came across too. I only had free-to-air recordings to try it with, so don't count on anything from a paid channel.
 
 > [!IMPORTANT]<br>
-> Your Fetch account has to be [closed](https://furey.github.io/freetvbox/faq#does-my-fetch-account-have-to-be-closed) before you install Freetvbox. Paused or suspended isn't enough. Fetch's terms limit changes to the box's software while the account is open. The install also starts from the "Welcome to Fetch" screen, and a box with a suspended account doesn't get that far.
+> Your Fetch account has to be [closed](https://furey.github.io/freetvbox/faq#does-my-fetch-account-have-to-be-closed) before you install Freetvbox. Paused or suspended isn't enough. Fetch's terms limit changes to the box's software while the account is open.
 
 Once the account is closed, allow about half an hour. You'll need the Fetch remote, the aerial lead, and a network cable from the box to your router.
 
 1. Check that the box says `M616T` and that it's yours. Some internet providers only [hire them out](https://furey.github.io/freetvbox/faq#is-my-box-mine-to-change).
 2. Save any recordings you'd hate to lose. Freetvbox can bring the free-to-air ones across later, but Fetch My Recordings [only works before you cancel](#save-via-desktop-app).
 3. [Cancel with Fetch](#switching-over). You can't undo this, so do the first two steps before it.
-4. Restart the box and check that the TV shows "Welcome to Fetch". If it says your account is suspended, ask Fetch to close it completely. If it says the box hasn't been activated, ask Fetch about that too, because I don't know a way past that screen.
+4. Check that the account is closed. Your old Fetch login should say "User is disabled". If you're not sure, ask Fetch or your provider.
 5. Follow [Install](https://furey.github.io/freetvbox/install) in the Freetvbox docs. On a Mac or a Windows PC, download the installer. You can also install via the command line.
 
 You can [go back to the Fetch software](https://furey.github.io/freetvbox/uninstall) later, but you'd need a Fetch subscription to use it, and a box that Fetch has cancelled may stay cancelled.
