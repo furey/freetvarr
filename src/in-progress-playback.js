@@ -17,7 +17,7 @@ export const PROBE_HEAD_BYTES = 2 * 1024 * 1024
 export const mountInProgressPlayback = ({
   app, csrf, limiter, sessions, encoderReady, folders, onError, releaseHeld = async () => {},
 }) => {
-  app.post('/api/play/in-progress', limiter, csrf, async (req, res) => {
+  app.post('/api/play/in-progress', csrf, limiter, async (req, res) => {
     const dvrUuid = typeof req.body?.dvrUuid === 'string' ? req.body.dvrUuid.trim() : ''
     if (!dvrUuid) return res.status(400).json({ ok: false, error: 'dvrUuid is required', code: 'dvr-uuid' })
     try {

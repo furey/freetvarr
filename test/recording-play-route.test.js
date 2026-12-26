@@ -48,7 +48,10 @@ before(async () => {
     deps: {
       loadRow: async (id) => rows[id] ?? null,
       findSource,
-      probeRemote: async () => PROBE,
+      probeRemote: async (url, options) => {
+        state.probedAs = options.inputFormat
+        return PROBE
+      },
       probeLocal: async () => PROBE,
       encoder: async () => ({ kind: 'software' }),
       releaseHeld: async () => {},
@@ -90,6 +93,7 @@ test('play route: a box recording with no local file plays from the box relay at
   assert.deepEqual([body.ok, body.source, body.adBreaks], [true, 'tvheadend', []])
   assert.deepEqual([state.started[0].file, state.started[0].offset, state.started[0].duration], [BOX_URL, 600, 3600])
   assert.deepEqual(state.kept.map((k) => k.sessionId), ['s1'])
+  assert.deepEqual([state.probedAs, state.started[0].inputFormat], ['mpegts', 'mpegts'])
 })
 
 test('play route: on a box, a half-copied local file is passed over for the whole box file', async () => {
@@ -107,6 +111,7 @@ test('play route: an imported library file plays locally without asking about a 
   reset({ local: { imported: LOCAL } })
   const { body } = await play('imported')
   assert.deepEqual([state.started[0].file, state.boxChecks, body.adBreaks], [LOCAL, 0, [{ start: 1, end: 2 }]])
+  assert.equal(state.started[0].inputFormat, null)
 })
 
 test('play route: without a box, a missing file is gone and a short local file still plays', async () => {

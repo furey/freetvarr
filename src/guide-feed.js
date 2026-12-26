@@ -6,7 +6,8 @@ import { pipeline } from 'node:stream/promises'
 import { StringDecoder } from 'node:string_decoder'
 import zlib from 'node:zlib'
 
-import { openFeedStream, parseFeedChannels, parseXmltvTime } from './tvheadend-guide.js'
+import { createProgrammeSplitter, openFeedStream } from './guide-sources/feed-stream.js'
+import { parseFeedChannels, parseXmltvTime } from './tvheadend-guide.js'
 import {
   createClassificationRecorder,
   createClassificationStore,
@@ -94,7 +95,7 @@ export const keepLastCopy = ({ source, file }) => {
 
 export const createShiftedFeedStream = ({ planShifts, onClassifications = () => {} }) => {
   const decoder = new StringDecoder('utf8')
-  let pending = ''
+  const splitter = createProgrammeSplitter()
   let shifts = null
   const startProgrammes = async (stream, head) => {
     shifts = await planShifts(parseFeedChannels(head))
@@ -103,17 +104,12 @@ export const createShiftedFeedStream = ({ planShifts, onClassifications = () => 
   return new Transform({
     async transform(chunk, encoding, callback) {
       try {
-        pending += decoder.write(chunk)
-        if (!shifts) {
-          const start = pending.indexOf(PROGRAMME_TAG)
-          if (start < 0) return callback()
-          await startProgrammes(this, pending.slice(0, start))
-          pending = pending.slice(start)
-        }
-        const cut = pending.lastIndexOf(PROGRAMME_TAG)
-        if (cut > 0) {
-          const xml = pending.slice(0, cut)
-          pending = pending.slice(cut)
+        const complete = splitter.take(decoder.write(chunk))
+        if (!complete) return callback()
+        const start = shifts ? 0 : headLengthOf(complete)
+        if (!shifts) await startProgrammes(this, complete.slice(0, start))
+        const xml = complete.slice(start)
+        if (xml) {
           this.push(shiftProgrammes({ xml, shifts }))
           onClassifications(programmeClassifications({ xml, shifts }))
         }
@@ -123,7 +119,7 @@ export const createShiftedFeedStream = ({ planShifts, onClassifications = () => 
       }
     },
     flush(callback) {
-      pending += decoder.end()
+      const pending = splitter.rest() + decoder.end()
       this.push(shifts ? shiftProgrammes({ xml: pending, shifts }) : pending)
       if (shifts) onClassifications(programmeClassifications({ xml: pending, shifts }))
       callback()
@@ -236,6 +232,11 @@ export const createRequestWatch = ({ now = Date.now } = {}) => {
       })
     },
   }
+}
+
+const headLengthOf = (xml) => {
+  const start = xml.indexOf(PROGRAMME_TAG)
+  return start < 0 ? xml.length : start
 }
 
 let copyCount = 0

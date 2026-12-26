@@ -181,7 +181,7 @@ export const mountLiveStreams = ({ app, csrf, limiter, liveStreams }) => {
     res.json(await liveStreams.setStored(stored))
   })
 
-  app.post('/api/live/benchmark', limiter, csrf, async (req, res) => {
+  app.post('/api/live/benchmark', csrf, limiter, async (req, res) => {
     try {
       const outcome = await liveStreams.measure()
       if (outcome.skipped) {

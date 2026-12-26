@@ -35,6 +35,8 @@ export const openBoxRecordingSource = async ({ uuid, conn, open = openDvrFile, i
   return { url: `http://${LOOPBACK}:${server.address().port}/${token}.ts`, close }
 }
 
+export const relayFormatOf = (row) => (MATROSKA_FILE.test(row?.tvh_filename || '') ? 'matroska' : 'mpegts')
+
 export const isBoxStreamable = (row) => Boolean(row?.recording_id)
   && row.deleted_from_tvh_at == null
   && row.purged_at == null
@@ -73,11 +75,13 @@ const relayDvrFile = async ({ req, res, token, uuid, conn, open }) => {
   }
 }
 
-const relayedHeadersOf = (headers) => Object.fromEntries(RELAYED_HEADERS
-  .filter((name) => headers[name] != null)
-  .map((name) => [name, headers[name]]))
+const relayedHeadersOf = (headers) => ({
+  ...Object.fromEntries(RELAYED_HEADERS.filter((name) => headers[name] != null).map((name) => [name, headers[name]])),
+  'content-type': 'video/mp2t',
+})
 
 const BOX_STREAMABLE_STATUSES = new Set(['not_imported', 'skipped', 'failed', 'partial', 'done'])
-const RELAYED_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges']
+const RELAYED_HEADERS = ['content-length', 'content-range', 'accept-ranges']
+const MATROSKA_FILE = /\.(mkv|webm)$/i
 const LOOPBACK = '127.0.0.1'
 const IDLE_CLOSE_MS = 2 * 60 * 1000

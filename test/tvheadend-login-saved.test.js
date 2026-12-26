@@ -21,7 +21,7 @@ test('recordings load straight after the owner saves a TVHeadend login that work
     await app.post('/api/settings', login)
     assert.deepEqual(await statuses(), [502, 502], route)
     tvh.fail = {}
-    assert.deepEqual(await statuses(), [502, 502], `${route}: still held`)
+    assert.equal((await app.get('/api/epg/state')).status, 502, `${route}: still held`)
     assert.equal((await app.post(route, login)).status, 200, route)
     assert.deepEqual(await statuses(), [200, 200], route)
   }

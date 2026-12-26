@@ -1,4 +1,5 @@
 import { db as defaultDb } from './db.js'
+import { decodeNumericEntities } from './numeric-entities.js'
 import { timeshiftHours } from './tvheadend-guide.js'
 
 export const CLASSIFICATIONS = ['G', 'PG', 'M', 'MA15+', 'R18+', 'P', 'C', 'AV15+']
@@ -188,13 +189,11 @@ const rowKeyOf = (row) => classificationKeyOf({ title: row.title_key, startMs: r
 
 const isAustralianSystem = (system) => !system || AUSTRALIAN_SYSTEM.test(system)
 
-const decodeEntities = (value) => value
+const decodeEntities = (value) => decodeNumericEntities(value
   .replace(/&lt;/g, '<')
   .replace(/&gt;/g, '>')
   .replace(/&quot;/g, '"')
-  .replace(/&apos;/g, "'")
-  .replace(/&#(\d+);/g, (all, code) => String.fromCodePoint(Number(code)))
-  .replace(/&#x([0-9a-f]+);/gi, (all, code) => String.fromCodePoint(parseInt(code, 16)))
+  .replace(/&apos;/g, "'"))
   .replace(/&amp;/g, '&')
 
 const FILM_KIND = 'movie'

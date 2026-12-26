@@ -1,8 +1,5 @@
-import zlib from 'node:zlib'
-
-import axios from 'axios'
-
 import { countryForTimeZone } from './zone-countries.js'
+import { createProgrammeSplitter, openFeedStream } from './guide-sources/feed-stream.js'
 import { xmltvFeedsOf } from './guide-sources/index.js'
 
 export const inspectGuide = async ({ http, conn }) => {
@@ -606,11 +603,6 @@ export const createProgrammeCounter = ({
 export const fetchProgrammeCounts = async (url, { nowMs = Date.now() } = {}) =>
   tallyProgrammeStream({ stream: await openFeedStream(url), nowMs })
 
-export const openFeedStream = async (url) => {
-  const response = await axios.get(url, { responseType: 'stream', timeout: FEED_TIMEOUT_MS, maxRedirects: 5 })
-  return GZIP_URL.test(url) ? response.data.pipe(zlib.createGunzip()) : response.data
-}
-
 export const countUpcomingProgrammes = ({ xml, nowMs, counts = new Map() }) => {
   for (const [, attributes] of String(xml).matchAll(/<programme\b([^>]*)>/g)) {
     const channel = attributes.match(/\bchannel="([^"]*)"/)?.[1]
@@ -633,13 +625,8 @@ export const parseXmltvTime = (value) => {
 }
 
 export const fetchFeedChannels = async (url) => {
-  const response = await axios.get(url, {
-    responseType: 'stream',
-    timeout: FEED_TIMEOUT_MS,
-    maxRedirects: 5,
-    headers: { 'Accept-Encoding': 'identity' },
-  })
-  const text = await readUntil({ stream: response.data, marker: '<programme', maxBytes: FEED_HEAD_BYTES })
+  const stream = await openFeedStream(url, { deadlineMs: FEED_HEAD_DEADLINE_MS, headers: { 'Accept-Encoding': 'identity' } })
+  const text = await readUntil({ stream, marker: PROGRAMME_TAG, maxBytes: FEED_HEAD_BYTES })
   return parseFeedChannels(text)
 }
 
@@ -814,21 +801,13 @@ const dropChannelListings = ({ http, conn, channelId }) => http.post('idnode/sav
 const countChannelEvents = async ({ http, conn, channelId }) =>
   Number((await http.get('epg/events/grid', { channel: channelId, limit: 1 }, conn))?.totalCount) || 0
 
-const tallyProgrammeStream = ({ stream, nowMs }) => new Promise((resolve, reject) => {
+const tallyProgrammeStream = async ({ stream, nowMs }) => {
   const counts = new Map()
-  let pending = ''
+  const splitter = createProgrammeSplitter()
   stream.setEncoding('utf8')
-  stream.on('data', (chunk) => {
-    pending += chunk
-    const cut = pending.lastIndexOf(PROGRAMME_TAG)
-    if (cut < 0) pending = pending.slice(-PROGRAMME_TAG.length)
-    if (cut <= 0) return
-    countUpcomingProgrammes({ xml: pending.slice(0, cut), nowMs, counts })
-    pending = pending.slice(cut)
-  })
-  stream.on('end', () => resolve(countUpcomingProgrammes({ xml: pending, nowMs, counts })))
-  stream.on('error', reject)
-})
+  for await (const chunk of stream) countUpcomingProgrammes({ xml: splitter.take(chunk), nowMs, counts })
+  return countUpcomingProgrammes({ xml: splitter.rest(), nowMs, counts })
+}
 
 const resultWithin = ({ promise, ms }) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => resolve(null), ms)
@@ -908,19 +887,16 @@ const tokens = (name) => String(name)
   .split(/[^a-z0-9]+/)
   .filter(Boolean)
 
-const readUntil = ({ stream, marker, maxBytes }) => new Promise((resolve, reject) => {
+const readUntil = async ({ stream, marker, maxBytes }) => {
   let text = ''
-  const finish = () => {
-    stream.destroy()
-    resolve(text)
+  stream.setEncoding('utf8')
+  for await (const chunk of stream) {
+    const from = Math.max(0, text.length - marker.length)
+    text += chunk
+    if (text.includes(marker, from) || text.length >= maxBytes) break
   }
-  stream.on('data', (chunk) => {
-    text += chunk.toString('utf8')
-    if (text.includes(marker) || text.length >= maxBytes) finish()
-  })
-  stream.on('end', () => resolve(text))
-  stream.on('error', reject)
-})
+  return text
+}
 
 const decodeEntities = (value) => value
   .replace(/&lt;/g, '<')
@@ -979,10 +955,9 @@ const FEED_REQUEST_LIMIT_MS = 150_000
 const UPDATE_LIMIT_MS = 5 * 60_000
 const UNMERGE_UPDATE_LIMIT_MS = 2 * 60_000
 const VERIFY_SAMPLE = 8
-const FEED_TIMEOUT_MS = 30_000
+const FEED_HEAD_DEADLINE_MS = 5 * 60_000
 const FEED_HEAD_BYTES = 2 * 1024 * 1024
 const PROGRAMME_TAG = '<programme'
-const GZIP_URL = /\.gz(?:$|\?)/i
 const PROGRAMME_COUNT_TTL_MS = 30 * 60_000
 const PROGRAMME_COUNT_WAIT_MS = 10_000
 const NOT_A_CHANNEL = 'none'

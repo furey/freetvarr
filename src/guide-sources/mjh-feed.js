@@ -1,8 +1,7 @@
-import zlib from 'node:zlib'
-
-import axios from 'axios'
+import { text } from 'node:stream/consumers'
 
 import { countryForTimeZone } from '../zone-countries.js'
+import { openFeedStream } from './feed-stream.js'
 import { parseChannelElements, parseProgrammeElement, parseXmltvTime } from './xmltv.js'
 
 export const MJH_LABEL = 'i.mjh.nz'
@@ -79,33 +78,9 @@ export const indexFeed = (xml) => {
 }
 
 export const downloadFeed = async (url, { timeoutMs = DOWNLOAD_TIMEOUT_MS, maxBytes = MAX_FEED_BYTES } = {}) => {
-  const response = await axios.get(url, {
-    responseType: 'stream',
-    timeout: timeoutMs,
-    signal: AbortSignal.timeout(timeoutMs),
-    maxRedirects: 5,
-    headers: { 'Accept-Encoding': 'gzip' },
-    decompress: true,
-  })
-  const stream = GZIP_URL.test(url) ? response.data.pipe(zlib.createGunzip()) : response.data
-  return readAll({ stream, maxBytes })
+  const feed = await openFeedStream(url, { maxBytes, deadlineMs: timeoutMs, headers: { 'Accept-Encoding': 'gzip' } })
+  return text(feed)
 }
-
-const readAll = ({ stream, maxBytes }) => new Promise((resolve, reject) => {
-  const chunks = []
-  let size = 0
-  stream.on('data', (chunk) => {
-    size += chunk.length
-    if (size > maxBytes) {
-      stream.destroy()
-      reject(new Error(`the feed is larger than ${maxBytes} bytes`))
-      return
-    }
-    chunks.push(chunk)
-  })
-  stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
-  stream.on('error', reject)
-})
 
 const decodeAttribute = (value) => value
   .replace(/&lt;/g, '<')
@@ -119,7 +94,6 @@ const PROGRAMME_ELEMENT = /<programme\b([^>]*?)(?:\/>|>[\s\S]*?<\/programme>)/g
 const CHANNEL_ATTRIBUTE = /\bchannel="([^"]*)"/
 const START_ATTRIBUTE = /\bstart="([^"]*)"/
 const STOP_ATTRIBUTE = /\bstop="([^"]*)"/
-const GZIP_URL = /\.gz(?:$|\?)/i
 const FEED_TTL_MS = 60 * 60_000
 const DOWNLOAD_TIMEOUT_MS = 120_000
 const MAX_FEED_BYTES = 128 * 1024 * 1024
