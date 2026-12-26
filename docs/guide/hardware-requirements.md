@@ -11,7 +11,7 @@ You need a TV tuner, and a computer that stays on to run Freetvarr.
 
 Any tuner that works with [TVHeadend](https://tvheadend.org/) (the free software that drives the tuner and records) will do: a network tuner, a USB stick, a PCIe card or a satellite tuner. If you're buying one, get a network tuner. It plugs into your aerial and your router, so it works with any computer in the house, including a NAS. I use an [HDHomeRun](https://www.silicondust.com/hdhomerun/) Flex Quatro, and it's the only tuner I've tested.
 
-If you have a Fetch Mighty, you already own a tuner. Put [Freetvbox](/guide/freetvbox) on it and Freetvarr can use its four tuners, so you only need [the computer](#the-computer).
+If you have a Fetch Mighty (model `M616T`), you already own a tuner. Close your Fetch account, [put Freetvbox on the box](/guide/leaving-fetch#keep-your-fetch-box-install-freetvbox), and Freetvarr can use its four tuners. Then you only need [the computer](#the-computer).
 
 ## The tuner
 
