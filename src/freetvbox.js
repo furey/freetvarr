@@ -9,6 +9,7 @@ export const createFreetvboxClient = ({
   seenStore = createSeenStore(),
   maxHosts = MAX_HOSTS,
 } = {}) => {
+  const versions = createLruMap(maxHosts)
   const entries = createLruMap(maxHosts)
   const proofs = createLruMap(maxHosts)
   const proof = (conn) => ({
@@ -41,10 +42,46 @@ export const createFreetvboxClient = ({
   const knownBox = async (conn) => Boolean(entries.get(keyOf(conn))?.box) || seenStore.seen(originOf(conn.url))
   const isBox = async (conn, { wait = false } = {}) => {
     if (!conn?.url) return false
-    const result = await read(conn, { wait })
-    if (result.box) return true
-    if (result.state === 'absent') return false
-    return seenStore.seen(originOf(conn.url))
+    if (isBoxLogin(conn) || await seenStore.seen(originOf(conn.url))) return true
+    return (await read(conn, { wait })).box
+  }
+  const versionOf = async ({ conn, readVersion }) => {
+    const key = keyOf(conn)
+    const known = versions.get(key)
+    if (known?.pending || known?.expiresAt > now()) return known.pending ?? known.version
+    const pending = readVersion(conn)
+      .then((version) => (typeof version === 'string' && version ? version : null), () => null)
+      .then((version) => {
+        versions.set(key, { version, expiresAt: now() + (version ? VERSION_CACHE_MS : VERSION_RETRY_MS) })
+        return version
+      })
+    versions.set(key, { pending })
+    return pending
+  }
+  const stateOf = async ({ conn, readVersion }) => {
+    const origin = originOf(conn.url)
+    if (await seenStore.seen(origin)) return BOX_STATES.box
+    if (!isBoxLogin(conn)) {
+      const [version] = await Promise.all([versionOf({ conn, readVersion }), read(conn, { wait: true })])
+      if (!hasBoxVersion(version) && !entries.get(keyOf(conn))?.saysBox) return version ? BOX_STATES.plain : BOX_STATES.unknown
+    }
+    await seenStore.remember(origin)
+    return BOX_STATES.box
+  }
+  const isKnownBox = async ({ conn, readVersion }) => {
+    if (!conn?.url) return false
+    stateOf({ conn, readVersion }).catch(() => null)
+    if (isBoxLogin(conn) || await seenStore.seen(originOf(conn.url))) return true
+    return Boolean(entries.get(keyOf(conn))?.box)
+  }
+  const reviewSaved = async ({ conn, readVersion }) => {
+    const origin = originOf(conn.url)
+    if (isBoxLogin(conn) || !(await seenStore.seen(origin))) return
+    versions.clear()
+    const [version, answer] = await Promise.all([versionOf({ conn, readVersion }), read(conn, { fresh: true })])
+    if (!version || hasBoxVersion(version) || !CLEARLY_NO_BOX.has(answer.state)) return
+    await seenStore.forget(origin)
+    entries.clear()
   }
   const lastGoodWithin = ({ conn, ms }) => {
     const lastGood = entries.get(keyOf(conn))?.lastGood
@@ -60,6 +97,9 @@ export const createFreetvboxClient = ({
   return {
     read,
     isBox,
+    stateOf,
+    isKnownBox,
+    reviewSaved,
     peek: (conn) => (conn?.url ? entries.peek(keyOf(conn))?.result ?? null : null),
     tuners: async (conn) => {
       const { reply, known } = await boxReply({ conn, keepMs: BOX_TUNERS_KEEP_MS, current: true })
@@ -71,6 +111,7 @@ export const createFreetvboxClient = ({
     forget: () => {
       entries.clear()
       proofs.clear()
+      versions.clear()
     },
   }
 }
@@ -85,22 +126,27 @@ export class FreetvboxUnavailableError extends Error {
 
 export const FREETVBOX_UNAVAILABLE = 'freetvbox-unavailable'
 
-export const createSeenStore = ({ load = loadSeenOrigin, save = saveSeenOrigin } = {}) => {
+export const createSeenStore = ({ load = loadSeenOrigins, save = saveSeenOrigins } = {}) => {
   let loaded = null
   const current = () => {
-    loaded ||= load().catch(() => null)
+    loaded ||= load().then(originsIn).catch((err) => {
+      loaded = null
+      throw err
+    })
     return loaded
   }
-  const set = (origin) => {
-    loaded = Promise.resolve(origin)
-    return save(origin).catch(() => {})
+  const set = (origins) => {
+    loaded = Promise.resolve(origins)
+    return save([...origins].join(' ') || null).catch(() => {})
   }
   return {
-    seen: async (origin) => (await current()) === origin,
-    remember: async (origin) => ((await current()) === origin ? null : set(origin)),
-    forget: async (origin) => ((await current()) === origin ? set(null) : null),
+    seen: async (origin) => (await current()).has(origin),
+    remember: async (origin) => ((await current()).has(origin) ? null : set(new Set([...await current(), origin]))),
+    forget: async (origin) => ((await current()).has(origin) ? set(new Set([...await current()].filter((seen) => seen !== origin))) : null),
   }
 }
+
+const originsIn = (text) => new Set(String(text || '').split(' ').filter(Boolean))
 
 export const boxAppsUrlOf = ({ url, port = BOX_APPS_PORT }) => `http://${hostOf(url)}:${port}${BOX_APPS_PATH}`
 
@@ -110,9 +156,13 @@ export const classifyBoxReply = ({ status, data, headers = {} }) => {
   if (status === 403 && data?.error === APPS_OFF_ERROR) return { state: 'apps-off', box: true, message: data.error }
   if (status === 403 && data?.error === NOT_HOME_ERROR) return { state: 'not-home', box: true, message: data.error }
   if (status === 503 && data?.error === LOGIN_CHANGING_ERROR) return { state: 'login-changing', box: true, message: data.error }
-  if (status === 503) return { state: 'unavailable', box: false }
+  if (status === 503) return { state: 'unavailable', box: String(data?.error || '').startsWith(NO_TV_SERVICE_ERROR) }
+  if (isUnreadable({ status, data, headers })) return { state: 'unreadable', box: false }
   return ABSENT
 }
+
+const isUnreadable = ({ status, data, headers }) => status >= 500
+  || (status === 200 && (data === null || typeof data !== 'object') && !String(headers['content-type'] || '').includes('text/html'))
 
 export const boxRetryMs = (failures) => Math.min(BOX_RETRY_MAX_MS, BOX_RETRY_FIRST_MS * 2 ** Math.max(0, failures - 1))
 
@@ -203,11 +253,21 @@ export const readBoxServices = (conn) => sharedClient().services(conn)
 
 export const isFreetvbox = (conn, options) => sharedClient().isBox(conn, options)
 
+export const freetvboxStateOf = (request) => sharedClient().stateOf(request)
+
+export const isKnownFreetvboxAt = (request) => sharedClient().isKnownBox(request)
+
+export const reviewSavedFreetvbox = (request) => sharedClient().reviewSaved(request)
+
+export const BOX_STATES = { box: 'box', plain: 'plain', unknown: 'unknown' }
+
 export const useFreetvboxClient = (client) => {
   shared = client
 }
 
 export const APPS_OFF_ERROR = 'Other apps are turned off on the box'
+
+const NO_TV_SERVICE_ERROR = 'The TV service did not answer'
 
 const NOT_HOME_ERROR = 'Ask from the home network'
 
@@ -229,19 +289,19 @@ const askBox = async ({ get, conn, port, proof }) => {
     proof.note()
     return classifyBoxReply(await ask(true))
   } catch (err) {
-    return { state: TIMEOUT_CODES.has(err.code) ? 'timeout' : 'unreachable', box: false }
+    return { state: FAILURE_STATES[err.code] ?? 'unreachable', box: false }
   }
 }
 
 const remember = ({ entry, result: answer, at, conn, seenStore }) => {
   const result = answer.state === 'ok' ? { ...answer, reply: filledFromLastGood({ reply: answer.reply, lastGood: entry.lastGood?.reply }) } : answer
-  entry.box = result.state === 'absent' ? false : entry.box || result.box
+  entry.saysBox = answer.box === true
+  entry.box = entry.box || result.box
   entry.failures = result.state === 'ok' ? 0 : entry.failures + 1
   entry.result = { ...result, box: entry.box }
   if (result.state === 'ok') entry.lastGood = { reply: result.reply, at }
   entry.expiresAt = at + (result.state === 'ok' ? BOX_CACHE_MS : boxRetryMs(entry.failures))
-  if (result.state === 'ok') seenStore.remember(originOf(conn.url))
-  if (result.state === 'absent') seenStore.forget(originOf(conn.url))
+  if (entry.saysBox) seenStore.remember(originOf(conn.url)).catch(() => null)
   return entry.result
 }
 
@@ -300,14 +360,18 @@ const createLruMap = (limit) => {
   }
 }
 
-const loadSeenOrigin = async () => (await import('./db.js')).getSetting(SEEN_ORIGIN_KEY)
+const loadSeenOrigins = async () => (await import('./db.js')).getSetting(SEEN_ORIGIN_KEY)
 
-const saveSeenOrigin = async (origin) => {
+const saveSeenOrigins = async (origins) => {
   const { deleteSetting, setSetting } = await import('./db.js')
-  return origin ? setSetting(SEEN_ORIGIN_KEY, origin) : deleteSetting(SEEN_ORIGIN_KEY)
+  return origins ? setSetting(SEEN_ORIGIN_KEY, origins) : deleteSetting(SEEN_ORIGIN_KEY)
 }
 
 const hostOf = (url) => new URL(url).host.replace(/:\d+$/, '')
+
+const hasBoxVersion = (version) => Boolean(version?.includes(BOX_VERSION_SIGN))
+
+const isBoxLogin = (conn) => conn.username === BOX_LOGIN_NAME
 
 const originOf = (url) => new URL(url).origin
 
@@ -332,10 +396,15 @@ const keyOf = (conn) => `${conn.url}|${conn.username || ''}|${conn.password || '
 
 const ABSENT = { state: 'absent', box: false }
 const UNKNOWN = { state: 'unknown', box: false }
-const TIMEOUT_CODES = new Set(['ECONNABORTED', 'ETIMEDOUT'])
+const FAILURE_STATES = { ECONNABORTED: 'timeout', ETIMEDOUT: 'timeout', ECONNREFUSED: 'refused' }
+const CLEARLY_NO_BOX = new Set(['absent', 'refused'])
 const BOX_REALM = 'Basic realm="Freetvbox"'
 const BOX_MUX_NAME = /^\d+\.\d{3} MHz$/
 const BOX_PRODUCT = 'freetvboxd'
+const BOX_LOGIN_NAME = 'apps'
+const BOX_VERSION_SIGN = '-freetvbox'
+const VERSION_CACHE_MS = 60_000
+const VERSION_RETRY_MS = 5000
 const BOX_APPS_PORT = 9990
 const BOX_APPS_PATH = '/apps/tuners'
 const BOX_TIMEOUT_MS = 3000

@@ -32,6 +32,7 @@ const pageOf = (event) => ({
 
 let tvh
 let app
+let nextApp
 
 const tvheadendNowHas = ({ channel }, ...programmes) => {
   const events = programmes.map((programme) => eventOf(channel, ++lastId, ...programme))
@@ -67,6 +68,7 @@ const assertRefused = (result, message = RELOAD) => {
 
 const film = channelWith('film', ['The Long Film', -60, 120])
 const cold = channelWith('unchanged', ['Late Show', 60, 30])
+const twoReads = channelWith('two-reads', ['The Match', 60, 120])
 const reused = channelWith('reused', ['The Long Film', 60, 120])
 const sameTitleFar = channelWith('same-title-far', ['News', 60, 30])
 const idOnly = channelWith('id-only', ['The Long Film', -5, 120], ['Late Show', 200, 30])
@@ -112,18 +114,26 @@ before(async () => {
   tvh = await startFakeTvheadend()
   tvh.channels = guide.channels
   tvh.events = guide.events
-  app = await startAppWith({ tvheadendUrl: tvh.url })
-  await app.get('/api/epg/guide')
+  const start = async () => {
+    const started = await startAppWith({ tvheadendUrl: tvh.url })
+    await started.get('/api/epg/guide')
+    return started
+  }
+  ;[app, nextApp] = await Promise.all([start(), start()])
 })
 
 afterEach(() => {
+  assert.deepEqual(tvh.violations, [])
   tvh.entries = []
   tvh.autorecs = []
   tvh.fail = {}
 })
 
+const useNextAppForTheRateLimit = () => { [app, nextApp] = [nextApp, app] }
+
 after(async () => {
   await app?.stop()
+  await nextApp?.stop()
   tvh?.stop()
 })
 
@@ -133,12 +143,16 @@ test('Record: a programme on now with a new id records under the new id, also wh
   assert.deepEqual(created(), [event.eventId])
 })
 
-test('Record: an id that still matches costs one small event read and no channel read', async () => {
+test('Record: an id that still matches costs one read of its channel, also when the entry search needs the channel', async () => {
   tvh.calls = []
   await record(cold.pages[0])
   assert.deepEqual(created(), [cold.events[0].eventId])
-  const reads = tvh.calls.filter((call) => call.name.startsWith('epg/') && (call.query.eventId || call.query.channel))
-  assert.deepEqual(reads.map((call) => call.query), [{ eventId: String(cold.events[0].eventId) }])
+  const channelReads = () => tvh.calls.filter((call) => call.name.startsWith('epg/') && (call.query.eventId || call.query.channel)).map((call) => call.query.channel)
+  assert.deepEqual(channelReads(), ['unchanged'])
+  const [event] = tvheadendNowHas(twoReads, ['The Match', 70, 120])
+  tvh.entries = [dvrEntryOf('match', event, { enabled: false })]
+  assert.equal((await record(twoReads.pages[0])).body.uuid, 'match')
+  assert.deepEqual(channelReads(), ['two-reads'])
 })
 
 test('Record: an id that now belongs to another programme is never recorded', async () => {
@@ -326,12 +340,12 @@ test('Record: a programme that ended is refused, although TVHeadend still lists 
 test('Record: goes by the id when TVHeadend cannot answer the check', async () => {
   tvh.calls = []
   for (const [i, failure] of [500, 403, 'hang'].entries()) {
-    tvh.fail = { 'epg/events/load': failure, 'epg/events/grid': 500 }
+    tvh.fail = { 'epg/events/grid': failure }
     const startedAt = Date.now()
     assert.equal((await record(unread.pages[i])).status, 200)
     assert.ok(Date.now() - startedAt < 6000)
   }
-  tvh.fail = { 'epg/events/load': 500 }
+  tvh.fail = { 'epg/events/grid': 500 }
   tvh.entries = [dvrEntryOf('there', eventOf('unread', unread.events[3].eventId, 'Four', 260, 30))]
   assert.equal((await record(unread.pages[3])).body.uuid, 'there')
   assert.deepEqual(created(), unread.events.slice(0, 3).map((event) => event.eventId))
@@ -367,6 +381,7 @@ test('Cancel: never touches the neighbour with the same title, a reused id, or a
 })
 
 test('Skip this episode, then Record again: both follow the new id', async () => {
+  useNextAppForTheRateLimit()
   const [event] = tvheadendNowHas(skipped, ['Bull', 60, 60])
   tvh.autorecs = [ruleFor('skipped', 'Bull', 'rule-a')]
   tvh.entries = [dvrEntryOf('episode', event, { autorec: 'rule-a' })]

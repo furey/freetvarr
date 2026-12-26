@@ -11,7 +11,7 @@ import Database from 'better-sqlite3'
 const ROOT = new URL('../../', import.meta.url).pathname
 const START_LIMIT_MS = 30_000
 
-export const startAppWith = async ({ tvheadendUrl }) => {
+export const startAppWith = async ({ tvheadendUrl, isBox = false, boxPort = isBox ? 'remembered' : null, seed = () => {} }) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'freetvarr-app-'))
   const port = await freePort()
   const options = {
@@ -21,15 +21,19 @@ export const startAppWith = async ({ tvheadendUrl }) => {
       NODE_TEST_CONTEXT: '',
       PORT: String(port),
       DB_PATH: path.join(dir, 'state.db'),
-      RECORDINGS_ROOT: dir,
-      MEDIA_ROOT: dir,
+      RECORDINGS_ROOT: path.join(dir, 'recordings'),
+      MEDIA_ROOT: path.join(dir, 'media'),
     },
   }
+  for (const folder of ['recordings', 'media']) await fs.mkdir(path.join(dir, folder))
   await promisify(execFile)(process.execPath, ['node_modules/knex/bin/cli.js', 'migrate:latest'], options)
   const database = new Database(options.env.DB_PATH)
-  database.prepare('insert into settings (key, value) values (?, ?)').run('tvh_url', tvheadendUrl)
-  database.close()
-  const child = spawn(process.execPath, ['--import', './test/setup/no-outbound-network.js', 'src/server.js'], {
+  const setSetting = (key, value) => database.prepare('insert into settings (key, value) values (?, ?)').run(key, value)
+  setSetting('tvh_url', tvheadendUrl)
+  setSetting('tvh_recordings_path', '/recordings')
+  await seed({ database, dir })
+  const boxSetup = boxPort ? ['--import', `./test/setup/freetvbox-${boxPort}.js`] : []
+  const child = spawn(process.execPath, ['--import', './test/setup/no-outbound-network.js', ...boxSetup, 'src/server.js'], {
     ...options,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -37,6 +41,7 @@ export const startAppWith = async ({ tvheadendUrl }) => {
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => output.push(String(chunk)))
   const url = `http://127.0.0.1:${port}`
   const stop = async () => {
+    database.close()
     if (child.exitCode == null) {
       child.kill('SIGKILL')
       await once(child, 'exit')
@@ -56,9 +61,12 @@ export const startAppWith = async ({ tvheadendUrl }) => {
   return {
     stop,
     output,
+    dir,
+    database,
     get: async (route) => resultOf(await fetch(`${url}${route}`)),
     post: (route, body) => send('POST', route, body),
     put: (route, body) => send('PUT', route, body),
+    patch: (route, body) => send('PATCH', route, body),
   }
 }
 
@@ -83,8 +91,8 @@ const untilHealthy = async ({ url, child }) => {
   throw new Error('the server did not start in time')
 }
 
-export const startFakeTvheadend = async () => {
-  const tvh = { events: [], entries: [], autorecs: [], channels: [], calls: [], fail: {} }
+export const startFakeTvheadend = async ({ isBox = false } = {}) => {
+  const tvh = { events: [], entries: [], autorecs: [], channels: [], finished: [], calls: [], fail: {}, violations: [], isBox, version: isBox ? '4.3-2400~g1a2b3c4-freetvbox' : '4.3-2400' }
   const held = []
   tvh.release = () => held.splice(0).forEach((resume) => resume())
   const server = http.createServer(async (req, res) => {
@@ -96,6 +104,7 @@ export const startFakeTvheadend = async () => {
     tvh.calls.push({ name, query: Object.fromEntries(query), form: Object.fromEntries(form) })
     if (tvh.fail[name] === 'hang') await new Promise((resolve) => { held.push(resolve) })
     if (res.destroyed) return
+    if (name === 'epg/events/load' || (isBox && BOX_CRASHES.includes(name))) tvh.violations.push(name)
     const failure = tvh.fail[name]
     const answer = failure ? null : (answers[name] ?? (() => ({})))({ tvh, query, form })
     res.statusCode = failure ?? (answer ? 200 : 400)
@@ -123,12 +132,15 @@ export const dvrEntryOf = (uuid, event, extra = {}) => {
   }
 }
 
+const BOX_CRASHES = ['dvr/entry/cancel', 'dvr/entry/remove']
+
 const removeEntry = ({ tvh, form }) => {
   tvh.entries = tvh.entries.filter((entry) => entry.uuid !== form.get('uuid'))
   return {}
 }
 
 const answers = {
+  serverinfo: ({ tvh }) => ({ sw_version: tvh.version, api_version: 19 }),
   'channel/grid': ({ tvh }) => ({ entries: tvh.channels.map((uuid, i) => ({ uuid, number: i + 1, name: uuid, enabled: true })) }),
   'epg/events/grid': ({ tvh, query }) => {
     const entries = tvh.events
@@ -136,10 +148,12 @@ const answers = {
       .sort((a, b) => a.start - b.start)
     return { entries, totalCount: entries.length }
   },
-  'epg/events/load': ({ tvh, query }) => ({ entries: tvh.events.filter((event) => String(event.eventId) === query.get('eventId')) }),
   'dvr/entry/grid_upcoming': ({ tvh }) => ({ entries: tvh.entries }),
   'dvr/config/grid': () => ({ entries: [{ uuid: 'cfg', name: '' }] }),
-  'dvr/autorec/grid': ({ tvh }) => ({ entries: tvh.autorecs }),
+  'dvr/autorec/grid': ({ tvh }) => {
+    tvh.onRules?.()
+    return { entries: tvh.autorecs }
+  },
   'dvr/autorec/create': ({ tvh, form }) => {
     const uuid = `rule-${tvh.autorecs.length + 1}`
     tvh.autorecs.push({ uuid, ...JSON.parse(form.get('conf')) })
@@ -148,15 +162,29 @@ const answers = {
   'dvr/entry/create_by_event': ({ tvh, form }) => {
     const event = tvh.events.find((e) => String(e.eventId) === form.get('event_id'))
     if (!event) return null
+    if (tvh.onCreate) return tvh.onCreate(event) ?? {}
     tvh.entries.push(dvrEntryOf(`made-${event.eventId}`, event))
     return { uuid: [`made-${event.eventId}`] }
   },
-  'dvr/entry/stop': removeEntry,
+  'dvr/entry/grid_failed': ({ tvh }) => ({ entries: tvh.failed ?? [] }),
+  'dvr/entry/grid_finished': ({ tvh }) => ({ entries: tvh.finished, total: tvh.finished.length }),
+  'dvr/entry/stop': ({ tvh, form }) => {
+    tvh.stopped = form.get('uuid')
+    return removeEntry({ tvh, form })
+  },
+  'idnode/delete': ({ tvh, form }) => {
+    const uuid = form.get('uuid')
+    const entry = tvh.entries.find((e) => e.uuid === uuid)
+    if (entry && (entry.enabled || entry.sched_status.startsWith('recording'))) tvh.violations.push(`idnode/delete of ${uuid}, which is on`)
+    tvh.autorecs = tvh.autorecs.filter((rule) => rule.uuid !== uuid)
+    return removeEntry({ tvh, form })
+  },
   'dvr/entry/cancel': removeEntry,
   'dvr/entry/remove': removeEntry,
   'idnode/save': ({ tvh, form }) => {
     const node = JSON.parse(form.get('node'))
     Object.assign(tvh.entries.find((entry) => entry.uuid === node.uuid) ?? {}, node)
+    tvh.onSave?.()
     return {}
   },
 }

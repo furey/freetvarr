@@ -68,7 +68,7 @@ import { showKeyOf } from '/show-key.js'
 import { showImageUrlOf } from '/artwork-stamps.js'
 import { libraryNoteOf } from '/saves-to-text.js'
 import { episodeRecordingFor, stopOutcomeFor } from '/shared/recording-helpers.js'
-import { recordingNow, refreshAfterRecordingChange } from '/shared/recording-now.js'
+import { onFreetvbox, recordingNow, refreshAfterRecordingChange } from '/shared/recording-now.js'
 import { route } from '/shared/router.js'
 import { showInGuide } from '/shared/store.js'
 import { dateFormat, fmtClockTz, now, tz } from '/shared/time.js'
@@ -371,6 +371,7 @@ export const ProgrammeSheetHost = {
       const text = stopRecordingOutcome({
         recordedMs: recordedMsOf({ recordingSince: recording?.recordingSince, nowMs: now.value.getTime() }),
         addsToLibrary: selectedScheduled.value?.libraryChoice !== 'exclude',
+        onFreetvbox: onFreetvbox.value,
       })
       return isSeriesScheduled(selected.value.program) ? `${text} The series keeps recording future episodes.` : text
     }
@@ -847,6 +848,7 @@ export const ProgrammeSheetHost = {
           recordedMs: recordedMsOf({ recordingSince: selectedRecording.value?.recordingSince, nowMs: now.value.getTime() }),
           seriesChannelLabel: seriesLabel,
           addsToLibrary,
+          onFreetvbox: onFreetvbox.value,
         }),
         run: async () => ({
           title: program.title,

@@ -4,6 +4,7 @@ import { airedRangeText, durationText } from './recording-info.js'
 import { countOf, episodeHeading, episodeMetaOf, hasRecordingsIn, isSeriesShow, itemNounOf, itemNounOfShow, singleItemOf } from './show-page.js'
 import { isSingleTitleKind } from './title-kind.js'
 import { showKeyOf } from './show-key.js'
+import { FREETVBOX_DELETE_ALL_TEXT, FREETVBOX_DELETE_TEXT } from './freetvbox-text.js'
 import { CHANGE_CATEGORIES } from './category-override.js'
 import { RECEPTION_DOC_URL, RECEPTION_LINK_TEXT, RECEPTION_TEXT } from './reception.js'
 
@@ -38,18 +39,19 @@ export const clockOf = (seconds) => {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}` : `${minutes}:${secs}`
 }
 
-export const showMenuOf = ({ show, activeIds = new Set(), canMove = false, adRemovalEnabled = false }) => {
+export const showMenuOf = ({ show, activeIds = new Set(), canMove = false, adRemovalEnabled = false, onFreetvbox = false }) => {
   const single = singleItemOf(show)
-  if (single) return singleTitleMenuOf({ show, item: single, activeIds, canMove, adRemovalEnabled })
-  return collectionMenuOf({ show, activeIds, canMove })
+  if (single) return singleTitleMenuOf({ show, item: single, activeIds, canMove, adRemovalEnabled, onFreetvbox })
+  return collectionMenuOf({ show, activeIds, canMove, onFreetvbox })
 }
 
-const collectionMenuOf = ({ show, activeIds, canMove }) => {
+const collectionMenuOf = ({ show, activeIds, canMove, onFreetvbox }) => {
   const noun = itemNounOfShow(show)
   const episodes = importedEpisodesOf(show)
   const running = runningEpisodeOf(show)
   const next = show.resumeNext ? episodes.find((e) => e.recordingId === show.resumeNext.recordingId) : null
-  const deletable = deletableEpisodesOf({ episodes, activeIds })
+  const finished = deletableEpisodesOf({ episodes, activeIds })
+  const deletable = finished.filter((episode) => !(onFreetvbox && isOnlyOnBox(episode)))
   const watchedCount = deletable.filter((episode) => episode.watched).length
   const hasArtwork = episodes.length > 0 || Boolean(show.rule) || Boolean(running)
   return [
@@ -75,11 +77,12 @@ const collectionMenuOf = ({ show, activeIds, canMove }) => {
       running && { key: 'stop-recording', label: 'Stop recording…', icon: 'stop', danger: true },
       watchedCount && { key: 'delete-watched', label: `Delete watched ${noun.many}`, icon: 'trash', danger: true, detail: String(watchedCount) },
       deletable.length && { key: 'delete-all', label: `Delete all ${noun.many}`, icon: 'trash', danger: true, detail: String(deletable.length) },
+      !deletable.length && finished.length && { key: 'delete-all', label: `Delete all ${noun.many}`, icon: 'trash', danger: true, detail: FREETVBOX_DELETE_ALL_TEXT, disabled: true },
     ],
   ].map((group) => group.filter(Boolean)).filter((group) => group.length)
 }
 
-const singleTitleMenuOf = ({ show, item, activeIds, canMove, adRemovalEnabled }) => {
+const singleTitleMenuOf = ({ show, item, activeIds, canMove, adRemovalEnabled, onFreetvbox }) => {
   const recording = isRecordingNow({ episode: item, activeIds })
   return [
     singlePlayItemsOf(item),
@@ -98,7 +101,7 @@ const singleTitleMenuOf = ({ show, item, activeIds, canMove, adRemovalEnabled })
     ],
     [
       item.inProgress?.phase === 'recording' && { key: 'stop-recording', label: 'Stop recording…', icon: 'stop', danger: true },
-      !recording && !item.inProgress && { key: 'delete-episode', label: `Delete ${itemNounOfShow(show).one}`, icon: 'trash', danger: true },
+      !recording && !item.inProgress && deleteItemOf({ episode: item, noun: itemNounOfShow(show), onFreetvbox }),
     ],
   ].map((group) => group.filter(Boolean)).filter((group) => group.length)
 }
@@ -160,7 +163,7 @@ export const shelfMoveOf = (show) => {
   return null
 }
 
-export const episodeMenuOf = ({ episode, episodes = [], activeIds = new Set(), adRemovalEnabled = false, canMove = false, kind = 'show', noun = itemNounOf(kind) }) => {
+export const episodeMenuOf = ({ episode, episodes = [], activeIds = new Set(), adRemovalEnabled = false, canMove = false, kind = 'show', noun = itemNounOf(kind), onFreetvbox = false }) => {
   if (episode.inProgress) return inProgressMenuOf({ episode, kind })
   const recording = isRecordingNow({ episode, activeIds })
   const resumable = episode.playable && !episode.watched && episode.positionS > 0
@@ -185,7 +188,7 @@ export const episodeMenuOf = ({ episode, episodes = [], activeIds = new Set(), a
       episode.filePath && { key: 'plex', label: 'Open in Plex', icon: 'external' },
     ],
     [
-      !recording && { key: 'delete-episode', label: `Delete ${noun.one}`, icon: 'trash', danger: true },
+      !recording && deleteItemOf({ episode, noun, onFreetvbox }),
     ],
   ].map((group) => group.filter(Boolean)).filter((group) => group.length)
 }
@@ -408,6 +411,21 @@ const watchedTextOf = (episode) => {
   if (episode.positionS > 0) return `Up to ${clockOf(episode.positionS)}`
   return 'Not yet'
 }
+
+const deleteItemOf = ({ episode, noun, onFreetvbox }) => ({
+  key: 'delete-episode',
+  label: `Delete ${noun.one}`,
+  icon: 'trash',
+  danger: true,
+  ...(onFreetvbox && isOnlyOnBox(episode) ? { detail: FREETVBOX_DELETE_TEXT, disabled: true } : {}),
+})
+
+export const areAllOnlyOnBox = (episodes) => episodes.length > 0 && episodes.every(isOnlyOnBox)
+
+const isOnlyOnBox = (episode) => episode.source !== 'plex'
+  && !episode.deletedFromTvhAt
+  && !episode.otherVersions?.length
+  && (!episode.filePath || episode.libraryState === 'not_in_library')
 
 const canImport = (episode) => IMPORTABLE_STATES.includes(episode.libraryState || episode.status) && !episode.deletedFromTvhAt
 

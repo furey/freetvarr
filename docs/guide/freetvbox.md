@@ -54,6 +54,14 @@ Before Freetvarr can add one to your library or remove its ads, it needs its own
 
 A finished copy goes into your library at Freetvarr's next [regular check](/guide/syncs#scheduled-and-manual), which is every 30 minutes unless you've changed it. The original stays on the box, so delete it there when you need the space.
 
+## Cancelling, stopping and deleting {#deleting}
+
+You can record, cancel, skip and stop from Freetvarr as with any other tuner. You can't delete a recording that's on the box, because that request can crash TVHeadend there and cut every recording that's running. Delete it on the box instead.
+
+- **Stop recording** keeps what's recorded so far on the box, even in the first 5 minutes.
+- **Delete** in Recordings removes the episode from your media library. The box keeps its recording, and the copy in your recordings folder stays too. If an episode is only on the box, **Delete** is off.
+- **Remove from TVHeadend after import** and **Remove from TVHeadend** don't work with a box.
+
 ## If Freetvarr can't use the box {#health-checks}
 
 Open Settings → SYSTEM → [Health](/guide/doctor) and find the **Freetvbox** check.

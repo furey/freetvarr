@@ -7,6 +7,7 @@ import {
   listInputs,
   listSubscriptions,
   loadRecording,
+  isKnownFreetvbox,
 } from './tvheadend.js'
 import { getActiveSyncId, libraryDecision, matchShow } from './sync.js'
 import { snapshotProgress } from './progress.js'
@@ -43,6 +44,7 @@ const isConfigurationError = (err) => err?.stage === 'config'
 
 export const invalidateRecordingNow = () => {
   cache = null
+  failure = null
 }
 
 export const onRecordingFinished = (listener) => {
@@ -159,6 +161,7 @@ const rerecordDetail = (recording) =>
 
 const loadRecordingNow = async (nowMs) => {
   const conn = await resolveConnection()
+  const onFreetvbox = await isKnownFreetvbox(conn).catch(() => false)
   const active = shownRecordings(await listActiveRecordings(conn))
   const [inputs, subscriptions] = active.length
     ? await Promise.all([
@@ -182,6 +185,7 @@ const loadRecordingNow = async (nowMs) => {
     })),
     journeys,
     finishing,
+    ...(onFreetvbox ? { onFreetvbox } : {}),
     fetchedAt: nowMs,
   }
 }

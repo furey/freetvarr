@@ -16,6 +16,12 @@ export const FREETVBOX_TV_LOGIN_TEXT = `Freetvbox has its own login for TV apps.
 
 export const FREETVBOX_RECORDING_PATH_TEXT = 'The login for other apps cannot read where the box saves recordings, so Freetvarr cannot compare the two paths.'
 
+export const FREETVBOX_DELETE_TEXT = 'Delete this recording on the Freetvbox.'
+
+export const FREETVBOX_DELETE_ALL_TEXT = 'Delete these recordings on the Freetvbox.'
+
+export const FREETVBOX_REMOVE_AFTER_IMPORT_TEXT = 'The Freetvbox keeps its recordings after import. Delete them on the box when you need the space.'
+
 export const FREETVBOX_PROBLEMS = {
   'login-refused': {
     detail: 'The box refused the login for other apps.',

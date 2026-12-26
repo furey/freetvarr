@@ -5,6 +5,7 @@ import { live } from '/shared/player-shared.js'
 import { recordingSetKeyOf } from '/in-progress-display.js'
 
 export const recordingNow = ref({ active: [], journeys: [], finishing: [] })
+export const onFreetvbox = ref(false)
 let recordingNowTimer = null
 
 export const recordingCount = computed(() => recordingNow.value.active.length)
@@ -17,6 +18,7 @@ export const recordingSetKey = computed(() => recordingSetKeyOf(recordingNow.val
 const loadRecordingNow = async () => {
   try {
     recordingNow.value = await pollApi('/api/recording-now')
+    onFreetvbox.value = recordingNow.value.onFreetvbox === true
   } catch {
     recordingNow.value = { active: [], journeys: [], finishing: [] }
   }

@@ -73,6 +73,9 @@ import {
   listSubscriptions,
   tvhRead,
   tvhWrite,
+  isKnownFreetvbox,
+  isOnFreetvbox,
+  reviewSavedConnection,
   verifyLogin as verifyTvheadendLogin,
   TvheadendError,
   listChannelTriplets,
@@ -169,6 +172,7 @@ import {
   getChannelAiring,
   getProgrammeSheet,
   clearGuideCache,
+  invalidateRecordingState,
   guideDayWindow,
   localMidnightMs,
   keepGuideWarm,
@@ -1264,7 +1268,7 @@ mountRecordingPlayRoute({
     loadRow: loadPlayableRow,
     findSource: createPlaySourceFinder({
       resolveLocalFile: async (row) => (await playbackSourceResolver())(row),
-      isBox: () => resolveConnection().then((conn) => isFreetvbox(conn, { wait: true })),
+      isBox: () => isKnownFreetvbox(),
       openBox: async (row) => openBoxRecordingSource({ uuid: row.recording_id, conn: await resolveConnection() }),
     }),
     probeRemote: probeRecording,
@@ -1885,6 +1889,18 @@ app.get('/api/settings', async (req, res) => {
   })
 })
 
+const currentTvheadendLogin = async () => {
+  const { url, username } = await resolveConnection().catch(() => ({}))
+  return JSON.stringify([url || '', username || ''])
+}
+
+const applySavedLogin = async ({ loginBefore, password }) => {
+  const isNewLogin = Boolean(password) || await currentTvheadendLogin() !== loginBefore
+  if (!isNewLogin) return
+  await reviewSavedConnection().catch(() => null)
+  invalidateRecordingState()
+}
+
 app.post('/api/settings', doubleCsrfProtection, async (req, res) => {
   const body = req.body || {}
   const refusal = settingsSaveRefusalOf(body)
@@ -1898,7 +1914,9 @@ app.post('/api/settings', doubleCsrfProtection, async (req, res) => {
     if (value === undefined) return
     await setSetting(key, trim ? String(value).trim() : String(value))
   }
+  const loginBefore = await currentTvheadendLogin()
   const cleared = await saveTvheadendConnection({ body })
+  await applySavedLogin({ loginBefore, password: body.tvh_password })
   await writeString('recordings_root', body.recordings_root, { trim: true })
   await writeString('tvh_recordings_path', body.tvh_recordings_path, { trim: true })
   cleared.push(...(await savePlexConnection({ body })))
@@ -1968,7 +1986,7 @@ const currentRootSettings = async () => ({
   tvh_recordings_path: await getTvhRecordingsPath(),
 })
 
-const settledBox = (conn) => isFreetvbox(conn, { wait: true })
+const settledBox = (conn) => isOnFreetvbox(conn)
 
 mountSetupWriteGuard({
   app,
@@ -1988,7 +2006,10 @@ app.get('/api/freetvbox', setupCheckLimiter, async (req, res) => {
 
 app.post('/api/tvh-test', setupCheckLimiter, doubleCsrfProtection, async (req, res) => {
   try {
-    const result = await testTvheadendConnection(tvhTestRequestOf(req.body))
+    const request = tvhTestRequestOf(req.body)
+    const loginBefore = await currentTvheadendLogin()
+    const result = await testTvheadendConnection(request)
+    if (request.persist) await applySavedLogin({ loginBefore, password: request.password })
     res.json(result)
   } catch (err) {
     const stage = err instanceof TvheadendError ? err.stage : 'unknown'
@@ -2185,7 +2206,7 @@ const bootstrapFailure = ({ failedStep, code, rolledBack, error: raw }) => {
 
 const setupHttp = { get: tvhRead, post: setupWrite }
 
-const onFreetvbox = () => resolveConnection().then(settledBox).catch(() => false)
+const onFreetvbox = () => isKnownFreetvbox().catch(() => false)
 
 const freetvboxStatus = async () => {
   const grid = await tvhRead('channel/grid', { limit: 1 }).catch(() => null)

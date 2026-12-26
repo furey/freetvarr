@@ -111,6 +111,7 @@ const plainLiteralOf = (pattern) => {
 export const autorecMatchFieldsOf = (raw = {}) => ({
   title: raw.title || '',
   fulltext: Boolean(raw.fulltext),
+  ...(raw.mergetext ? { mergetext: true } : {}),
   weekdays: Array.isArray(raw.weekdays) ? raw.weekdays.map(Number) : ALL_WEEKDAYS,
   start: minutesOfClock(raw.start),
   startWindow: minutesOfClock(raw.start_window),
@@ -132,6 +133,16 @@ export const autorecMatchesAiring = ({ autorec, programme, channelId }) => {
   if (!isInStartWindow({ match, start })) return false
   return isInDuration({ match, seconds: (Number(programme.end) - Number(programme.start)) / 1000 })
 }
+
+export const autorecMayMatch = ({ autorec, titles = [], channelId }) => {
+  if (autorec.enabled === false) return false
+  if (autorec.channelId && String(autorec.channelId) !== String(channelId)) return false
+  const { title, fulltext, mergetext } = autorec.match ?? {}
+  if (!title || fulltext || mergetext || !canDecide(title)) return true
+  return titles.filter(Boolean).some((text) => matcherOf(title)(String(text).slice(0, MAX_MATCHED_TEXT_LENGTH)))
+}
+
+const canDecide = (title) => Boolean(anchoredTitlesOf(title)) || plainLiteralOf(title) != null || safeRegexOf(title) != null
 
 export const matchingAutorecOf = ({ autorecs = [], programme, channelId }) =>
   autorecs.find((autorec) => autorecMatchesAiring({ autorec, programme, channelId })) || null

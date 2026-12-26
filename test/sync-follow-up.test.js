@@ -42,7 +42,7 @@ before(async () => {
       tvh.finishedCalls++
       if (tvh.finishedCalls === 2 && tvh.duringRemoval) await tvh.duringRemoval()
     }
-    const bodies = { '/api/dvr/entry/grid_finished': { entries: tvh.finished, total: tvh.finished.length } }
+    const bodies = { '/api/serverinfo': { sw_version: '4.3-2400' }, '/api/dvr/entry/grid_finished': { entries: tvh.finished, total: tvh.finished.length } }
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify(bodies[url.pathname] || { entries: [] }))
   })
