@@ -11,7 +11,7 @@ import Database from 'better-sqlite3'
 const ROOT = new URL('../../', import.meta.url).pathname
 const START_LIMIT_MS = 30_000
 
-export const startAppWith = async ({ tvheadendUrl, isBox = false, boxPort = isBox ? 'remembered' : null, seed = () => {} }) => {
+export const startAppWith = async ({ tvheadendUrl, isBox = false, boxPort = isBox ? 'remembered' : null, preloads = [], seed = () => {} }) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'freetvarr-app-'))
   const port = await freePort()
   const options = {
@@ -32,8 +32,8 @@ export const startAppWith = async ({ tvheadendUrl, isBox = false, boxPort = isBo
   setSetting('tvh_url', tvheadendUrl)
   setSetting('tvh_recordings_path', '/recordings')
   await seed({ database, dir })
-  const boxSetup = boxPort ? ['--import', `./test/setup/freetvbox-${boxPort}.js`] : []
-  const child = spawn(process.execPath, ['--import', './test/setup/no-outbound-network.js', ...boxSetup, 'src/server.js'], {
+  const setups = [...(boxPort ? [`freetvbox-${boxPort}`] : []), ...preloads].flatMap((name) => ['--import', `./test/setup/${name}.js`])
+  const child = spawn(process.execPath, ['--import', './test/setup/no-outbound-network.js', ...setups, 'src/server.js'], {
     ...options,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
