@@ -23,3 +23,9 @@ test('existingFolderFor: two suffixed folders give no match, whatever the folder
 test('existingFolderFor: a folder with other words in brackets is not a year or country suffix', () => {
   assert.equal(existingFolderFor({ title: 'Survivor', folders: ['Survivor (Behind the Scenes)'] }), undefined)
 })
+
+test('existingFolderFor: finds a folder made before long names were cut', () => {
+  const title = 'A very long series name '.repeat(9).trim()
+  assert.equal(existingFolderFor({ title, folders: [title] }), title)
+  assert.equal(existingFolderFor({ title, folders: [`${title} (2018)`] }), `${title} (2018)`)
+})
