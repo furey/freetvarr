@@ -6,6 +6,7 @@ import { CopyRow } from '/components/copy-row.js'
 import { ConfirmDialog } from '/components/dialogs.js'
 import { RichText } from '/rich-text.js'
 import { ErrorDiagnosis } from '/components/error-diagnosis.js'
+import { CheckButton, CheckStatus } from '/components/check-button.js'
 import { noAutofill, ToggleSwitch, TimeZoneField } from '/components/forms.js'
 import { GuideCombobox } from '/components/guide-combobox.js'
 import { ChannelsButton, ClockLabel, HealthAlert, PageHeader, RecordingChip, SearchButton } from '/components/header-widgets.js'
@@ -293,6 +294,8 @@ app.component('guide-cell-image', GuideCellImage)
 app.component('channel-logo', ChannelLogo)
 app.component('channel-twin-tag', ChannelTwinTag)
 app.component('toggle-switch', ToggleSwitch)
+app.component('check-button', CheckButton)
+app.component('check-status', CheckStatus)
 app.component('cancel-series-step', CancelSeriesStep)
 app.component('time-zone-field', TimeZoneField)
 app.component('guide-combobox', GuideCombobox)

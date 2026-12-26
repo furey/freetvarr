@@ -117,6 +117,7 @@ body {
 }
 
 .ui-tabular { font-variant-numeric: tabular-nums; }
+.is-balanced { text-wrap: balance; }
 .ui-mono { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--color-text-2); }
 .ui-meta { font-size: 13px; line-height: 18px; font-weight: var(--weight-small); color: var(--color-text-2); }
 .ui-label { font-size: 12px; line-height: 16px; font-weight: 700; color: var(--color-text-2); }
@@ -1252,6 +1253,40 @@ body.sheet-open .app-tabbar {
   flex: none;
   width: 18px;
   height: 18px;
+}
+
+.check-faces {
+  --spinner-gap: 0px;
+  display: grid;
+}
+
+.check-face {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.is-pending .check-face.is-idle,
+:not(.is-pending) > .check-faces > .check-face.is-busy {
+  visibility: hidden;
+}
+
+:not(.is-pending) > .check-faces .spinner {
+  animation: none;
+}
+
+.check-status.is-empty {
+  position: absolute;
+}
+
+.check-status.is-checking .check-status-text {
+  visibility: hidden;
+}
+
+.settings-row-actions > .check-status:not(.is-empty) {
+  flex: 1 1 200px;
 }
 
 .ui-button-primary {

@@ -1,6 +1,7 @@
 import axios from 'axios'
 
 import { createCircuitBreaker, retryDelayMs } from './outbound-http.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export const ARR_APPS = ['sonarr', 'radarr']
 export const ARR_DEFAULT_PORTS = { sonarr: 8989, radarr: 7878 }
@@ -23,7 +24,7 @@ export class ArrError extends Error {
 }
 
 export const createArrClient = ({ app, url, apiKey, request = axiosRequest, breaker = createCircuitBreaker(), sleep = wait, random = Math.random }) => {
-  const base = String(url || '').replace(/\/+$/, '')
+  const base = stripTrailingSlashes(String(url || ''))
   const name = ARR_NAMES[app] || app
 
   const send = async ({ method, path, params, data, timeoutMs, retries, maxBytes = MAX_BYTES }) => {
@@ -93,7 +94,7 @@ export const createArrClient = ({ app, url, apiKey, request = axiosRequest, brea
 
 export const pingArr = async ({ url, request = axiosRequest, timeoutMs = PING_TIMEOUT_MS }) => {
   try {
-    const response = await request({ method: 'get', url: `${String(url).replace(/\/+$/, '')}/ping`, headers: { Accept: 'application/json' }, timeoutMs, maxBytes: PING_MAX_BYTES })
+    const response = await request({ method: 'get', url: `${stripTrailingSlashes(String(url))}/ping`, headers: { Accept: 'application/json' }, timeoutMs, maxBytes: PING_MAX_BYTES })
     return response.status >= 200 && response.status < 300
   } catch {
     return false

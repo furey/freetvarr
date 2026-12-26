@@ -5,7 +5,6 @@ import BrowserFrame from './BrowserFrame.vue'
 import HeroGlow from './HeroGlow.vue'
 import DownloadApp from './DownloadApp.vue'
 import FetchBanner from './FetchBanner.vue'
-import Illustration from './Illustration.vue'
 import NavWordmark from './NavWordmark.vue'
 import YouTubeVideo from './YouTubeVideo.vue'
 import { realignHashAfterReflow } from './hashRealign.js'
@@ -24,7 +23,6 @@ export default {
   enhanceApp: ({ app }) => {
     app.component('BrowserFrame', BrowserFrame)
     app.component('DownloadApp', DownloadApp)
-    app.component('Illustration', Illustration)
     app.component('YouTubeVideo', YouTubeVideo)
   },
   setup: () => {

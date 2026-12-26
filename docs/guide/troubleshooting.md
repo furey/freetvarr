@@ -1,458 +1,337 @@
 ---
 title: Troubleshooting
-description: 'Fixes keyed by symptom: the TVHeadend login, the setup checks, tuners, channels, the TV guide, logos, imports, and Plex.'
+description: >-
+  Fixes for the things that go wrong with Freetvarr: the TVHeadend login, tuners,
+  channels, the TV guide, recordings, Plex and playback.
 ---
 
 # Troubleshooting
 
-<Illustration name="troubleshooting" />
+Start with Settings → SYSTEM → [Health](/guide/doctor) and press **Run checks**. It finds most problems and links to the fix. If it doesn't, look for what you're seeing below.
 
-Run [Health](/guide/doctor) first (Settings → SYSTEM → **Health**, or press the alert on Home). It checks [TVHeadend](https://tvheadend.org/), the TV guide, and the folders. It also checks [Plex](https://www.plex.tv/), the syncs, live TV, the ad removal tools, and the time zone and network. Health links each problem it finds to the section below that fixes it.
+Before you run any `docker compose` command below, open a terminal on the computer that runs Freetvarr and go to the `freetvarr` folder (the one with `docker-compose.yml` in it).
 
-Each section starts from what you see, then gives the cause and the fix. The sections follow the order of a first install.
+## Connecting to TVHeadend
 
-> [!NOTE]<br>
-> Where a fix below names an [HDHomeRun](https://www.silicondust.com/hdhomerun/) or an Australian broadcaster, that is the author's own setup. Each such entry says what to do with a different tuner or in another country.
+### Login refused {#tvheadend-401-or-403}
 
-## TVHeadend 401 or 403
+You see `TVHeadend rejected the credentials`, with `HTTP 401` or `HTTP 403`. Go through these in order:
 
-Freetvarr shows `Failed: TVHeadend rejected the credentials (HTTP 401).` or the same with `HTTP 403`, in setup, in Settings, or on a page that reads from TVHeadend. Settings adds the API path that failed, such as `(stage: serverinfo)`.
+1. In Settings → SYSTEM → **TVHeadend**, type the username and password again and press **Test connection**.
+2. In [TVHeadend](https://tvheadend.org/)'s web interface, open **Configuration → Users → Passwords**. Check that the user is there, spelt the same way, with **Enabled** ticked. This is where the password lives, not on the access entry.
+3. Open **Configuration → Users → Access Entries** and check that the same user has **Enabled** ticked.
+4. In that entry, check that **Allowed networks** covers the computer that runs Freetvarr. If the TVHeadend address in Freetvarr is `http://127.0.0.1:9981`, it has to include `127.0.0.1`.
+5. If the login works but some things still give a `403`, tick the missing [rights](/guide/tvheadend-by-hand#_8-make-a-user-for-freetvarr) on that entry.
 
-- **`401` with an empty username**: TVHeadend asks for a login and Freetvarr sent none. Enter the username and password of the TVHeadend user ([TVHeadend step 8](/guide/tvheadend-by-hand#_8-make-a-user-for-freetvarr)).
-- **`403` at `serverinfo`**: TVHeadend refused the login. Check these in order:
-  1. The password. TVHeadend keeps it under **Configuration → Users → Passwords**, not on the access entry (the TVHeadend rule that holds the user's rights, under **Configuration → Users → Access Entries**). The password entry needs **Enabled** ticked and the same username as the access entry.
-  2. The access entry has **Enabled** ticked.
-  3. **Allowed networks** on the access entry includes the address Freetvarr connects from. Under host networking (`network_mode: host`, where the container shares the host's network; [TVHeadend step 1](/guide/tvheadend-by-hand#_1-run-the-container)) that is the host's LAN address. A URL of `http://127.0.0.1:9981` connects from `127.0.0.1` instead, which a LAN prefix does not cover.
-- **`403` at a later stage** (`status/inputs`, `dvr/entry/…`, `epggrab/channel/grid`): the login works but the user lacks a right. Tick the rights in [the rights table](/guide/tvheadend-by-hand#_8-make-a-user-for-freetvarr), and keep **Rights** ticked in the entry's **Change parameters**.
-- **The order of entries**: access entries are an ordered list, evaluated top to bottom, so a broader entry above yours can win.
+TVHeadend reads its access entries from top to bottom, so an entry above yours can get in the way.
 
-TVHeadend's default configuration accepts HTTP Digest logins only, and Freetvarr answers Digest. To test the login outside Freetvarr, run this command in a terminal on a computer on your home network. A `200` means the login works; a `403` means it does not.
+### Setup can't connect {#setup-connection-test}
+
+Look for the message under the TVHeadend address:
+
+| Message                           | What to do                                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `TVHeadend URL is not configured` | Enter the address, such as `http://192.168.1.10:9981`. Use the computer's IP address. `http://tvheadend:9981` won't work. |
+| `ECONNREFUSED`                    | TVHeadend isn't running, or isn't at that address. Run `docker compose logs tvheadend` to see why.                        |
+| `ECONNABORTED` or `EHOSTUNREACH`  | There was no answer from that address. Check it, and check that the computer is on.                                       |
+| `ENOTFOUND`                       | Your network doesn't know that name. Use the IP address.                                                                  |
+| Connected, but no channels        | See [No channels](#no-channels).                                                                                          |
+| Connected, but no tuners          | See [Missing tuner](#missing-tuner), or give the Freetvarr user the **Admin** right in TVHeadend.                         |
+
+### TVHeadend's own login or wizard
+
+<a id="tvheadend-admin-login"></a>
+<a id="setup-wizard-keeps-opening"></a>
+
+If TVHeadend's web interface won't take your admin password, you can get back in with [`--noacl`](/guide/tvheadend-by-hand#securing-by-hand) and set a new one. If its setup wizard opens every time, go through it once more and finish or cancel it.
+
+### TVHeadend crashes at start {#tvheadend-crash-on-start}
+
+If its log stops with signal `11` just after `Purging obsolete autorec entries for current schedule`, that's a bug in TVHeadend, [fixed in September 2026](https://github.com/tvheadend/tvheadend/commit/5acec7ee5c294d887b6ad9858d664e36f095df8c). Back up TVHeadend's config folder, then update its Docker image.
+
+### Freetvarr won't start {#csrf-secret}
+
+If its log says `cannot save the CSRF secret`, Freetvarr can't write to its own config folder. Make the user in your `.env` file the owner of `config/freetvarr` ([Permission errors](#permission-errors)), then run `docker compose up -d freetvarr`.
+
+## Channels and guide
+
+### Missing tuner
+
+TVHeadend can't see your tuner, so setup and Health can't either.
+
+1. Check that the tuner has power and a network cable. An [HDHomeRun](https://www.silicondust.com/hdhomerun/) should open in your browser at `http://<tuner-address>/tuners.html`.
+2. In Settings → SYSTEM → Setup, press **Channels**, then **Enter the tuner's address**, and type its IP address. You'll need this on a Mac or a Windows PC, or if the tuner is on another part of your network. On a Mac or a Windows PC, fill in **This computer's address** as well.
+3. If you wrote your own Docker Compose file, check that both services have `network_mode: host`. TVHeadend can't look for tuners on your network without it.
+4. For a USB or PCIe tuner, pass `/dev/dvb` into the `tvheadend` container.
+
+If TVHeadend lists the tuner under **Configuration → DVB Inputs → TV adapters** but Health says it sees none, give the Freetvarr user the **Admin** right.
+
+For a tuner plugged straight into a spare port on your NAS, see [Direct to a spare NAS port](/guide/hardware-requirements#direct-to-a-spare-nas-port). For a Fetch Mighty, see [Freetvbox's messages](/guide/freetvbox#health-checks).
+
+### No channels
+
+Press **Channels** in Settings → SYSTEM → Setup and scan again. If you're not sure of your transmitter, try another one near you, because the wrong one finds nothing. A scan only adds channels.
+
+If you set TVHeadend up yourself, look at **Configuration → DVB Inputs** in its web interface:
+
+- In **TV adapters**, each tuner needs **Enabled** ticked and a network chosen.
+- In **Muxes**, if they all say `FAIL`, it's the wrong transmitter or an aerial problem. (A mux is a group of channels sent together.)
+- If the muxes say `OK`, the channels only need adding. In **Services**, press **Map all**.
+
+A channel that's switched off in TVHeadend doesn't show in Freetvarr.
+
+### Empty guide
+
+If the guide is empty, or only goes a day ahead, run the **Guide** step in Settings → SYSTEM → Setup. If there's no guide for your region, [load one yourself](/guide/tvheadend-by-hand#_6-load-the-xmltv-guide). Without one, you only get what's in the TV signal, and in Australia that's about a day.
+
+If you loaded one and nothing shows, the channels probably aren't linked to it. In TVHeadend, link them under **Configuration → Channel/EPG → EPG Grabber Channels**, then press **Re-run internal EPG grabbers**. A grabber you've only just installed needs TVHeadend to restart before it appears.
+
+After a fix in TVHeadend, Freetvarr can take an hour to catch up. To load the guide now, run:
 
 ```sh
-curl --digest -u <user>:<password> -o /dev/null -w '%{http_code}\n' \
-  http://<host-ip>:9981/api/serverinfo
+docker compose restart freetvarr
 ```
 
-## Setup connection test
+### Wrong programmes on a channel
 
-**Save and next** on the TVHeadend step of setup tests the connection and stays on the step until it passes. After a failure, the button reads **Try again**. The error shows under the TVHeadend address. **Finish later** opens a dialog: press **Finish later** again to leave setup and keep what you saved, or close the dialog to go back. Freetvarr cannot record until TVHeadend is connected. To resume, open Settings → SYSTEM → Setup.
+The channel is linked to the wrong listings. In the TV guide, press **Channels**, then the pencil beside the channel, pick the right listings, and press **Save** ([Channel listings](/guide/tv-guide#channel-listings)). Then check [Scheduled](/guide/recordings#scheduled), because a recording that was booked from the wrong listings might be for the wrong show.
 
-- **"TVHeadend URL is not configured"**: set the URL. Under host networking it's `http://<host-ip>:9981`, not `http://tvheadend:9981` (neither [Docker](https://docs.docker.com/) container is on a Docker bridge network, so container names don't resolve).
-- **`TVHeadend request failed: ECONNREFUSED`**, **`ECONNABORTED`** (a timeout), or **`EHOSTUNREACH`**: TVHeadend isn't running, or isn't on that address and port. To read TVHeadend's log, run this in a terminal in the `freetvarr` folder (the folder the install script created, which holds `docker-compose.yml`):
+### Missing channel logos
 
-  ```sh
-  docker compose logs tvheadend
-  ```
-
-- **`TVHeadend request failed: ENOTFOUND`**: the hostname in the URL doesn't resolve. Use the host's IP address.
-- **Auto-discover TVHeadend finds nothing**: no TVHeadend answered on port `9981` at any address of the host. Type the URL yourself, or set `TVH_URL` for the Freetvarr Docker container ([Configuration](/guide/configuration#compose-environment)).
-- **`Connected to TVHeadend` with no channel count**: TVHeadend has no enabled channels yet. See [No channels](#no-channels).
-- **`Connected to TVHeadend` with no tuner count**: the Freetvarr user lacks **Admin**, or TVHeadend sees no tuner. See [Missing tuner](#missing-tuner).
-
-## TVHeadend admin login
-
-TVHeadend's web interface answers `403 Forbidden` to the admin login: the password TVHeadend stored is not the one you are typing. [Securing by hand](/guide/tvheadend-by-hand#securing-by-hand) says how to reset it with `--noacl`.
-
-## Test path failures
-
-**Test path** in Settings → RECORDING → Media library checks a folder inside the Freetvarr Docker container, not on the host.
-
-- **"/data/recordings does not exist inside the container"**: the Docker Compose file doesn't mount a folder at that path. Check the `volumes:` of the `freetvarr` service, then apply the change. In a terminal in the `freetvarr` folder, run:
-
-  ```sh
-  docker compose up -d freetvarr
-  ```
-
-- **"is not readable by the container user"** or **"is not writable by the container user"**: the host folder belongs to a different user from `PUID`/`PGID`. In a terminal on the host, show the owner of the folder the message names, with its host path in place of `<host-folder>`:
-
-  ```sh
-  ls -ldn <host-folder>
-  ```
-
-  Then give the folder and everything in it to the `PUID:PGID` pair both containers run as, with your values from `.env`:
-
-  ```sh
-  sudo chown -R <PUID>:<PGID> <host-folder>
-  ```
-
-  The `init` service of the Docker Compose file (a one-shot container that runs before the others) gives the subfolders of `CONFIG_PATH` and `DATA_PATH` (the host folders set in `.env`) to `PUID:PGID` on every start, so this appears only when you change `PUID`/`PGID` or put other folders in the mount. Fix the folder the message names.
-- **"is on the same disk as the media root but in a separate mount, so imports copy each file"**: this is a notice, not a failure. Imports still work. Mount one folder that holds both `recordings/` and `media/`, as in [One shared mount](/guide/configuration#one-shared-mount), to make them hardlinks.
-- **"is on a different disk from the media root, so imports copy each file"**: this is a notice, not a failure. Imports still work. Move `recordings/` and `media/` onto one disk, then mount one folder that holds both.
-
-## Check TVHeadend mismatch
-
-**Check TVHeadend** in Settings → RECORDING → Media library reads the recording path from TVHeadend's default DVR profile and compares it with **As TVHeadend sees it** under **RECORDINGS FOLDER**.
-
-- **"TVHeadend has no recording path. Set one in its DVR profile."**: set **Recording system path** on the default profile ([TVHeadend step 7](/guide/tvheadend-by-hand#_7-set-the-recording-path)).
-- **"TVHeadend records to /x, not /recordings."**: change TVHeadend's path to the container path of its recordings mount (`/recordings` in the Docker Compose file that the install script downloads), or put TVHeadend's path in **As TVHeadend sees it**. That field holds the path TVHeadend uses inside its own container, and that path must be the same host folder Freetvarr mounts, as `recordings_root`. [The two recordings paths](/guide/configuration#the-two-recordings-paths) has the detail.
-
-## Missing tuner
-
-In TVHeadend's web interface, **Configuration → DVB Inputs → TV adapters** is empty, or the **TVHeadend tuners** check on [Health](/guide/doctor#tvh-tuners) says `TVHeadend sees no tuner.`
-
-- The TVHeadend container has to run with `network_mode: host` for a tuner it finds by network broadcast, such as an HDHomeRun or a SAT>IP server. SAT>IP is a satellite tuner that sends its signal over your home network. Those broadcasts do not cross Docker's private bridge network. A USB or PCIe tuner needs its `/dev/dvb` devices passed into the container instead.
-- On a Mac, Docker apps such as [Docker Desktop](https://docs.docker.com/desktop/) and [OrbStack](https://orbstack.dev/) cannot find a network tuner on their own. In Settings → SYSTEM → Setup, press **Channels**, enter the tuner's IP address and this computer's IP address, then press **Use this address**. The **TVHeadend tuners** check on [Health](/guide/doctor#tvh-tuners) links there. Or run Freetvarr with Docker on Linux (for example a NAS or mini PC).
-- The tuner has to be on the same part of the network as the host (those broadcasts don't cross between subnets). For a tuner on another subnet, press **Enter the tuner's address** in the **Channels** step of setup. A tuner plugged straight into a spare NAS port gets a link-local `169.254.x.x` address. TVHeadend still finds it, but nothing else on the LAN can reach it ([Hardware requirements](/guide/hardware-requirements#direct-to-a-spare-nas-port)).
-- Check the tuner answers at all. On an HDHomeRun, open `http://<hdhr-ip>/tuners.html` in a browser. If the page does not load, check the tuner's power and network cable before you look at TVHeadend. See [Hardware requirements](/guide/hardware-requirements#checking-the-signal). On a USB or PCIe tuner, check `/dev/dvb` exists on the host and inside the container.
-- TVHeadend lists the tuner but Health says `TVHeadend sees no tuner.`: the Freetvarr user lacks **Admin**, which TVHeadend requires for the tuner status.
-
-## No channels
-
-Health says `TVHeadend has no channels.`, the Channels row of [setup](/guide/getting-started#_2-run-setup) says `No channels yet`, or the TV guide has no rows.
-
-- Each tuner in **TV adapters** needs **Enabled** ticked and your network set in its **Networks** field ([TVHeadend step 3](/guide/tvheadend-by-hand#_3-add-the-tuner)).
-- Every mux (a bundle of channels on one broadcast frequency) in **Configuration → DVB Inputs → Muxes** ending `FAIL` means the wrong pre-defined mux list, or an antenna that doesn't reach that transmitter. Pick the list for the transmitter your antenna points at ([step 4](/guide/tvheadend-by-hand#_4-scan-the-muxes)).
-- Muxes `OK` but no channels: the services (the individual channel streams inside a mux) are not mapped yet. Press **Map all** under **Configuration → DVB Inputs → Services** ([step 5](/guide/tvheadend-by-hand#_5-map-services-to-channels)).
-- Freetvarr drops channels marked disabled in **Configuration → Channel/EPG → Channels**.
-
-## Empty guide
-
-The TV guide shows channels but no programmes, or only about a day of them.
-
-- Without an [XMLTV](https://wiki.xmltv.org/) feed (a TV guide file on the web) you get only what the broadcast signal carries. In Australia that is about a day of thin data. UK and European Freeview carry up to seven days over the air. Set up the feed ([step 6](/guide/tvheadend-by-hand#_6-load-the-xmltv-guide)).
-- TVHeadend's log says `broadcasts tot= 0`: no feed channel is linked to a TVHeadend channel yet. To read the log, run:
-
-  ```sh
-  docker compose logs tvheadend
-  ```
-
-  In TVHeadend's web interface, link them under **Configuration → Channel/EPG → EPG Grabber Channels**, then press **Re-run internal EPG grabbers**.
-- With the feed loaded but one channel blank, that channel isn't linked to a feed channel. See [Wrong programmes on a channel](#wrong-programmes-on-a-channel).
-- After you install a grabber script, restart TVHeadend:
-
-  ```sh
-  docker compose restart tvheadend
-  ```
-
-  TVHeadend looks for grabbers at startup only, so a running TVHeadend never loads a new one.
-- Freetvarr keeps a copy of the TV guide for an hour, or a minute when it has no programmes. Freetvarr loads the TV guide again after guide setup and after a guide link change. After you fix TVHeadend, restart Freetvarr to load the TV guide at once, or wait up to an hour:
-
-  ```sh
-  docker compose restart freetvarr
-  ```
-
-## Wrong programmes on a channel
-
-The TV guide shows another channel's programmes on a channel, or no programmes on one channel while others have them. The channel is linked to the wrong guide channel, or to none.
-
-- In the TV guide, press **Channels**, press the pencil (**Change guide source**) next to the channel, pick the matching guide channel, then press **Save**. See [Channel listings](/guide/tv-guide#channel-listings).
-- Series recordings match on title and channel, so check [Scheduled](/guide/recordings#scheduled) after you change a link.
-
-## Missing channel logos
-
-Freetvarr takes each channel's logo from TVHeadend's own channel icon first, then from the icon the XMLTV guide feed lists for that channel (the XMLTV `<channel>` `<icon>`). A channel with neither shows its name only.
-
-- **TVHeadend prefers picons, but none are installed**: picons are channel logo image files that TVHeadend reads from a folder. With picons preferred and no picon files, TVHeadend reports no icon for any channel. In TVHeadend's web interface, open **Configuration → General → Base** and untick the preference for picons, or install picons and set the picon path. Switch the view level to Expert if the picon fields are hidden.
-- **The feed icon doesn't load**: feed icons are usually links to the internet, and the Freetvarr container fetches them itself. To check that the Freetvarr Docker container has outbound internet access, run this in a terminal on the host:
+- If every logo is missing, TVHeadend may be looking for logo files (picons) that aren't there. In its web interface, open **Configuration → General → Base** and untick **Prefer picons over channel icons**. If you can't see it, set the view level to **Expert**.
+- If one is missing, check that the channel [has listings](#wrong-programmes-on-a-channel), since the logo often comes with them.
+- If the logos come from the guide, the Freetvarr user in TVHeadend needs the **Admin** right, and the computer needs to reach the internet. This prints `200` when it can:
 
   ```sh
   docker exec freetvarr node -e "fetch('https://example.com').then((r) => console.log(r.status))"
   ```
 
-  It outputs `200` when it does.
-- **The Freetvarr user lacks Admin**: TVHeadend serves the guide feed's channel list to admin users only, so the feed fallback finds no icons.
-- **The feed channel is unlinked**: a feed icon only reaches a TVHeadend channel through the link in **EPG Grabber Channels**.
+For missing programme pictures, see [Film and TV info](/guide/film-tv-info#missing-pictures).
 
-## Missing programme images
+## Recordings
 
-Programme images come from the guide feed's `<programme>` `<icon>` entries. Over-the-air guide data carries none, and not every XMLTV feed includes them. A programme without an image shows its text only; nothing in Freetvarr needs fixing. The Freetvarr Docker container needs outbound internet access to fetch images from an external feed, as for [channel logos](#missing-channel-logos).
+### What the status means
 
-## Recordings an hour out after a clock change
+Settings → RECORDING → **Recording log** lists what TVHeadend has recorded and what happened to it. Press a row to see the full error.
 
-Recordings on the days after a daylight-saving change start an hour early or late, often after a TVHeadend restart. The over-the-air EIT guide data of some broadcasters carries the wrong UTC offset after the change, and TVHeadend uses it until the XMLTV feed covers those dates. The author saw this in Sydney after `2026-10-04`.
+| Status             | What to do                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Not imported**   | It was left in TVHeadend because of [a setting](#unimported-recordings), or it's [only on your Freetvbox](#skipped-recordings).          |
+| **Skipped**        | Freetvarr couldn't find the file, or had nowhere to put it. See [Skipped recordings](#skipped-recordings).                               |
+| **Partial**        | The copy in your library came up short. The next sync tries again. See [Partial recordings](#partial-recordings).                        |
+| **Failed**         | The import hit an error, often a [full disk](#full-disk) or a [folder it can't write to](#permission-errors). The next sync tries again. |
+| **Replaced**       | Another app put its own file there. See [Replaced recordings](#replaced-recordings).                                                     |
+| **Not in library** | The file has gone from your library. If TVHeadend still has its copy, press **Import again**.                                            |
 
-- In TVHeadend's web interface, press **Re-run internal EPG grabbers** under **Configuration → Channel/EPG → EPG Grabber**, then check the times in the **Electronic Program Guide** tab.
-- Keep the XMLTV module at a higher priority than EIT ([Guide priority](/guide/tvheadend-by-hand#guide-priority)).
+### Finished, but not in my library {#unimported-recordings}
 
-## Scheduled recordings vanished
+Freetvarr imports a recording about a minute after it finishes. If the show's been over for 10 minutes, open Settings → SYSTEM → [Activity](/guide/syncs), then **Syncs**, and press **Sync now**.
 
-Upcoming recordings from series recordings disappear after TVHeadend crashes or restarts, and return when the guide reloads. While the TV guide is empty, TVHeadend removes the scheduled entries of each autorec (the TVHeadend entry behind a [series recording](/guide/series#how-a-series-recording-works)). With both of TVHeadend's guide save options off, the TV guide is empty after a restart.
+If it still isn't there, find it in the recording log. **Not imported** means one of these:
 
-- Turn on periodic save and save after import ([Saving the guide](/guide/tvheadend-by-hand#saving-the-guide)).
-- In TVHeadend's web interface, press **Re-run internal EPG grabbers** to reload the TV guide now (the series recordings schedule again from it).
+- You recorded it with **Add to library** off. Press **Import**.
+- **Import every recording** is off in Settings → RECORDING → Media library, and the show has no series folder. Press **Import**, or turn that setting on.
 
-## Duplicate episode recordings
+If the **Sync** button on a series is greyed out, its folder is switched off. Open the row and press **Save** to switch it back on.
 
-TVHeadend records the same episode twice in a row. The DVR profile's **Re-record if errors** setting is `10` by default, and a recording with more data errors than that schedules a repeat. Freetvarr shows the first recording as Recorded with a data-error warning, not as failed. In TVHeadend's DVR profile, set **Re-record if errors** to `0` ([TVHeadend step 7](/guide/tvheadend-by-hand#_7-set-the-recording-path)).
+### Skipped recordings
 
-## Setup wizard keeps opening
+| Message                                         | What to do                                                                                                                                                            |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recording file not found                        | If the show ended in the last 10 minutes, wait for the next sync. Otherwise, check that Freetvarr can see [TVHeadend's recordings folder](#check-tvheadend-mismatch). |
+| Recording path does not match                   | [The two paths](#check-tvheadend-mismatch) need fixing.                                                                                                               |
+| Recording file is outside the recordings folder | It's a link to a file somewhere else. Move the real file into the folder that TVHeadend records to.                                                                   |
+| TV, One-off or Movies folder not found          | Freetvarr won't create a missing library folder. Mount it, or correct it in Settings → RECORDING → Media library.                                                     |
+| TV, One-off or Movies folder is empty           | See [Empty library folder](#empty-library-folder).                                                                                                                    |
+| On the Freetvbox box only                       | You can watch it in Freetvarr. To add it to your library, [copy it off the box](https://furey.github.io/freetvbox/freetvarr).                                         |
+| Copy not finished                               | Let the copy from your Freetvbox finish. It comes in once the file hasn't changed for 5 minutes.                                                                      |
 
-TVHeadend's first-run wizard opens on every page load. The `wizard` value in **Configuration → General → Base** is still set because the wizard never finished. Open TVHeadend's first-run wizard and finish or cancel it, and the value clears ([Securing by hand](/guide/tvheadend-by-hand#securing-by-hand)).
+### Empty library folder
 
-## Unimported recordings
+This usually means your media share wasn't connected when Freetvarr started, so it sees an empty folder where your library should be. Until that's fixed, it won't import into the folder or remove anything from TVHeadend, and your shows stay listed.
 
-TVHeadend finished a recording, but nothing appears in Recordings or in your media library.
+1. Mount the share on the computer.
+2. Run `docker compose restart freetvarr`. A share that's mounted later doesn't reach a container that's already running.
+3. Press **Sync now** in Settings → SYSTEM → [Activity](/guide/syncs), under **Syncs**.
 
-- **No series folder matches it, and Import every recording is off.** With **Import every recording** off (Settings → RECORDING → Media library), Freetvarr imports only recordings whose title contains the title of a series folder ([Series rules](/guide/series)), and recordings made with **Add to library** on. Pick **Every episode** and press **Record series** in the TV guide, use **Add title** in Settings → RECORDING → [Title matches](/guide/series#title-matches), or turn on **Import every recording**. The [recording log](/guide/recordings#recording-log) row says `No series folder for this title, and Import every recording is off`.
-- **It was recorded with Add to library off.** The recording log row shows **Not imported** and says `Recorded with Add to library off`. Press **Import** on the row to import it.
-- **The Sync button on its row is dimmed.** The series folder or title match is switched off, and syncs skip it. Freetvarr's pages have no switch for this. Freetvarr switches off a title match that it made by itself when the title moves to One-offs ([Library](/guide/recordings#library)); otherwise only a call to Freetvarr's API turns a folder off. Open the row in Settings → RECORDING → [Series rules](/guide/series) or Title matches and press **Save**; saving switches it back on.
-- **The sync hasn't run yet.** Freetvarr syncs about a minute after a recording finishes, and on the **Sync schedule** in Settings → SYSTEM → Schedule (default `Every 30 minutes`). To run one at once, open the **Syncs** tab in Settings → SYSTEM → [Activity](/guide/syncs) and press **Sync now**.
-- **It came in as Skipped or Partial.** See the next two sections.
+If you emptied the folder on purpose, or moved your library somewhere else, Freetvarr won't import again until you delete the old recordings from its list.
 
-## Skipped recordings
+> [!WARNING]<br>
+> Deleting a recording in Freetvarr deletes TVHeadend's copy too. Save any you want to keep, then [delete the old recordings](/guide/recordings#delete-episodes).
 
-The row's error in the [recording log](/guide/recordings#recording-log) says which cause it was. Press the row for the full error and steps to fix it.
+### Partial recordings
 
-- **"file not found" or no filename**: TVHeadend has no finished file yet. A recording in progress shows this, and post-recording padding can keep it here for up to ten minutes after the programme ends. The next sync picks it up.
-- **"outside the recordings mount"**: TVHeadend reported a path Freetvarr can't translate. The two recordings paths have to match. Press **Check TVHeadend** in Settings → RECORDING → Media library, and see [the two recordings paths](/guide/configuration#the-two-recordings-paths).
-- **"outside the recordings folder"**: the recording file is a link to a place outside the Recordings folder, such as a subfolder that links to another disk. Freetvarr does not import it. Move the recording into the folder TVHeadend records to; the next sync imports it.
-- **"folder … not found"**: the TV, one-off, or movies folder does not exist inside the Freetvarr Docker container. Mount it, or change it in Settings → RECORDING → Media library. Freetvarr does not create a missing library folder.
-- **"folder … is empty, but imported recordings point into it"**: see [Empty library folder](#empty-library-folder).
+**Import came up short** means the file in your library is smaller than TVHeadend's. The next sync tries again. If it stays that way, check that the library disk has space and that Freetvarr [can write to it](#permission-errors).
 
-## Empty library folder
+**TVHeadend reported a problem** means the recording itself may have gaps or stop early, and importing it again won't help. Play it to see. If it's broken up, check the aerial and [the channel's signal](/guide/hardware-requirements#checking-the-signal).
 
-The [Library folders](/guide/doctor#paths-mounted) health check warns, or new recordings show as **Skipped** with `is empty, but imported recordings point into it`. The usual cause is a media share on a NAS that was not mounted when the Docker container started. The container then sees an empty folder where the share should be.
+### Full disk
 
-While a library folder is empty and Freetvarr's imported recordings point into it, Freetvarr does not import into it, does not remove those recordings from TVHeadend, and keeps your shows in Recordings as they were. **Import again** refuses with a note.
+Free up some space, and the next sync brings the recording in. Do it soon, because TVHeadend can't record to a full disk either. If each recording is stored twice, [one shared mount](/guide/configuration#one-shared-mount) stops that, and you can have Freetvarr [remove TVHeadend's copy](/guide/series#remove-from-tvheadend) after each import.
 
-1. Mount the share on the host.
-2. Restart the Freetvarr Docker container. A share mounted after the container started does not reach the container.
-3. Run a sync. The skipped recordings import.
+### Permission errors
 
-If you emptied the folder yourself, or moved the media root without moving the files, delete those recordings in Freetvarr ([Delete episodes](/guide/recordings#delete-episodes)) so that syncs import into it again.
+Freetvarr and TVHeadend both work on the same files, so they have to run as the same user, and that user has to own the folders.
 
-## Partial recordings
+1. In your `.env` file, check `PUID` and `PGID`. Both services use them.
+2. See who owns the folder named in the message, with its real path on the computer in place of `<host-folder>`:
 
-- The imported file came up more than `1MB` short of the TVHeadend recording file. The next sync imports the file again. A **Partial** row keeps its library file while the TVHeadend file is missing. If it stays **Partial**, the copy keeps failing. Check that the disk with your media library has free space and that Freetvarr can write to the media library folder, then run the checks in Settings → SYSTEM → Health.
+   ```sh
+   ls -ldn <host-folder>
+   ```
 
-## Replaced recordings
+3. If the numbers are different, make that user the owner of the folder and everything in it. Check the path before you press `Enter`, because this changes the owner of every file inside:
 
-A recording shows **Replaced** in the recording log when its library file is gone and another file for the same episode is in its place. Freetvarr checks this at every sync and each time Recordings loads.
+   ```sh
+   sudo chown -R <PUID>:<PGID> <host-folder>
+   ```
 
-The usual cause is [Sonarr](https://sonarr.tv/), an app that downloads TV episodes. When Sonarr and Freetvarr save to the same TV library folder, Sonarr counts Freetvarr's recording as its own file for that episode. When Sonarr downloads a copy its quality profile rates higher, it moves Freetvarr's file to its recycle bin and keeps the download. The INFO panel of the recording names the file that replaced it.
+4. If you changed `.env`, run `docker compose up -d`.
 
-Freetvarr leaves the replacement in place. To keep Freetvarr's recordings, open the series in Sonarr and turn off monitoring for the episodes Freetvarr records. With Sonarr connected ([Sonarr and Radarr](/guide/sonarr-radarr)), the delete dialog in Freetvarr can also delete the downloaded copy through Sonarr.
+### Test path errors {#test-path-failures}
 
-A recording shows **Not in library** in the recording log when its file is gone and nothing replaced it. The episode disappears from Recordings, and a show with no episodes left disappears too. Press **Import again** on its recording log row to import the TVHeadend copy again.
+<a id="slow-imports"></a>
 
-## Copy files in the library
+**Test path** in Settings → RECORDING → Media library looks for the folder inside Freetvarr's container, so it needs the path from there and not the one on your computer.
 
-A file named like `Show - S01E02 - copy 2.ts` appears in the TV library or the one-off folder. Freetvarr never writes over a file it did not import. When the name an import needs already belongs to another file (e.g. a Sonarr download, a file you copied in, or a Fetch recording saved by [Fetch My Recordings or `fetchtv`](/guide/leaving-fetch#saving-your-fetch-recordings)), Freetvarr leaves that file as it is and saves the recording under the next free `copy` name. The import's log in Settings → SYSTEM → [Activity](/guide/syncs) names both files.
+- **"does not exist inside the container"**: the Docker Compose file doesn't share that folder with Freetvarr. Add it under `volumes:` of the `freetvarr` service, then run `docker compose up -d freetvarr`.
+- **"is not readable"** or **"is not writable by the container user"**: see [Permission errors](#permission-errors).
+- **"so imports copy each file"**: it still works, but imports are slow and take twice the space. Put recordings and library on one disk, and [share one folder that holds both](/guide/configuration#one-shared-mount).
 
-A file that has the same size as the TVHeadend recording, for example one left by a Reset, counts as the same recording, and the import uses it as it is.
+### Paths that don't match {#check-tvheadend-mismatch}
 
-Keep the file you want and delete the other. To delete Freetvarr's copy, press **Delete episode** in its [episode menu](/guide/recordings#episode-menu), so that the TVHeadend copy goes too.
+The same folder often has a different path in TVHeadend and in Freetvarr, so Freetvarr needs both. Press **Check TVHeadend** in Settings → RECORDING → Media library.
 
-## Slow imports
+- **"TVHeadend has no recording path"**: [set one](/guide/tvheadend-by-hand#_7-set-the-recording-path) in TVHeadend.
+- **"TVHeadend records to …, not …"**: put the first path in **As TVHeadend sees it**, under **RECORDINGS FOLDER**. Then check that **As Freetvarr sees it** is the same folder from Freetvarr's side ([The two recordings paths](/guide/configuration#the-two-recordings-paths)).
 
-- A hardlink import is instant. If an import shows progress, Freetvarr is copying, because Freetvarr sees the recordings folder and the media library through separate mounts or on different disks. Put both under one mounted folder on one disk to import by hardlink ([One shared mount](/guide/configuration#one-shared-mount)).
+### Replaced recordings
 
-## Repeat recordings
+This is usually [Sonarr](https://sonarr.tv/), when it saves to the same library folder. When it downloads a better copy, it moves Freetvarr's file to its recycle bin. To keep your recordings, open the series in Sonarr and stop monitoring the episodes that Freetvarr records.
 
-TVHeadend records a repeat of an episode that Freetvarr already imported, and the next sync imports it again.
+### Files named "copy 2" {#copy-files-in-the-library}
 
-- **The repeat has no episode number in the TV guide.** Freetvarr's series recordings skip a repeat only when both airings carry the same season and episode number. Some free-to-air guides drop the number from daytime repeats. In TVHeadend's web interface, cancel that repeat in the **Upcoming / Current Recordings** tab.
-- **The kept entry is gone.** With [Remove after import](/guide/remove-from-tvheadend) on, TVHeadend keeps an entry for each imported episode in its **Removed Recordings** tab. Delete that entry and TVHeadend no longer knows the episode was recorded. The same happens when you press **Remove** on a finished recording in TVHeadend's own web interface while the DVR profile's **Recording info retention period** is `On file removal` (the default).
+There was already a file with that name, and Freetvarr didn't put it there, so it left the file alone and saved the recording beside it. Watch both and delete the one you don't want. Use **Delete episode** in Freetvarr for Freetvarr's copy, which deletes TVHeadend's as well.
 
-## TVHeadend crash on start
+### Same episode recorded twice
 
-TVHeadend stops with a segfault (signal `11`) just after it logs `Purging obsolete autorec entries for current schedule`.
+<a id="duplicate-episode-recordings"></a>
+<a id="repeat-recordings"></a>
 
-- This is a TVHeadend bug: TVHeadend's cleanup of obsolete autorec entries reads freed memory after it drops a scheduled entry. Commit [`5acec7ee5`](https://github.com/tvheadend/tvheadend/commit/5acec7ee5c294d887b6ad9858d664e36f095df8c) (`2026-09-20`) fixes it. Update TVHeadend to a build that includes it.
-- Back up TVHeadend's `/config` folder before you update the TVHeadend Docker image.
+If it records twice in a row, TVHeadend is trying again because of a poor signal. Set **Re-record if errors** to `0` in [its recording profile](/guide/tvheadend-by-hand#_7-set-the-recording-path).
 
-## Permission errors
+If it's a repeat on another day, the guide probably left out the episode number, so TVHeadend couldn't tell. You can skip it in [Scheduled](/guide/recordings#scheduled). It also happens if you delete the episode's entry in TVHeadend, under **Removed Recordings**, because that's how TVHeadend knows it already has it.
 
-An import fails with a permission error, or the TVHeadend file won't delete.
+### Scheduled recordings vanished
 
-- The recording log row shows **Failed** with the error, and the next sync tries the import again.
-- Set `PUID`/`PGID` to match the owner of the bind-mounted host folders, and use the same pair for both Docker containers. Freetvarr hardlinks and deletes files that TVHeadend created, so a mismatch fails at those steps.
+TVHeadend lost its guide in a restart, and dropped the recordings with it. They come back when the guide does. To hurry that along, press **Re-run internal EPG grabbers** in TVHeadend, under **Configuration → Channel/EPG → EPG Grabber**. To stop it happening again, have TVHeadend [save the guide](/guide/tvheadend-by-hand#saving-the-guide).
 
-## Plex not refreshing
+### Recordings an hour out after a clock change
 
-Episodes import, but Plex doesn't show them.
+Some broadcasters send the wrong times for a while after daylight saving starts or ends. In TVHeadend, press **Re-run internal EPG grabbers** under **Configuration → Channel/EPG → EPG Grabber**, then check the times in its **Electronic Program Guide** tab. If you load a guide from the web, [give it priority](/guide/tvheadend-by-hand#guide-priority) over the one in the TV signal.
 
-- Press **Refresh Plex now** in Settings → RECORDING → Plex. Freetvarr reports `Plex refresh sent (HTTP 200).` or the error.
-- **`Plex HTTP 401`**: the Plex token is wrong or expired. In Settings → RECORDING → Plex, detect or paste the Plex token again ([Plex](/guide/plex#the-token)).
-- **`Plex HTTP 404`**: the section ID doesn't exist. In Settings → RECORDING → Plex, pick the **TV library** again from the list.
-- **`ECONNREFUSED` or `ECONNABORTED`**: the Plex URL is wrong, or Plex isn't running. Use `http://<plex-host-ip>:32400`.
-- **The refresh succeeds but nothing appears**: the Plex library doesn't include the folder Freetvarr writes to. Add the host folder `${DATA_PATH}/media/tv` to the library ([Plex](/guide/plex#the-library-folder)).
+### Ads missed, or the show cut {#ad-detection-errors}
 
-## One-offs that stay in Plex
+If it cut part of the show, open the episode's menu and press **Put the original back**. Do it soon: by default the original is deleted after 7 days.
 
-Plex still lists one-offs after Freetvarr moved their files out of the one-off folder. Plex reads an empty library folder as a missing drive, so it keeps the old items. Freetvarr keeps an empty hidden file, `.freetvarr-keep`, in the one-off folder for this reason. It makes the file at each start and after it moves files out of the folder.
+No ad detection gets it right every time, and some channels are harder than others. Set the series to **Detect** and check the breaks it finds before you go back to **Cut**. A second or two either side of a break is normal. The settings that come with Freetvarr suit Australian channels, so anywhere else you may need [your own `comskip.ini`](/guide/ad-removal#your-own-comskip-settings).
 
-- **Health warns `The Plex one-off library has 5 items while the one-off folder has no files.`**: the file is missing. Press **Create placeholder file** on the [Plex one-off library](/guide/doctor#plex-oneoffs) check, then scan the one-off library in Plex.
-- **The file is there and the items stay**: in Plex, scan the one-off library, then use **Empty Trash** on it.
+## Plex
 
-## Wrong country in Plex
+### Plex not refreshing
 
-Plex shows the posters, episode names, or seasons of another country's version of a show, such as the US `Big Brother` for the Australian one. The series folder has a plain name, so Plex matched it by name alone.
+Press **Refresh Plex now** in Settings → RECORDING → Plex. Then look for the message:
+
+| Message                             | What to do                                                                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Plex HTTP 401`                     | [Get the Plex token](/guide/plex#the-token) again.                                                                    |
+| `Plex HTTP 404`                     | Pick the **TV library** again from the list.                                                                          |
+| `ECONNREFUSED` or `ECONNABORTED`    | [Plex](https://www.plex.tv/) isn't running, or the address is wrong. It should look like `http://192.168.1.10:32400`. |
+| It worked, but the show isn't there | Plex is looking at a different folder. Add [the library folder](/guide/plex#the-library-folder) to its TV library.    |
+
+<a id="plex-token-auto-detect"></a>
+
+If **Auto-detect token** can't find `Preferences.xml`, [The token](/guide/plex#the-token) says where to look, or how to paste the token in yourself.
+
+### One-offs that stay in Plex
+
+Plex sometimes keeps listing recordings after their files have moved out of the one-off folder. If the **Plex one-off library** check in [Health](/guide/doctor#plex-oneoffs) has a **Create placeholder file** button, press it. Then, in Plex, scan the one-off library and use **Empty Trash** on it.
+
+### Wrong country in Plex
+
+Plex has picked another country's version of the show, such as the US *Big Brother* for the Australian one.
 
 1. In Freetvarr, open Settings → RECORDING → Series rules and press the series.
-2. Check the **Show** row. If it names the wrong show, press it and pick the right one ([Check which show this is](/guide/series#check-which-show-this-is)).
-3. Press **Rename folder**, then **Rename folder** again ([Rename folder](/guide/series#rename-folder)). Read [Renamed folders](/guide/plex#renamed-folders) first to keep the old items in Plex until the new ones match.
-4. If Plex still shows the wrong show after the scan, use **Fix Match** on the show in Plex.
+2. Look at the **Show** row. If it's the wrong show, press it and pick the right one.
+3. Read [Renamed folders](/guide/plex#renamed-folders), so you don't lose the old items in Plex before the new ones appear.
+4. Press **Rename folder**, then **Rename folder** again.
+5. If Plex still has it wrong after its next scan, use **Fix Match** on the show in Plex.
 
-When the edit form says Sonarr also saves episodes in the folder, rename the series in Sonarr instead, then use **Fix Match** in Plex.
+If Freetvarr says that Sonarr also saves to that folder, rename the series in Sonarr, then use **Fix Match**.
 
-## Plex token auto-detect
+## Watching
 
-- Auto-detect needs Plex's `Preferences.xml` inside the Freetvarr Docker container. The `plex` profile (the Docker Compose profile that runs Plex next to Freetvarr, see [No Plex yet?](/guide/plex#no-plex-yet)) mounts it for you. For another Plex on the same host, set `PLEX_PREFS_PATH` in the `.env`. [Plex](/guide/plex#the-token) lists where the file lives.
-- **"Preferences.xml not found at /plex/Library/…"**: the `plex` profile is not running, and `PLEX_PREFS_PATH` is unset. Start the profile, or set the path in `.env`, then run:
+### Playback failed on HD channels
 
-  ```sh
-  docker compose up -d freetvarr
-  ```
-
-- **"Preferences.xml not found at /plex-preferences.xml"**: `PLEX_PREFS_PATH` points at the wrong host file, so the mount is empty. Fix the path in `.env` and run:
-
-  ```sh
-  docker compose up -d freetvarr
-  ```
-
-- Or paste the Plex token into Settings → RECORDING → Plex yourself. Copy it from `app.plex.tv` (or follow [Plex's support article](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/) on finding your token).
-
-## Container name lookups
-
-Other containers can't reach Freetvarr by name.
-
-- Under host networking, Freetvarr is on no Docker bridge network. Use the host's LAN IP and `FREETVARR_PORT` instead.
-
-## Ad detection errors
-
-Ad detection is cutting the wrong things, or missing breaks.
-
-- Ad detection is never perfect. [Comskip](https://www.kaashoek.com/comskip/)'s accuracy varies a lot by channel.
-- Set the series to **Detect** mode first and check the break counts and minutes it reports in the recording log before switching to **Cut**. Allow about 30 minutes of scan per 75-minute recording on a home NAS.
-- Cuts snap to the nearest keyframe, so a second or two either side of a break is normal.
-- To tune detection, place your own `comskip.ini` in the `/config` bind mount. Your file overrides the bundled default, which the author tuned for Australian channels. Outside Australia, expect to tune your own. If a cut goes wrong, press **Put the original back** in the episode menu while the `<file>.ts.orig` backup exists. See [Ad removal](/guide/ad-removal).
-
-## Playback failed on HD channels
-
-Chrome shows "Playback failed" or a black player on an HD channel, while SD channels play. Chrome cannot decode interlaced H.264, so Freetvarr must re-encode it. To check the method Freetvarr chose, run this command in a terminal in the `freetvarr` folder:
+If SD channels play but HD ones don't, run this:
 
 ```sh
 docker compose logs freetvarr | grep "\[live\] video"
 ```
 
-The line ends with the reason:
+| The line includes                              | What to do                                                                                                                                    |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LIVE_TV_TRANSCODE=copy`                       | Chrome can't play HD channels this way. Remove that line from `.env`, then run `docker compose up -d freetvarr`.                              |
+| `pass /dev/dri into the container`             | Freetvarr is using the processor. To use the graphics chip, set up [hardware transcoding](/guide/hardware-requirements#hardware-transcoding). |
+| `permission denied for uid …`                  | Set `RENDER_GID` in `.env` to the number that `stat -c %g /dev/dri/renderD128` prints, then run `docker compose up -d freetvarr`.             |
+| `VAAPI test encode failed`                     | The graphics chip or its driver doesn't support it, so Freetvarr uses the processor.                                                          |
+| `is not one of auto, hardware, software, copy` | There's a typo in `LIVE_TV_TRANSCODE` in your `.env`.                                                                                         |
 
-- **`LIVE_TV_TRANSCODE=copy`**: H.264 passes through untouched. Remove the setting or set it to `auto`.
-- **`not found; pass /dev/dri into the container`**: the container has no render device. Add [`docker-compose.override.yml`](/guide/hardware-requirements#hardware-transcoding). Without it, Freetvarr uses software, which plays but costs much more CPU.
-- **`permission denied for uid ...`**: the container user lacks the render group. Set `RENDER_GID` in `.env` to the output of this command:
+If the channel plays but stutters, the processor can't keep up. Pick a smaller picture in the player, or set up hardware transcoding.
 
-  ```sh
-  stat -c %g /dev/dri/renderD128
-  ```
+### "The stream is no longer available" {#stopped-live-stream}
 
-  Then recreate the Freetvarr Docker container:
+Press the channel again. This happens when Freetvarr restarts, for example after an update. If it keeps happening, check [Health](/guide/doctor).
 
-  ```sh
-  docker compose up -d freetvarr
-  ```
+### AirPlay error on the TV
 
-- **`VAAPI test encode failed`**: [FFmpeg](https://ffmpeg.org/)'s error follows the reason. The graphics chip or its driver does not support the encode. Freetvarr uses software.
-- **`is not one of auto, hardware, software, copy`**: `LIVE_TV_TRANSCODE` has a typo. Freetvarr uses software.
+The TV can't reach the address you have open in Safari. At home, open Freetvarr at its home address, such as `http://192.168.1.10:3733`, and press AirPlay again. To use a Tailscale address, the Apple TV needs Tailscale too ([AirPlay away from home](/guide/away-from-home#airplay)).
 
-If the line says `software` and the channel stutters, the CPU is too slow for the software path. Choose a smaller stream or add hardware transcoding. See [Video handling](/guide/live-tv#video-handling).
+### Missing captions
 
-## Stopped live stream
+Not every programme has captions, and some players can't show the kind that Australian channels send. If they work in Freetvarr but not in another app, see [Captions in other apps](/guide/live-tv#captions-in-other-apps).
 
-The player or a [Multiview](/guide/player#multiview) picture says `Stopped: the stream is no longer available.`
+### A "Live Caption" box in Chrome {#chrome-live-caption}
 
-The Freetvarr server no longer has the stream, usually because Freetvarr restarted, for example after an update. The player starts the channel again once by itself. This message shows when that second start fails too.
+That box is Chrome's own captions, made from the sound, and not the channel's. To turn it off, open `chrome://settings/accessibility` and switch off **Live Caption**. For the real ones, press **Captions** in Freetvarr's player.
 
-1. Press the channel again on **Live TV**.
-2. If the message comes back, open [Health](/guide/doctor) and check the live TV checks.
+### Wrong times {#wrong-timestamps}
 
-## AirPlay error on the TV
+Choose your time zone in Settings → SYSTEM → **Schedule**. Freetvarr uses it on every device, wherever you are, and it wins over a `TZ` line in your `.env` file.
 
-The iPhone says `Playing on your TV`, but the TV shows an error in place of the picture.
+If the times are wrong in TVHeadend too, fix the clock and time zone on the computer that runs it, or set `TZ` in `.env` (such as `Australia/Sydney`) and run `docker compose up -d`.
 
-With [AirPlay](/guide/player#airplay), the TV loads the video itself, from the address in Safari's address bar. A Tailscale address, such as `https://freetvarr.tail1234.ts.net`, or any other address that is not on your home network, works only when the TV can reach it. The player shows a reminder under `Playing on your TV` when you use such an address.
+## Network and access
 
-- At home, open Freetvarr in Safari at its home address, such as `http://192.168.1.10:3733`, then press AirPlay again.
-- With a Tailscale address, install Tailscale on the Apple TV and sign in with the same account ([AirPlay away from home](/guide/away-from-home#airplay)).
-- A Cloudflare Tunnel address does not work, because the TV cannot pass the Cloudflare sign-in. Use the home address.
+### Hostname not allowed {#allowed-hostnames}
 
-## Missing captions
+Freetvarr doesn't know the name you opened it by. IP addresses and one-word names such as `nas` always work, and so do names that end in `.local` or `.lan`. Add any other name you use, such as a Tailscale or reverse proxy name:
 
-- Your broadcaster sends captions as [Teletext](https://en.wikipedia.org/wiki/Teletext) or as DVB subtitles. Australian broadcasters send Teletext. Some players decode Teletext and some don't (it isn't a recording fault). See [Captions in other apps](/guide/live-tv#captions-in-other-apps).
-- In Freetvarr's player, the **Captions** button works only for channels and recordings that carry Teletext subtitles, and some programmes have none. See [Captions](/guide/live-tv#captions).
-
-## Chrome Live Caption
-
-A black box titled **Live Caption** at the bottom of the Chrome window is Chrome's own speech-to-text, not Freetvarr's captions. Chrome makes the text from the sound of any video, so it can show words the broadcaster never sent. The **Captions** item in the video's menu can switch it on, but turning that item off later does not switch it off.
-
-To switch it off:
-
-1. Open `chrome://settings/accessibility` in Chrome.
-2. Turn off **Live Caption**.
-
-Freetvarr's own captions show inside the picture. Press the **Captions** button at the bottom right of the player to show or hide them.
-
-## Wrong timestamps
-
-- Freetvarr uses the time zone you chose in setup. If Health warns that no zone is chosen and the system runs on `UTC`, or that the zone is not a known one, choose your zone in Settings → SYSTEM → Schedule. Freetvarr shows every time in that zone, on every device.
-- A `TZ` in your `.env` only pre-fills the zone. The zone chosen in Settings wins. If `TZ` is wrong and no zone is chosen, choose one in Settings → SYSTEM → Schedule, or correct `TZ` (e.g. `Australia/Sydney`) and recreate the Docker containers:
-
-  ```sh
-  docker compose up -d
-  ```
-
-- TVHeadend follows the host clock's zone through its `/etc/localtime` mount. Set `TZ` in your `.env` to override it.
-
-## Allowed hostnames
-
-A hostname is the name in the web address, such as `nas` in `http://nas:3733` or `tv.example.com` in `https://tv.example.com`. Freetvarr checks the hostname of each browser request and refuses a name that is not on the list with `403`. The check blocks a trick called DNS rebinding, where a website you visit gives its own name the address of Freetvarr, so that your browser sends changes to Freetvarr for it.
-
-These names always work, with no setup:
-
-- IP addresses, such as `http://192.168.1.10:3733`
-- `localhost`, and one-word names such as `nas` or `diskstation`
-- Names that end in `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`, or `.corp`, such as `freetvarr.lan` or `nas.local`
-- The name of the computer that runs Freetvarr
-
-Any other name needs to be on the list, for example a reverse proxy name such as `freetvarr.example.com`, a full Tailscale name such as `nas.tail1234.ts.net` ([Away from home](/guide/away-from-home)), or a router name such as `nas.fritz.box`.
-
-> [!IMPORTANT]<br>
-> A page opened by a name that is not on the list shows **Hostname not allowed**, with a link to Freetvarr by its IP address. The IP address always works. The [Health](/guide/doctor#host-names) check **Allowed hostnames** names each refused name.
-
-A reverse proxy on the same computer as Freetvarr must pass the original `Host` header or set `X-Forwarded-Host`, so that Freetvarr checks the name you typed. nginx sends `Host: 127.0.0.1:3733` by default, which hides the name from the check. Without this, the check is off for requests through the proxy. Add `proxy_set_header Host $host;`, then add the proxy name to the list.
-
-A Home Screen app has no address bar. Add its name from another device, or remove the icon and add Freetvarr to the Home Screen again from the IP address.
-
-To add a name:
-
-1. Open Freetvarr by its IP address, or by a name that already works.
+1. Open Freetvarr by its IP address, such as `http://192.168.1.10:3733`.
 2. Open Settings → SYSTEM → Setup → **Allowed hostnames**.
-3. Type the name.
-4. Press **Add**.
+3. Type the name, without `http://` or a port, and press **Add**.
 
-On Health, **Allow `<name>`** adds the name in one step. Health offers it only for a name you opened from the address bar, a bookmark, or the Home Screen; for other names it offers **Open setup**. Add only names you use yourself. A name you do not know can be a website that tried to reach Freetvarr through a browser on your network.
+> [!WARNING]<br>
+> Only add names you use. The list stops a website you visit from getting at Freetvarr through your browser. Adding `*` turns that protection off.
 
-`*.example.com` allows every name under `example.com`, but not `example.com` itself. A wildcard needs at least two parts after `*.`, so `*.com` is refused. Enter names only, with no `http://`, port, or path.
+For a Home Screen app, add the name from another device. [Configuration](/guide/configuration#allowed-hostnames) covers reverse proxies, wildcards and the `.env` file.
 
-If you cannot open Settings, add the names to `FREETVARR_ALLOWED_HOSTS` in your `.env`, separated by commas, then recreate the Freetvarr container:
+### Other containers can't find Freetvarr {#container-name-lookups}
 
-```sh
-docker compose up -d
-```
+The name `freetvarr` doesn't work from another container, because Freetvarr is on your computer's own network and not on Docker's. Use the computer's IP address, such as `http://192.168.1.10:3733`.
 
-An install from before `2.8.0` keeps its old `docker-compose.yml`, which does not pass `FREETVARR_ALLOWED_HOSTS` to the container. Add `- FREETVARR_ALLOWED_HOSTS=${FREETVARR_ALLOWED_HOSTS:-}` under `environment:` of the `freetvarr` service, as in [`docker-compose.example.yml`](https://github.com/furey/freetvarr/blob/main/docker-compose.example.yml).
-
-Settings shows the `.env` names marked **from the .env file**; remove them in `.env`. One `*` entry makes Freetvarr answer to any name, which turns the check off, and Health warns about it.
-
-## CSRF secret
-
-Freetvarr signs its CSRF cookie (the cookie that protects browser requests from forgery) with a secret it keeps in a file ([CSRF secret](/guide/configuration#csrf-secret)).
-
-- **Exit on start with a message about `CONFIG_PATH`**: Freetvarr could not write its `csrf-secret` file. Check that `CONFIG_PATH` is owned by `PUID:PGID`.
-- **Reset the secret**: delete `${CONFIG_PATH}/freetvarr/csrf-secret` and restart Freetvarr:
-
-  ```sh
-  docker compose restart freetvarr
-  ```
-
-  Freetvarr generates a new secret, and browsers get a fresh CSRF token automatically; nothing else changes.
-
-## Source install errors
-
-Running Freetvarr from source (`npm start`) rather than in Docker fails at `better-sqlite3`.
-
-- Freetvarr needs [Node](https://nodejs.org/) `24` (`package.json` sets `engines`), and the pinned `better-sqlite3` ships prebuilt binaries for it. On a Node version with no prebuilt binary, `npm run setup` compiles `better-sqlite3` from source, which needs Python 3, `make`, and a C++ compiler. Use Node 24 instead. A Node version manager such as [Volta](https://volta.sh) picks the pinned version up from `package.json`. See the [deep dive](/deep-dive#local-development).
+If Health says that Freetvarr only has Docker bridge addresses, add `network_mode: host` to the `freetvarr` service in `docker-compose.yml`, remove its `ports:` if it has any, and run `docker compose up -d`.
 
 ## Reporting a bug
 
-Start a thread in [Discussions](https://github.com/furey/freetvarr/discussions) with what you did, what you expected, and what happened. Include your versions: **VERSIONS** in Settings → ABOUT → About Freetvarr lists the Freetvarr, TVHeadend, and Node versions and the **Uptime** of Freetvarr (how long it has been running), and **Copy** puts them on the clipboard. It also says whether a newer Freetvarr release is out; press the new version for the update steps ([Updating Freetvarr](/guide/updating#update)).
+If you're still stuck, or you think it's a bug, start a thread in [Discussions](https://github.com/furey/freetvarr/discussions). Say what you did, what you expected, and what happened instead. Press **Copy** under **VERSIONS** in Settings → ABOUT → About Freetvarr and paste that in too. If there's a newer version out, it says so there, and it's worth [updating](/guide/updating#update) first.

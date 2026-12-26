@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  checkTitleOf,
   checkedAgoText,
   doctorCheckGroupsOf,
   driveLabelOf,
@@ -92,4 +93,11 @@ test('workingSummaryOf: counts passed checks and names skipped ones apart', () =
   assert.equal(workingSummaryOf([checkOf('a', 'pass')]), '1 check working')
   const checks = [...Array.from({ length: 17 }, (_, i) => checkOf(`p${i}`, 'pass')), checkOf('s', 'skip')]
   assert.equal(workingSummaryOf(checks), '17 checks working · 1 skipped')
+})
+
+test('checkTitleOf: names TVHeadend on its checks, and leaves a check named after a product alone', () => {
+  assert.equal(checkTitleOf({ group: 'tvheadend', title: 'User rights' }), 'TVHeadend user rights')
+  assert.equal(checkTitleOf({ group: 'tvheadend', title: 'TVHeadend recording path' }), 'TVHeadend recording path')
+  assert.equal(checkTitleOf({ group: 'tvheadend', title: 'Freetvbox' }), 'Freetvbox')
+  assert.equal(checkTitleOf({ group: 'storage', title: 'Free space' }), 'Free space')
 })

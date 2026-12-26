@@ -8,6 +8,8 @@ import {
   listFinished,
   listRemovedIds,
   listUpcoming,
+  FREETVBOX_KEEPS_CODE,
+  isOnFreetvbox,
   removeRecordings as removeTvhRecordings,
   resolveConnection,
   TvheadendError,
@@ -44,6 +46,7 @@ import { isLibraryChanging, libraryChangesSettled } from './library-busy.js'
 import { lookUpDatabaseIds, needsDatabaseIds } from './database-ids.js'
 import { showIdentityFor } from './show-identity.js'
 import { ROOT_EMPTY, createRootCheck, getMediaRoot, getMoviesRoot, getOneOffRoot } from './library-roots.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export { getMediaRoot, getMoviesRoot, getOneOffRoot }
 
@@ -202,7 +205,7 @@ export const rebasePrefix = ({ from, to, keepUnder = [] }) => {
 
 const startsWithFolder = (query, root) => query.whereRaw('substr(file_path, 1, ?) = ?', [root.length + 1, `${root}/`])
 
-const withoutTrailingSlash = (root) => root.replace(/\/+$/, '')
+const withoutTrailingSlash = (root) => stripTrailingSlashes(root)
 
 export const resetInterruptedImports = () =>
   db('recordings').where({ status: 'importing' }).update({ status: 'pending', error: null })
@@ -284,8 +287,8 @@ export const getTvhRecordingsPath = async () => {
 }
 
 export const localPathFor = ({ tvhFilename, tvhRecordingsPath, recordingsRoot }) => {
-  const remoteRoot = tvhRecordingsPath.replace(/\/+$/, '')
-  const localRoot = recordingsRoot.replace(/\/+$/, '')
+  const remoteRoot = stripTrailingSlashes(tvhRecordingsPath)
+  const localRoot = stripTrailingSlashes(recordingsRoot)
   if (tvhFilename === remoteRoot) return localRoot
   if (!tvhFilename.startsWith(`${remoteRoot}/`)) return null
   const relative = tvhFilename.slice(remoteRoot.length + 1)
@@ -427,6 +430,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
       return
     }
     conn = await resolveConnection()
+    roots.onBox = await isOnFreetvbox(conn).catch(() => false)
     finished = await timeStep('list', () => listFinished(conn))
   } catch (err) {
     summary.errors.push(err.message)
@@ -488,12 +492,12 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
       }
       if (summaryKey === 'imported') imported[kind]++
       if (adResult) accumulateAdSummary(summary, adResult)
-      if (
-        summaryKey === 'imported'
-        && folder?.delete_after_import
-        && shouldQueueAutoDelete({ show: folder, adResult })
-      ) {
-        deletables.push({ recording_id: item.id, title: item.title })
+      if (summaryKey === 'imported' && folder?.delete_after_import && !roots.onBox) {
+        if (await canRemoveFromTvh({ recordingId: item.id, isNewImport: true })) {
+          deletables.push({ recording_id: item.id, title: item.title, isNewImport: true })
+        } else {
+          await markRemovalPending([item.id])
+        }
       }
     } catch (err) {
       summary.failed++
@@ -504,7 +508,7 @@ const doSync = async ({ syncId, trigger, showId = null, identityFor }) => {
   summary.steps.imports = Date.now() - importsStartedAt
   startRecordingPictures(conn)
 
-  const retries = showId == null ? await pendingRemovals({ finished, queued: deletables }) : []
+  const retries = showId == null && !roots.onBox ? await pendingRemovals({ finished, queued: deletables }) : []
   deletables.push(...retries)
   if (imported.tv > 0 || retries.length > 0) summary.plex = await timeStep('plexTv', () => notifyPlexSectionRefresh())
   if (imported.oneOff > 0) summary.plexOneOffs = await timeStep('plexOneOffs', () => refreshSection('plex_oneoff_section_id'))
@@ -836,6 +840,7 @@ const processItem = async ({ item, show, kind, override = null, roots, rootProbl
   if (existing?.deleted_from_tvh_at) return { summaryKey: 'skipped' }
   if (await hasRemuxedFile(existing)) return keepRemuxedFile(existing)
 
+  if (!item.sourcePath && roots.onBox) return holdOnBox({ item, show, existing })
   if (!item.sourcePath) {
     return skipItem({ item, show, existing, error: `TVHeadend file path is outside the recordings mount (${item.statusText || 'no file'})` })
   }
@@ -844,7 +849,12 @@ const processItem = async ({ item, show, kind, override = null, roots, rootProbl
   try {
     sourceStat = await fs.stat(item.sourcePath)
   } catch {
+    if (roots.onBox) return holdOnBox({ item, show, existing })
     return skipItem({ item, show, existing, error: `file not found at ${item.sourcePath}; check the recordings mount` })
+  }
+
+  if (roots.onBox && isCopyArriving({ recordingId: item.id, stat: sourceStat, expected: item.size })) {
+    return skipItem({ item, show, existing, error: unfinishedCopyError({ filePath: item.sourcePath, size: sourceStat.size, expected: item.size }) })
   }
 
   if (!(await isInsideRealRoot({ filePath: item.sourcePath, root: roots.recordingsRoot }))) {
@@ -859,15 +869,51 @@ const processItem = async ({ item, show, kind, override = null, roots, rootProbl
   const showTitle = existing?.show_title_override ?? item.title
   return trackJob(
     { kind: 'import', title: `Import · ${showTitle}`, ref: { recordingId: item.id }, subject: importSubjectOf({ item, kind, filePath, showTitle, kindOverride: override }) },
-    (job) => importItem({ item, show, filePath, takenPath, sourceStat, job }),
+    (job) => importItem({ item, show, filePath, takenPath, sourceStat, expectedSize: expectedSizeOf({ item, sourceStat, onBox: roots.onBox }), job }),
   )
 }
+
+export const expectedSizeOf = ({ item, sourceStat, onBox }) => (onBox && Number(item.size) > 0 ? Number(item.size) : sourceStat.size)
 
 export const hasRemuxedFile = async (existing, statOf = statOrNull) =>
   existing?.remux_status === 'done' && isMkvPath(existing.file_path) && Boolean(await statOf(existing.file_path))
 
 const keepRemuxedFile = async (existing) => {
   await db('recordings').where({ recording_id: existing.recording_id }).update({ status: 'done', error: null })
+  return { summaryKey: 'skipped' }
+}
+
+export const isUnfinishedCopy = ({ size, expected }) => Number(expected) > 0 && Number(size) !== Number(expected)
+
+export const isCopySettled = ({ stat, previous, nowMs }) => Boolean(previous)
+  && previous.size === stat.size
+  && previous.mtimeMs === stat.mtimeMs
+  && nowMs - stat.mtimeMs >= COPY_SETTLE_MS
+
+const isCopyArriving = ({ recordingId, stat, expected, nowMs = Date.now() }) => {
+  if (!isUnfinishedCopy({ size: stat.size, expected })) return forgetCopy(recordingId)
+  if (isCopySettled({ stat, previous: copiesSeen.get(recordingId), nowMs })) return forgetCopy(recordingId)
+  copiesSeen.set(recordingId, { size: stat.size, mtimeMs: stat.mtimeMs })
+  return true
+}
+
+const forgetCopy = (recordingId) => {
+  copiesSeen.delete(recordingId)
+  return false
+}
+
+
+export const unfinishedCopyError = ({ filePath, size, expected }) =>
+  `copy not finished: ${filePath} has ${size} of ${expected} bytes; the next sync tries again`
+
+export const BOX_ONLY_ERROR = 'on the Freetvbox box only; copy the file into the recordings folder to add it to the library'
+
+const holdOnBox = async ({ item, show, existing }) => {
+  if (existing?.status === 'partial') {
+    await db('recordings').where({ recording_id: item.id }).update({ error: BOX_ONLY_ERROR })
+  } else {
+    await upsertRecording({ item, show, file_path: null, status: 'not_imported', error: BOX_ONLY_ERROR })
+  }
   return { summaryKey: 'skipped' }
 }
 
@@ -884,7 +930,7 @@ const rootProblemMessage = ({ kind, root, problem }) => (problem === ROOT_EMPTY
   ? `${ROOT_NAMES[kind]} folder ${root} is empty, but imported recordings point into it; check that it is mounted`
   : `${ROOT_NAMES[kind]} folder ${root} not found; mount it or change it in Settings`)
 
-const importItem = async ({ item, show, filePath, takenPath, sourceStat, job }) => {
+const importItem = async ({ item, show, filePath, takenPath, sourceStat, expectedSize = sourceStat.size, job }) => {
   job.fact('Size', formatBytes(sourceStat.size))
   if (takenPath) noteTakenPath({ takenPath, filePath, job })
   job.step('Copy from TVHeadend')
@@ -906,7 +952,7 @@ const importItem = async ({ item, show, filePath, takenPath, sourceStat, job }) 
   }
 
   job.step('Check the file')
-  const outcome = classifyImport({ expectedSize: sourceStat.size, actualSize })
+  const outcome = classifyImport({ expectedSize, actualSize })
   if (outcome.error) job.log(outcome.error, 'warn')
   const statusNote = item.statusText && item.statusText !== 'Completed OK'
     ? `TVHeadend reported: ${item.statusText}`
@@ -920,8 +966,7 @@ const importItem = async ({ item, show, filePath, takenPath, sourceStat, job }) 
 
   let adResult = null
   if (outcome.dbStatus === 'done' && show && show.ad_removal !== 'off') {
-    const adRemovalEnabled = (await getSetting('ad_removal_enabled')) === 'true'
-    if (adRemovalEnabled) {
+    if (await isAdRemovalEnabled()) {
       job.fact('Ad removal', show.ad_removal === 'cut' ? 'Cut ads' : 'Mark ads')
       adResult = await processRecordingAds({ filePath, mode: show.ad_removal, recordingId: item.id })
     }
@@ -1013,6 +1058,8 @@ const importFile = async ({ sourcePath, filePath, size, recordingId }) => {
   }
 }
 
+const isAdRemovalEnabled = async () => (await getSetting('ad_removal_enabled')) === 'true'
+
 const accumulateAdSummary = (summary, adResult) => {
   if (!summary.ads) summary.ads = { scanned: 0, detected: 0, cut: 0, failed: 0, adSeconds: 0 }
   summary.ads.scanned++
@@ -1052,17 +1099,18 @@ const pendingRemovals = async ({ finished, queued }) => {
   const removable = []
   for (const row of waiting) {
     if (!finishedIds.has(row.recording_id) || queuedIds.has(row.recording_id)) continue
-    if (await canRemoveFromTvh(row.recording_id)) removable.push(row)
+    if (await canRemoveFromTvh({ recordingId: row.recording_id })) removable.push(row)
   }
   return removable
 }
 
-const canRemoveFromTvh = async (recordingId) => {
+const canRemoveFromTvh = async ({ recordingId, isNewImport = false }) => {
   const row = await db('recordings').where({ recording_id: recordingId }).first()
   if (row?.status !== 'done' || row.deleted_from_tvh_at || !row.file_path) return false
   const show = await db('shows').where({ id: row.show_id, enabled: true }).first()
   if (!show?.delete_after_import) return false
-  if (!shouldQueueAutoDelete({ show, adResult: { status: row.ad_status } })) return false
+  const adRemovalEnabled = await isAdRemovalEnabled()
+  if (!shouldQueueAutoDelete({ show, adResult: { status: row.ad_status }, adRemovalEnabled, isNewImport })) return false
   return (await hasReadableContent(row.file_path)) && !isAdJobRunning(recordingId) && !isRemuxRunning(recordingId)
 }
 
@@ -1105,9 +1153,10 @@ const runAutoDelete = async (deletables, plex) => {
   if (ready.length === 0) return { skipped: true, reason: 'playing now', candidates: ids.length, playing }
 
   try {
+    const newImports = new Set(deletables.filter((d) => d.isNewImport).map((d) => d.recording_id))
     const result = await removeTvhRecordings({
       recordingIds: ready,
-      mayRemove: async (id) => (await canRemoveFromTvh(id)) && !isRecordingPlaying(id),
+      mayRemove: async (id) => (await canRemoveFromTvh({ recordingId: id, isNewImport: newImports.has(id) })) && !isRecordingPlaying(id),
     })
     const now = new Date().toISOString()
     await db('recordings').whereIn('recording_id', result.removed)
@@ -1124,6 +1173,7 @@ const runAutoDelete = async (deletables, plex) => {
       removed_at: now,
     }
   } catch (err) {
+    if (err.code === FREETVBOX_KEEPS_CODE) return { skipped: true, reason: err.message, candidates: ids.length }
     await markRemovalPending(ready)
     const stage = err instanceof TvheadendError ? err.stage : 'unknown'
     const code = err instanceof TvheadendError ? err.code : undefined
@@ -1250,6 +1300,8 @@ const SIZE_TOLERANCE_BYTES = 1_000_000
 const PROGRESS_TICK_MS = 1000
 const SYNC_ITEMS_CAP = 100
 const RECORDING_TOMBSTONE_TTL_DAYS = 30
+const COPY_SETTLE_MS = 5 * 60 * 1000
+const copiesSeen = new Map()
 const IMPORTED_STATUSES = ['done', 'partial']
 const ROOT_NAMES = { tv: 'TV', oneOff: 'one-off', film: 'movies' }
 const ARTWORK_ATTEMPTS = 3

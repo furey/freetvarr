@@ -1,5 +1,6 @@
 import { db } from './db.js'
-import { removeRecordings, TvheadendError } from './tvheadend.js'
+import { FREETVBOX_KEEPS_CODE, isOnFreetvbox, removeRecordings, TvheadendError } from './tvheadend.js'
+import { FREETVBOX_DELETE_TEXT } from './web/freetvbox-text.js'
 import { libraryChoicePatchOf, libraryStateOf } from './library-files.js'
 import { libraryRootReadyFor } from './library-roots.js'
 import { startSync as startSyncDefault } from './sync.js'
@@ -9,6 +10,7 @@ export const mountRecordingTvhRoutes = ({ app, csrf, limiter, startSync = startS
     const recordingId = req.params.recording_id
     const row = await db('recordings').where({ recording_id: recordingId }).first()
     if (!row) return res.status(404).json({ error: 'recording not found' })
+    if (await isOnFreetvbox().catch(() => false)) return res.status(409).json({ error: FREETVBOX_DELETE_TEXT, code: FREETVBOX_KEEPS_CODE })
     if (row.deleted_from_tvh_at) {
       return res.status(409).json({ error: 'recording already marked removed from TVHeadend' })
     }

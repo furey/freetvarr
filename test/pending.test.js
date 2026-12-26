@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PENDING_MIN_MS, remainingHoldMs, holdAtLeast } from '../src/web/pending.js'
+import { CHECK_MIN_MS, PENDING_MIN_MS, remainingHoldMs, holdAtLeast, holdCheck, fieldAfterCheck } from '../src/web/pending.js'
 
 const fakeClock = (times) => {
   const queue = [...times]
@@ -58,4 +58,31 @@ test('holdAtLeast: really waits with the default timer', async () => {
   const startedAt = Date.now()
   await holdAtLeast({ task: async () => {}, minMs: 40 })
   assert.ok(Date.now() - startedAt >= 35)
+})
+
+test('holdCheck: a quick check shows for one second, and a slow one gets no extra wait', async () => {
+  assert.equal(CHECK_MIN_MS, 1000)
+  const waitsAfter = async (tookMs) => {
+    const waits = []
+    const value = await holdCheck(async () => 'answer', { clock: fakeClock([0, tookMs]), wait: async (ms) => { waits.push(ms) } })
+    assert.equal(value, 'answer')
+    return waits
+  }
+  assert.deepEqual(await waitsAfter(120), [880])
+  assert.deepEqual(await waitsAfter(1000), [])
+  assert.deepEqual(await waitsAfter(4000), [])
+})
+
+test('holdCheck: a refused check waits out the second too, then rethrows', async () => {
+  const waits = []
+  await assert.rejects(holdCheck(async () => { throw new Error('refused') }, {
+    clock: fakeClock([0, 5]),
+    wait: async (ms) => { waits.push(ms) },
+  }), /refused/)
+  assert.deepEqual(waits, [995])
+})
+
+test('fieldAfterCheck: an unchanged field takes the answer, and one typed in since keeps its text', () => {
+  assert.equal(fieldAfterCheck({ asked: 'first', now: 'first', answer: '' }), '')
+  assert.equal(fieldAfterCheck({ asked: 'first', now: 'second', answer: '' }), 'second')
 })

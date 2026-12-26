@@ -33,6 +33,21 @@
   text-wrap: pretty;
 }
 
+.sign-in-password {
+  display: flex;
+  gap: 8px;
+}
+
+.sign-in-password .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.sign-in-reveal:not(.is-ready),
+.sign-in-reveal[aria-pressed="false"] .sign-in-reveal-slash {
+  visibility: hidden;
+}
+
 .sign-in-submit {
   align-self: stretch;
   margin-top: 16px;
@@ -47,4 +62,27 @@
   color: var(--color-text-1);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.sign-in-card.is-checking .field-input {
+  opacity: 0.6;
+}
+
+.sign-in-card.is-checking [data-sign-in="error"] {
+  visibility: hidden;
+}
+
+.sign-in-card .field-input.is-invalid:focus {
+  box-shadow: inset 0 0 0 1px var(--color-live-text);
+}
+
+@media (max-width: 767px) {
+  .sign-in-card {
+    max-width: none;
+  }
+
+  .sign-in-card .ui-group {
+    margin-inline: -16px;
+    border-radius: 0;
+  }
 }

@@ -1,93 +1,55 @@
 ---
 title: Plex DVR instead
 description: >-
-  If you already have a Plex Pass, Plex's own DVR with a network tuner may be
-  all you need. When it is enough, what it costs, and what Freetvarr adds.
+  If you have a Plex Pass, Plex's own recorder may be all you need. How it
+  compares with Freetvarr, what it costs, and how to set it up in Australia.
 ---
 
 # Plex DVR instead
 
-[Plex](https://www.plex.tv/) has its own recorder, Live TV & DVR. With a network tuner such as an [HDHomeRun](https://www.silicondust.com/hdhomerun/), it records free-to-air TV (channels broadcast free by antenna) straight into your Plex library. If you already have a [Plex Pass](https://www.plex.tv/plex-pass/) (Plex's paid plan), that may be all you need, and you can skip Freetvarr. Freetvarr records through [TVHeadend](https://tvheadend.org/), the free recording software that runs inside Freetvarr's install.
-
-The author built Freetvarr before noticing that their own Plex Pass already covered Plex DVR.
+[Plex](https://www.plex.tv/) has its own recorder, called Live TV & DVR. With a network tuner such as an [HDHomeRun](https://www.silicondust.com/hdhomerun/), it records free-to-air TV straight into your Plex library.
 
 > [!TIP]<br>
-> If you already have a Plex Pass, try Plex DVR first. If you don't, compare the Plex Pass price with a free setup.
+> If you already have a [Plex Pass](https://www.plex.tv/plex-pass/), Plex's paid plan, try this first. You may not need Freetvarr at all.
 
-## Cost
+## How they compare {#comparison}
 
-Recording in Plex needs a Plex Pass. Watching live TV through Plex is free ([Plex FAQ](https://support.plex.tv/articles/226463767-frequently-asked-questions-dvr-live-tv/)). Freetvarr and TVHeadend are free and open source.
+|                    | Plex DVR                                                                                                 | Freetvarr                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Cost               | A Plex Pass to record                                                                                    | Free                                                                                     |
+| Setup              | Quicker, all inside Plex                                                                                 | An hour or so, with some commands to type                                                |
+| Recordings on TV   | In the Plex app                                                                                          | In Plex, Jellyfin or Kodi                                                                |
+| Live TV on your TV | In the Plex app                                                                                          | In [Jellyfin or Kodi](/guide/tv-apps), or your tuner's own app                           |
+| Live TV elsewhere  | In the Plex apps                                                                                         | In any browser                                                                           |
+| Ads                | Marks them so you can skip, or deletes them for good                                                     | Marks them, or [cuts them](/guide/ad-removal) and keeps the original for a while         |
+| Captions           | None from Australian channels on live TV                                                                 | On live TV in the browser, and kept in recordings                                        |
+| Tuners             | The ones on [Plex's list](https://support.plex.tv/articles/225877427-supported-dvr-tuners-and-antennas/) | Anything [TVHeadend](https://tvheadend.org/) can use, including satellite over a network |
+| Away from home     | Works with a Plex Pass                                                                                   | Needs [a private network such as Tailscale](/guide/away-from-home)                       |
 
-Plex Pass prices, from [Plex's plans page](https://www.plex.tv/en-au/plans/) in October 2026:
+Either way you need a TV tuner and a computer that stays on. For live TV, that computer also has to be quick enough to convert video as you watch.
 
-| Plan       | AUD       | USD         |
-| ---------- | --------- | ----------- |
-| Monthly    | `A$11`    | `US$6.99`   |
-| Yearly     | `A$110`   | `US$69.99`  |
-| Five years | `A$390`   | `US$249.99` |
-| Lifetime   | `A$1,190` | `US$749.99` |
+Some people on the Plex forum have [missed recordings after a Plex update](https://forums.plex.tv/t/dvr-fails-after-update/916861). Freetvarr records with TVHeadend, so a problem in Plex doesn't stop it.
 
-The lifetime price rose from `US$249.99` to `US$749.99` on `1 July 2026`.
+## What it costs {#cost}
 
-Over three years, someone without a Plex Pass pays `A$330` on the yearly plan, or `A$390` for the five-year plan. The free route costs `A$0` in fees, but it takes longer to set up. Both need the same tuner and an always-on computer, because [Plex Media Server](https://www.plex.tv/media-server-downloads/) needs one too.
+Watching live TV in Plex is free, but recording needs a Plex Pass. These were the prices in October 2026. Check [Plex's plans page](https://www.plex.tv/en-au/plans/) for today's.
 
-## When Plex DVR is enough
+| Plan       | Australia | US        |
+| ---------- | --------- | --------- |
+| Monthly    | $11       | US$6.99   |
+| Yearly     | $110      | US$69.99  |
+| Five years | $390      | US$249.99 |
+| Lifetime   | $1,190    | US$749.99 |
 
-Plex DVR suits you if most of these are true:
-
-- You have a Plex Pass, or you would pay for one anyway.
-- Plex Media Server already runs on an always-on computer that can transcode video (Plex needs that for live TV).
-- You watch on Plex apps: Apple TV, a smart TV, a phone, or a games console.
-- You can live without captions on live TV (see the table below).
-
-## What Plex DVR does well
-
-- **One app for everything.** Live TV and recordings play in every Plex app, the Apple TV app included ([Watching live TV](https://support.plex.tv/articles/115007689648-watching-live-tv/)).
-- **No import step.** Recordings go straight into the Plex library you choose.
-- **Flexible series options.** Record all episodes or new ones only, limit to one channel, keep only the latest few, or delete after watching ([Setting up recordings](https://support.plex.tv/articles/226074728-setting-up-recordings/)).
-- **Ad skipping without touching the file.** By default Plex marks the ad breaks and the player offers a Skip button, so a wrong detection costs nothing ([Removing commercials](https://support.plex.tv/articles/115003944134-removing-commercials/)).
-- **Watching away from home**, with Plex's remote access and a Plex Pass.
-
-## What Freetvarr adds
-
-- **No subscription.** Freetvarr and TVHeadend are free, whatever Plex charges.
-- **A recorder that is separate from Plex.** A Plex Media Server update cannot stop a TVHeadend recording. Plex forum users report missed and cut-short recordings after some server updates ([example](https://forums.plex.tv/t/dvr-fails-after-update/916861)).
-- **Live TV in any browser**, on a phone or a computer, with no app to install.
-- **A careful ad cut.** Detect-only mode to check accuracy first, and an `.orig` backup of every cut file. Plex's "detect and delete" mode cannot be undone.
-- **Captions kept in the file.** TVHeadend keeps the [Teletext](https://en.wikipedia.org/wiki/Teletext) captions that Australian channels send, so [Kodi](https://kodi.tv/) and [VLC](https://www.videolan.org/vlc/) can show them.
-- **Any tuner TVHeadend drives**, including SAT>IP (a satellite signal sent over your home network) and IPTV.
-
-## Comparison
-
-| Topic          | Plex DVR                                                                                                                                                                                | TVHeadend + Freetvarr                                                    |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Cost           | Plex Pass to record (see [Cost](#cost))                                                                                                                                                 | Free                                                                     |
-| Guide          | Plex's own guide (in Australia, a "Freeview" lineup for your region), or an [XMLTV](https://wiki.xmltv.org/) feed (a TV guide file on the web) such as [i.mjh.nz](https://i.mjh.nz/au/) | An XMLTV feed, or the broadcast guide                                    |
-| Series rules   | All, new only, keep latest, delete after watching                                                                                                                                       | Title and channel, skip episodes already recorded                        |
-| Padding        | Minutes before and after, per show                                                                                                                                                      | The same, `2` and `10` minutes by default                                |
-| Ad removal     | Mark and skip (default), or delete (cannot be undone); custom [Comskip](https://www.kaashoek.com/comskip/) settings file (`comskip.ini`) allowed                                        | Detect-only, or cut with an `.orig` backup; `comskip.ini` tuned for AU   |
-| Live TV        | Every Plex app                                                                                                                                                                          | Any browser; the tuner's own app on the TV                               |
-| Captions       | None on live TV; no Teletext support yet                                                                                                                                                | Shown on live TV in the browser; kept in recordings for Kodi and VLC     |
-| Filing         | Straight into Plex                                                                                                                                                                      | Renamed into your media library; Plex refreshed                          |
-| Away from home | Plex remote access, with a Plex Pass                                                                                                                                                    | Home network only; [a VPN for away](/guide/away-from-home)               |
-| Setup          | One wizard in Plex                                                                                                                                                                      | Freetvarr's install and wizard, which set up TVHeadend (`45–90 minutes`) |
-
-Sources: Plex's [Live TV & DVR](https://support.plex.tv/articles/225877347-live-tv-dvr/), [XMLTV](https://support.plex.tv/articles/using-an-xmltv-guide/), and [Watching live TV](https://support.plex.tv/articles/115007689648-watching-live-tv/) articles, and an open [Teletext request](https://forums.plex.tv/t/australian-subtitle-support/932558) on the Plex forum.
-
-## Setup
-
-Plex's own guide is [Live TV & DVR](https://support.plex.tv/articles/225877347-live-tv-dvr/). In short, for an Australian HDHomeRun:
-
-1. In your router's settings, give the tuner a fixed IP address with a DHCP reservation.
-2. In Plex's web app in a browser, open **Settings → Live TV & DVR** and press **DVR Setup**.
-3. Pick the tuner, choose **Antenna**, and choose any country.
-4. Press **Have an XMLTV program guide on your server? Click here to use that instead.**
-5. Enter the address of your region's XMLTV guide, such as `https://i.mjh.nz/au/Sydney/epg.xml`, and give it a name.
-6. Check the channel list, untick the channels you don't want, and continue.
-7. In **DVR Settings**, set the padding (`2` minutes before and `10` after suits free-to-air) and set **Remove Commercials** to **Detect commercials and mark for skip**.
-8. In Plex's TV guide, open a show and press **Record**.
+## Set it up in Australia {#setup}
 
 > [!WARNING]<br>
-> Plex expects to have the tuner to itself ([Supported tuners](https://support.plex.tv/articles/225877427-supported-dvr-tuners-and-antennas/)). Don't record from Plex DVR and TVHeadend on the same tuner at the same time. To try Plex DVR, pause TVHeadend's recordings first.
+> Plex expects to have the tuner to itself. Don't record with Plex and Freetvarr on the same tuner at the same time, or you can lose recordings. If you already use Freetvarr, pause its recordings before you try Plex DVR.
 
-If Plex DVR does the job, you need nothing else on this site. If you later want a free recorder, browser live TV, or captions in your recordings, [Hardware requirements](/guide/hardware-requirements) and [Getting started](/guide/getting-started) are the next steps.
+Plex explains the whole thing in [Live TV & DVR](https://support.plex.tv/articles/225877347-live-tv-dvr/). In Plex's web app, start at **Settings → Live TV & DVR** and press **DVR Setup**. Some settings to get right:
+
+- Plex has a guide for Australian free-to-air. If it's wrong for your area, choose the option to use an [XMLTV guide](https://support.plex.tv/articles/using-an-xmltv-guide/) (a TV guide file) and give it the address for your city, such as `https://i.mjh.nz/au/Sydney/epg.xml`.
+- Shows here often run late, so set Plex to start 2 minutes early and finish 10 minutes late.
+- Under **Remove Commercials**, choose the option that marks the ads for skipping. If Plex deletes the wrong part, you can't get it back.
+
+If you'd rather not pay for a Plex Pass, [What Freetvarr is](/guide/) covers what you'd need instead.

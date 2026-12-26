@@ -11,8 +11,10 @@ import {
   listServiceMuxes,
   isOffAir,
   isAerialInput,
+  isBoxTunerInput,
   getChannelServiceInfo,
   getDefaultLanguages,
+  quietOnBox,
   openChannelStream,
 } from './tvheadend.js'
 import { getRecordingState, listGuideChannels } from './epg.js'
@@ -286,6 +288,7 @@ export const tunerVerdict = ({
   now,
   windowMs = CONFLICT_WINDOW_MS,
 }) => {
+  if (channelSource.boxTuner) return boxTunerVerdict({ channelMux, source: channelSource, inputs, recordings, now, windowMs })
   if (channelSource.iptv) return iptvStreamVerdict({ channelMux, source: channelSource, inputs })
   const aerialInputs = inputs.filter(isAerialInput)
   const tuners = tunerCount ?? aerialInputs.length
@@ -303,8 +306,23 @@ export const channelSourceOf = ({ channel, services = new Map() }) => {
   const networkMuxes = new Set([...services.values()]
     .filter((s) => s.iptv && s.network === service.network)
     .map((s) => s.muxName))
-  return { iptv: true, streamLimit: service.streamLimit || 0, networkMuxes }
+  return { iptv: true, ...(service.boxTuner && { boxTuner: true }), streamLimit: service.streamLimit || 0, networkMuxes }
 }
+
+const boxTunerVerdict = ({ channelMux, source, inputs, recordings, now, windowMs }) => {
+  const onNetwork = (mux) => source.networkMuxes?.has(mux) === true
+  const tuned = inputs.filter((i) => isBoxTunerInput(i) && i.mux && onNetwork(i.mux))
+  const busy = tuned.filter((i) => !(i.holders?.length && onlyGuideGrabbing(i)))
+  const boxRecordings = recordings.filter((r) => r.boxTuner && onNetwork(r.mux))
+  const tuners = source.streamLimit || Infinity
+  const conflict = findConflict({ channelMux, tuners, recordings: boxRecordings, now, windowMs })
+  if (tuned.some((i) => i.mux === channelMux && !i.tv)) return { ok: true, via: 'shared', conflict }
+  if (busyBoxTunerCount(busy) < tuners) return { ok: true, via: 'idle', conflict }
+  return { ok: false, code: 'no-tuner', conflict, holders: busy.map(holderOf) }
+}
+
+const busyBoxTunerCount = (busy) =>
+  new Set(busy.filter((i) => !i.tv).map((i) => i.mux)).size + busy.filter((i) => i.tv).length
 
 const iptvStreamVerdict = ({ channelMux, source, inputs }) => {
   const tuned = inputs.filter((i) => i.iptv && i.mux)
@@ -318,7 +336,7 @@ const onlyGuideGrabbing = (input) =>
   Array.isArray(input.holders) && input.holders.every((holder) => holder === GUIDE_GRABBER)
 
 export const upstreamReasonOf = ({ err, plan }) => {
-  if (err.code === 'no-source' && plan?.iptv) return 'no-iptv-source'
+  if (err.code === 'no-source' && plan?.iptv && !plan?.boxTuner) return 'no-iptv-source'
   return UPSTREAM_REASONS.has(err.code) ? err.code : 'upstream'
 }
 
@@ -346,10 +364,28 @@ export const stallReason = ({ subscriptions = [], userAgent, sessionStartedAt = 
 export const holdersByInput = ({ inputs = [], subscriptions = [] }) =>
   inputs.map((i) => ({
     ...i,
-    holders: subscriptions
-      .filter((s) => s.service.startsWith(`${i.input}/`))
-      .map((s) => s.title || s.client || s.channel),
+    holders: subscriptionsOnInput({ input: i, inputs, subscriptions }).map((s) => s.title || s.client || s.channel),
   }))
+
+export const subscriptionsOnInput = ({ input, inputs = [], subscriptions = [] }) => {
+  const onInput = subscriptions.filter((s) => s.service?.startsWith(`${input.input}/`))
+  const sharesName = inputs.filter((i) => i.input === input.input).length > 1
+  if (!sharesName) return onInput
+  const prefixes = servicePrefixesOf(input)
+  if (!prefixes.length) return onInput
+  return onInput.filter((s) => prefixes.some((prefix) => s.service.startsWith(prefix)))
+}
+
+const servicePrefixesOf = ({ input, stream }) => {
+  const parts = String(stream || '').split(STREAM_NETWORK_JOINER)
+  return parts.slice(1).map((_, i) => {
+    const mux = parts.slice(0, i + 1).join(STREAM_NETWORK_JOINER)
+    const network = parts.slice(i + 1).join(STREAM_NETWORK_JOINER)
+    return `${input}/${network}/${mux}/`
+  })
+}
+
+const STREAM_NETWORK_JOINER = ' in '
 
 export const createLiveSessions = ({
   spawnProcess = spawn,
@@ -717,12 +753,14 @@ export const view = (session) => ({
   playlist: `/api/live/${session.id}/${MASTER_PLAYLIST}`,
 })
 
+export const recordingSourceOf = (source) => ({ iptv: source.iptv, boxTuner: source.boxTuner === true })
+
 export const preflightChannel = async ({ channelId, now = Date.now() }) => {
   const channel = await findChannel(channelId)
   const conn = await resolveConnection()
   const [channels, muxes, tuners, subscriptions, state] = await Promise.all([
     listGuideChannels(),
-    listServiceMuxes(conn),
+    listServiceMuxes(conn).catch(quietOnBox({ conn, fallback: new Map() })),
     getTunerStatus(conn),
     listSubscriptions(conn).catch(() => []),
     getRecordingState().catch(() => ({ futureRecordings: [] })),
@@ -736,11 +774,11 @@ export const preflightChannel = async ({ channelId, now = Date.now() }) => {
     channelMux: muxOfChannel(channel.id),
     channelSource: channelSourceOf({ channel, services: muxes }),
     inputs: holdersByInput({ inputs: tuners.inputs, subscriptions }),
-    tunerCount: tuners.tunerCount,
+    tunerCount: tuners.aerialTunerCount,
     recordings: (state.futureRecordings || []).map((r) => ({
       name: r.name,
       mux: muxOfChannel(r.channelId),
-      iptv: channelSourceOf({ channel: channelById(r.channelId), services: muxes }).iptv,
+      ...recordingSourceOf(channelSourceOf({ channel: channelById(r.channelId), services: muxes })),
       start: r.paddedStartDate ?? r.startDate,
       end: r.paddedEndDate ?? r.endDate,
       running: r.schedStatus === 'recording',
@@ -769,10 +807,15 @@ export const startLiveChannel = async ({ channelId, sessions, encoder, pictureRa
 
 export const describeStallFor = async (session) =>
   stallReason({
-    subscriptions: await listSubscriptions(),
+    subscriptions: await listSubscriptionsQuietly(),
     userAgent: session.userAgent,
     sessionStartedAt: session.startedAt,
   })
+
+const listSubscriptionsQuietly = async () => {
+  const conn = await resolveConnection()
+  return listSubscriptions(conn).catch(quietOnBox({ conn, fallback: [] }))
+}
 
 export const openUpstreamFor = ({ channelId, signal, userAgent, weight }) =>
   openChannelStream({ channelId, signal, userAgent, weight })
@@ -792,7 +835,7 @@ const planForChannel = async ({ channelId, encoder }) => {
   if (!plan.video) {
     throw new LiveTvError('This channel carries no video.', { code: 'no-video' })
   }
-  return { ...plan, iptv: info.iptv === true }
+  return { ...plan, iptv: info.iptv === true, boxTuner: info.boxTuner === true }
 }
 
 const findChannel = async (channelId) => {

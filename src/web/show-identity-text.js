@@ -30,12 +30,12 @@ export const candidateMetaOf = ({ candidate, current }) => {
 export const folderFixOutcomeOf = (plan) => {
   if (!plan) return ''
   const plex = 'Plex then rescans your TV library.'
-  if (!plan.folderExists) return `The folder is not on disk yet, so Freetvarr changes where new episodes save to. ${plex}`
+  if (!plan.folderExists) return [`The folder is not on disk yet, so Freetvarr changes where new episodes save to. ${plex}`, unsetManagerOf(plan.unsetManager)].filter(Boolean).join(' ')
   const count = plan.recordings === 1 ? '1 recording' : `${plan.recordings} recordings`
   const moved = plan.recordings
     ? `Freetvarr updates the ${count} in it, and new episodes save to the new folder.`
     : 'New episodes save to the new folder.'
-  return [moved, otherVideosOf(plan.otherVideos), plex].filter(Boolean).join(' ')
+  return [moved, otherVideosOf(plan.otherVideos), unsetManagerOf(plan.unsetManager), plex].filter(Boolean).join(' ')
 }
 
 const otherVideosOf = (count) => {
@@ -43,6 +43,10 @@ const otherVideosOf = (count) => {
   const videos = count === 1 ? '1 video' : `${count} videos`
   return `The folder also holds ${videos} that Freetvarr did not record, such as copies you added yourself. They move with the folder.`
 }
+
+const unsetManagerOf = (name) => (name
+  ? `${name} saved some of the files in this folder, and it cannot find them after the rename. If you still use ${name}, rename the series there instead.`
+  : '')
 
 const lookupRowOf = ({ lookup, title }) => {
   if (lookup === 'off') return { title: 'No show lookups', meta: 'Missing pictures is off in Settings, so Freetvarr does not look up the show and the folder keeps the plain name.' }

@@ -21,6 +21,7 @@ import {
   sourceRowsOf,
   switchRecordOf,
 } from './guide-listings.js'
+import { FREETVBOX_GUIDE_TEXT } from './web/freetvbox-text.js'
 
 export const createGuideSourceService = ({
   getSetting,
@@ -31,6 +32,7 @@ export const createGuideSourceService = ({
   suggestions = () => ({ country: null, checked: null, feeds: [] }),
   broadcastGuide = async () => null,
   inspect = async () => null,
+  onFreetvbox = async () => false,
   feedUrl = async () => null,
   isFeedUrl = () => false,
   applyRepoint,
@@ -78,7 +80,8 @@ export const createGuideSourceService = ({
     const regionOfUrl = (url) => plan?.secondary?.source.regionOfUrl?.(url) ?? null
     const grabberUrl = inspection?.module?.enabled ? inspection.module.url : ''
     const region = (grabberUrl && !isFeedUrl(grabberUrl) && regionOfUrl(grabberUrl)) || plan?.secondary?.region || null
-    const repoint = repointPlanOf({
+    const boxGuide = withTvheadend && (await onFreetvbox())
+    const plannedRepoint = repointPlanOf({
       inspection,
       feedUrl: address,
       plan,
@@ -92,6 +95,7 @@ export const createGuideSourceService = ({
       region,
       builtRegion: regions?.secondaryRegion ?? null,
     })
+    const repoint = boxGuide ? { ...plannedRepoint, reason: FREETVBOX_REASON } : plannedRepoint
     return {
       available: Boolean(plan),
       suggestions: suggestions(),
@@ -460,7 +464,10 @@ export const repointFailureOf = ({ code, error, restored }) => {
 const REPOINT_RUN_KEY = 'guide_repoint_run'
 const NOTICE_TTL_MS = 5 * 60_000
 
+const FREETVBOX_REASON = 'freetvbox'
+
 const REPOINT_REASONS = {
+  [FREETVBOX_REASON]: FREETVBOX_GUIDE_TEXT,
   'no-plan': 'Freetvarr has no merged guide for your country yet.',
   'no-tvheadend': 'Freetvarr could not read TVHeadend.',
   'no-grabber': 'This TVHeadend cannot download a guide from an address.',

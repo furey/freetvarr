@@ -1,3 +1,4 @@
+import { descriptionsAgree, textKey } from './web/programme-match.js'
 import { isPlaceholderEpisodeTitle } from './web/scheduled-groups.js'
 
 export const dvrAiringsOf = ({ upcoming = [], pastAirings = [] }) => {
@@ -107,19 +108,8 @@ const hasEpisodeNumber = ({ season, episode }) => season != null && episode != n
 const hasRealSubtitle = ({ title, subtitle }) =>
   textKey(subtitle) !== '' && !isPlaceholderEpisodeTitle(subtitle) && textKey(subtitle) !== textKey(title)
 
-const descriptionsAgree = (a, b) => {
-  const keyA = wordsKey(a)
-  const keyB = wordsKey(b)
-  if (!keyA || !keyB) return true
-  return keyA.startsWith(keyB) || keyB.startsWith(keyA)
-}
-
 const sharesRule = ({ entry, other }) =>
   (entry.autorecId != null && entry.autorecId === other.autorecId) || textKey(entry.name) === textKey(other.name)
 
 const belongsToRule = ({ entry, tag, programme }) =>
   (tag?.id != null && entry.autorecId === tag.id) || textKey(entry.name) === textKey(programme.title)
-
-const wordsKey = (text) => String(text ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-
-const textKey = (text) => String(text ?? '').trim().toLowerCase()

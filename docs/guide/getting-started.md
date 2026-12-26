@@ -1,63 +1,101 @@
 ---
 title: Getting started
 description: >-
-  Install Freetvarr with Docker Compose, then run setup.
+  Install Freetvarr on a NAS or another computer that stays on, run setup, and
+  record your first show.
 ---
 
 # Getting started
+
+Freetvarr works alongside [TVHeadend](https://tvheadend.org/), the free software that drives your TV tuner and does the recording. The install gives you both, and setup connects them, finds your channels and loads the TV guide. You'll need an hour or so, and a good part of that is waiting for downloads and the channel scan.
 
 <!-- markdownlint-disable-next-line MD033 -->
 <YouTubeVideo id="3Gpb-4VRgIE" title="Install Freetvarr and run setup on a NAS or mini PC" duration="2:52" />
 
 ## Prerequisites
 
-Before you start, get the hardware and install Docker:
+Before you start, you need:
 
-- A **[TVHeadend](https://tvheadend.org/)-compatible tuner**. [Hardware requirements](/guide/hardware-requirements) covers the choice.
-- A **computer that stays on**, such as a NAS (a small storage box with hard drives) or a mini PC. [The computer](/guide/hardware-requirements#the-computer) gives minimum and recommended specs.
-- **[Docker](https://docs.docker.com/) with [Compose v2](https://docs.docker.com/compose/install/)** (the `docker compose` command) on that computer. For a network tuner such as an [HDHomeRun](https://www.silicondust.com/hdhomerun/), Docker on Linux (a NAS or mini PC) is the easiest fit. On a Mac, [Docker Desktop](https://docs.docker.com/desktop/) and [OrbStack](https://orbstack.dev/) can't find a network tuner on their own, so enter the tuner's address in the **Channels** step of [setup](#_2-run-setup) instead ([Missing tuner](/guide/troubleshooting#missing-tuner)). Freetvarr is untested on Windows; [Windows](/guide/windows) describes a theoretical route through [WSL](https://learn.microsoft.com/en-us/windows/wsl/) (Windows Subsystem for Linux).
+- A TV tuner that's plugged into your aerial and your network. If you haven't bought one yet, [Hardware requirements](/guide/hardware-requirements) will help you choose. A Fetch Mighty that runs [Freetvbox](/guide/freetvbox) works too.
+- A computer that stays on, such as a NAS (a small box of hard drives) or a mini PC.
+- [Docker](https://docs.docker.com/) on that computer, with the `docker compose` command. On most NAS units you install it from the app store.
 
-Freetvarr's Docker Compose file, which the install downloads, runs Freetvarr and TVHeadend (the free recording software that drives your tuner and records). Freetvarr sets TVHeadend up and controls it for you. A short-lived `init` container makes the `config` and `data` folders and then exits; that is normal. If TVHeadend already runs elsewhere, see [An existing TVHeadend](#an-existing-tvheadend). [Plex](https://www.plex.tv/) is optional. With no media server yet, the Docker Compose file can run Plex too: get a Plex claim code before you install ([No Plex yet?](/guide/plex#no-plex-yet)). If Plex already runs, setup connects to it.
+A Mac works, though Docker on a Mac can't find a network tuner by itself, so have the tuner's IP address handy for setup. I haven't tested Windows ([what might work](/guide/windows)).
+
+If you already have Plex, setup connects to it. If you already run TVHeadend, read [An existing TVHeadend](#an-existing-tvheadend) before you install.
 
 ## 1. Install
 
-In a terminal, run this command in the folder where you want a `freetvarr` folder to appear:
+Open a terminal on the computer that will run Freetvarr. On a NAS, that means signing in over SSH first, and you may need `sudo sh` in place of `sh` at the end of the command.
+
+(If your NAS has no SSH, use [its container app](#install-nas-container-app) instead.)
+
+Go to the folder where you want Freetvarr to live, then run:
 
 ```sh
 curl -fsSL https://github.com/furey/freetvarr/releases/latest/download/install.sh | sh
 ```
 
-<BrowserFrame src="/install-demo.mp4" poster="/install-demo-poster.jpg" ratio="1280 / 960" label="Terminal" single aria-label="The one-line install in a terminal, from the curl command to the address of setup" />
+The script makes a `freetvarr` folder, downloads its Docker Compose file, and asks who should own the files it writes. Press `Enter` to accept what it suggests, or `e` if your media share belongs to a different user.
 
-The script creates the `freetvarr` folder, downloads its Docker Compose file, writes its `.env` (the settings file that Docker Compose reads), and asks you to confirm who owns the project files. Press `Enter` to accept the defaults (most people do). The first start downloads the Docker images, which takes a few minutes. The script then starts the Docker containers and outputs the URL of setup. Open that URL in a browser and proceed to [step 2](#_2-run-setup).
+The first start downloads the Docker images, which takes a few minutes. When it's done, the script gives you an address such as `http://192.168.1.10:3733`. Open it in a browser and you're in setup.
 
-::: details Install script options
+If you'd rather not run a script, you can install [by hand](#install-by-hand).
 
-After a banner with the Freetvarr name and author credit, the script outputs the `.env` it wrote and asks you to confirm who owns the project files:
+## 2. Run setup
 
-```text
-[install] wrote .env:
-    PUID=501
-    PGID=20
-    # TZ=Australia/Sydney
-Files will be owned by this PUID and PGID. Start now? [Y/n/e = edit .env first]
-```
+Setup fills in what it can find, so mostly you're checking its guesses.
 
-`PUID` and `PGID` are the user and group that own the files Freetvarr writes, such as your recordings. Your numbers will differ from the example. Press `Enter` (or `Y`) to accept and start the Docker containers. This is right for most people.
+1. **Start**: check your time zone and press **Start setup**.
+2. **TVHeadend**: choose an admin password of at least 8 characters, and write it down, because Freetvarr doesn't keep a copy. Press **Secure and connect**, then **Save and next**.
+3. **Channels**: check the tuner and the transmitter your aerial points at, then press **Find channels**. The scan takes a few minutes. Press **Next** when it finishes.
+4. **Guide**: check your region and press **Set up guide**. Setup picks the listings for each channel. Check any that it isn't sure of, then press **Save and next**.
+5. **Folders**: press **Next** if the checks pass. If one fails, its message says what to do.
+6. **Plex**: check the libraries it found and press **Next**. If you don't use Plex, press **Next**, or **Skip Plex** if setup found one.
 
-Press `e` if the files must belong to a different user. On a NAS, for example, use the `PUID` and `PGID` of the user that owns your media share. The script opens its `.env` in a text editor (`vi`, unless you set `EDITOR`). In `vi`, press `i` to type, then `Esc`, then `:wq` and `Enter` to save and close the file. The script then starts the Docker containers.
+Press **Start watching** and you're done. If you run out of time, press **Finish later**. You can come back to any of this in Settings → SYSTEM → Setup.
 
-Press `n` to stop without starting anything. Edit the `.env` in the `freetvarr` folder, then run the script again. `Esc` cancels without starting anything.
+### If setup gets stuck
 
-Run the script again at any time. It keeps an existing `.env` and Docker Compose file, and it asks about file ownership until the Docker containers have started once. On a NAS, sign in over SSH first, and use `sudo` if your user cannot reach Docker.
+**It can't find the tuner.** Press **Enter the tuner's address** and type its IP address, which is in your router's list of devices. On a Mac or in WSL, fill in **This computer's address** as well. [Missing tuner](/guide/troubleshooting#missing-tuner) has more to try.
 
-:::
+**You don't know your transmitter.** Start with the one that setup suggests. If channels are missing afterwards, pick another and press **Scan again**. A scan only adds channels, so you won't lose any.
 
-The script is the quickest way. You can also install [by hand](#install-by-hand) or with a [NAS container app](#install-nas-container-app); both start the same services.
+**There's no guide for your region.** Setup has guides for Australia and New Zealand. Anywhere else, enter the web address of an [XMLTV guide](/guide/tvheadend-by-hand#_6-load-the-xmltv-guide) (a TV guide file) if you have one, or press **Skip** and add one later.
+
+**You don't have Plex yet but want it.** Finish setup first, then follow [No Plex yet?](/guide/plex#no-plex-yet).
+
+## 3. Record something
+
+Open the [TV guide](/guide/tv-guide), press a programme, and press **Record**. For the whole series, choose **Every episode** and press **Record series**.
+
+<!-- markdownlint-disable-next-line MD033 -->
+<BrowserFrame src="/record-demo.mp4" poster="/record-demo-poster.jpg" label="http://freetvarr.lan/#/guide" aria-label="Recording a programme from the TV guide: press the programme and press Record for one airing, then pick Every episode on another programme and press Record series" />
+
+A minute or so after the show ends, it's in your media library and in [Recordings](/guide/recordings). If something doesn't look right, Settings → SYSTEM → [Health](/guide/doctor) checks the whole setup and tells you what to fix.
+
+## 4. Save it as an app
+
+Add Freetvarr to the Home Screen of your phone or tablet, and it opens full screen like any other app.
+
+On an iPad or iPhone:
+
+1. Open Freetvarr's address in Safari.
+2. Tap the Share button.
+3. Tap **Add to Home Screen**, then **Add**.
+
+On Android, open the address in Chrome, tap the `⋮` menu, then tap **Add to Home screen**.
+
+<!-- markdownlint-disable-next-line MD033 -->
+<BrowserFrame bare src="/home-screen-demo.mp4" poster="/home-screen-demo-poster.jpg" ratio="1114 / 918" aria-label="An iPad and an iPhone, each with the Freetvarr icon on its Home Screen: a tap on each icon opens Freetvarr full screen on Home, in the phone layout and then the tablet layout" />
+
+From here, [Live TV](/guide/live-tv) shows you around the player, [TV apps](/guide/tv-apps) gets your channels onto the TV itself, and [Away from home](/guide/away-from-home) is for setting a recording while you're out.
+
+## Other ways to install
+
+These give you the same result as the script. Afterwards, carry on from [2. Run setup](#_2-run-setup).
 
 ### Install: by hand
-
-Use this instead of the script if you prefer to run each command yourself in a terminal, or if you want to check the Docker Compose file first.
 
 1. Create a folder and move into it:
 
@@ -71,21 +109,20 @@ Use this instead of the script if you prefer to run each command yourself in a t
    curl -fsSL https://github.com/furey/freetvarr/releases/latest/download/docker-compose.example.yml -o docker-compose.yml
    ```
 
-3. Optional: write a `.env` with `PUID` and `PGID` set to your user and group (`id -u` and `id -g`), one per line, for example:
+3. Create a file called `.env` with your user and group numbers, so your recordings belong to you. `id -u` and `id -g` print them:
 
    ```ini
    PUID=1000
    PGID=1000
    ```
 
-4. Start both Docker containers:
+4. Start the Docker containers:
 
    ```sh
    docker compose up -d
    ```
 
-   The first start downloads the Docker images, which takes a few minutes.
-5. In a browser, open `http://<host-ip>:3733` and proceed to [step 2](#_2-run-setup).
+5. Open `http://<address>:3733` in a browser, with the IP address of this computer in place of `<address>`.
 
 ::: details Check the downloads (optional)
 
@@ -106,133 +143,43 @@ GitHub also keeps a signed record of the files of each release. To check a file 
 
 ### Install: NAS container app
 
-Use this instead of the script if your NAS has no SSH access, or if you prefer to manage Freetvarr in the NAS container app.
+Use this if your NAS has no SSH, or if you like to manage everything in its container app.
 
 1. In the NAS file manager, create a folder such as `docker/freetvarr`.
-2. Create two subfolders in it: `config` (settings) and `data` (recordings and your media library).
-3. Optional: save a `.env` in the folder with your NAS user's `PUID` and `PGID`, one per line, for example `PUID=1026` and `PGID=100`.
-4. In the NAS container app, create a Compose project (some apps call it a stack) in the folder you made.
+2. Create two folders inside it: `config` for settings, and `data` for recordings and your media library. Some NAS units won't start the containers without them.
+3. Save a file called `.env` in the folder with your NAS user's numbers, for example `PUID=1026` and `PGID=100`.
+4. In the container app, create a Compose project (some apps call it a stack) in that folder.
 5. Upload [`docker-compose.example.yml`](https://github.com/furey/freetvarr/releases/latest/download/docker-compose.example.yml), or paste its content.
-6. Start the project. The NAS container app downloads the Docker images and starts the Docker containers.
-7. In a browser, open `http://<nas-ip>:3733` and proceed to [step 2](#_2-run-setup).
+6. Start the project.
+7. Open `http://<address>:3733` in a browser, with the IP address of the NAS in place of `<address>`.
 
 > [!NOTE]<br>
-> The author's NAS is a Synology. On Synology [DSM](https://www.synology.com/en-global/dsm) the file manager is File Station, and the container app is [Container Manager](https://www.synology.com/en-global/dsm/feature/container-manager) (**Project → Create**, then tick **Start the project once it is created**). The first DSM user is often `PUID=1026` and `PGID=100`. Docker is at `/usr/local/bin`, which is on the `PATH` only in an SSH login shell.
-
-## 2. Run setup
-
-The first visit to `http://<host-ip>:3733` in a browser opens setup. Setup fills in what it can find, and you check each value before it saves:
-
-<!-- markdownlint-disable-next-line MD033 -->
-<BrowserFrame src="/wizard-demo.mp4" poster="/wizard-demo-poster.jpg" label="http://freetvarr.lan/#/welcome" aria-label="A walkthrough of Freetvarr setup, from the time zone to the last step" />
-
-1. **Start**: confirm your time zone, then press **Start setup**. To see each component of the system first, press **How it works**; **Start setup** on its last step, or **Skip**, goes on to the TVHeadend step.
-2. **TVHeadend**: check the TVHeadend address. If Freetvarr installed TVHeadend for you, choose an admin username and a password of at least `8` characters. Press the eye button to check what you typed. Check the allowed networks (the address ranges the logins work from), then press **Secure and connect**. Freetvarr saves the logins in TVHeadend and connects to it. If you installed TVHeadend yourself, press **Use my own TVHeadend login instead**, enter the TVHeadend username and password you created for Freetvarr ([TVHeadend step 8](/guide/tvheadend-by-hand#_8-make-a-user-for-freetvarr)), and press **Save and next**.
-3. **Channels**: check the tuners and the transmitter your antenna points at, then press **Find channels**. The scan takes a few minutes, and **Next** is available when it finishes. If TVHeadend already has channels, press **Next** to keep them, or **Scan again** to add channels that are missing. A dialog asks you to confirm. The scan only adds channels; your favourites, live TV, and recordings stay as they are.
-
-   If setup finds no tuner, press **Enter the tuner's address**, enter the tuner's IP address (on Docker Desktop, OrbStack, or WSL, also enter **This computer's address**), and press **Use this address**.
-
-   In Australia, the scan also makes ABC, Seven, Nine, 10, and SBS your favourites (the HD channel of each where there is one), in that order, if you have no favourites yet. To change them, press **Channels** in the TV guide ([Favourites](/guide/tv-guide#favourites)).
-4. **Guide**: check the TV guide region, then press **Set up guide**. For any channel left without TV guide listings, setup pre-selects its best guess. Check each one, or choose **No guide**; to change a pick, click it and type part of a channel name or number. Then press **Save and next**. A +1 channel, such as `10 HD +1`, gets the listings of its main channel one hour later ([+1 channels](/guide/tvheadend-by-hand#_1-channels)). Outside Australia and New Zealand, enter an [XMLTV](https://wiki.xmltv.org/) guide address (the web address of a TV guide file) if you have one ([XMLTV guide](/guide/tvheadend-by-hand#_6-load-the-xmltv-guide)), or press **Skip**.
-5. **Folders**: Freetvarr checks the recordings folder (where TVHeadend saves recordings) and the TV folder of your media library. If the checks pass, press **Next**. If a check fails, do what its message says, or press **Change folders**.
-6. **Plex**: optional. Freetvarr looks for Plex and its access token. If Freetvarr connects to Plex, check the Plex library for TV episodes, movies, and one-off recordings (**TV library**, **Movies library**, and **One-off library**), press **Create libraries** if Plex has no library for your recordings yet, then press **Next**. **Skip Plex** leaves Plex out. To enter the Plex address and token yourself, press **Connect Plex by hand** ([Plex](/guide/plex)).
-
-The last step lists what setup saved (**You’re set**, or **Nearly there** when something is missing). When channels or the TV guide are missing, the list says so and links back to that step. **RECORDINGS SAVE TO** lists the folder for TV episodes, movies, and one-offs, with the Plex library for each when you chose one. With no movies folder, movies save to the one-off folder. The note under the list says how often Freetvarr imports new recordings, and says so when **Import every recording** is off. Press **Start watching** to finish and open [Home](/guide/home) (**Open Freetvarr** when something is still missing).
-
-Press **Finish later**, confirm, and Settings opens. It keeps what you saved so far. To check or change any part later, open Settings → SYSTEM → Setup ([Settings](/guide/settings#system)).
-
-## 3. Record something
-
-In Freetvarr, open the [TV guide](/guide/tv-guide), press a programme, and press **Record** for one airing. Pick **Every episode** and press **Record series** for every episode. About a minute after a recording finishes, Freetvarr imports it into your library (it [hardlinks or copies](/guide/series#import-not-download) the file into the folders of your media library). Freetvarr also checks for finished recordings every `30` minutes (change it in Settings → SYSTEM → Schedule) ([Series rules](/guide/series)). Your recordings appear in [Recordings](/guide/recordings). To check the whole setup, open Settings → SYSTEM → [Health](/guide/doctor).
-
-<!-- markdownlint-disable-next-line MD033 -->
-<BrowserFrame src="/record-demo.mp4" poster="/record-demo-poster.jpg" label="http://freetvarr.lan/#/guide" aria-label="Recording a programme from the TV guide: press the programme and press Record for one airing, then pick Every episode on another programme and press Record series" />
-
-## 4. Save it as an app
-
-On a tablet or phone, add Freetvarr to the Home Screen. Freetvarr then opens full screen from its own icon, like an app.
-
-<!-- markdownlint-disable-next-line MD033 -->
-<BrowserFrame bare src="/home-screen-demo.mp4" poster="/home-screen-demo-poster.jpg" ratio="1114 / 918" aria-label="An iPad and an iPhone, each with the Freetvarr icon on its Home Screen: a tap on each icon opens Freetvarr full screen on Home, in the phone layout and then the tablet layout" />
-
-On an iPad or iPhone:
-
-1. Open `http://<host-ip>:3733` in Safari.
-2. Tap the Share button.
-3. Tap **Add to Home Screen**, then **Add**.
-
-On Android, open the address in Chrome, tap the `⋮` menu, then tap **Add to Home screen**.
-
-In the Home Screen app, pull down from the top of a page to refresh it ([Pull to refresh](/guide/syncs#pull-to-refresh)).
-
-## Configure
-
-Every value in Freetvarr's `.env` is optional. These are the defaults:
-
-```ini
-PUID=1000
-PGID=1000
-CONFIG_PATH=./config
-DATA_PATH=./data
-FREETVARR_PORT=3733
-```
-
-Set `PUID` and `PGID` to your own user (`id -u` and `id -g`). After a change, restart the Docker containers with the new values. In a terminal in the `freetvarr` folder, run:
-
-```sh
-docker compose up -d
-```
-
-[Configuration](/guide/configuration) covers every variable, the folders under `DATA_PATH`, and the two recordings paths.
+> My NAS is a Synology. There, the file manager is File Station and the container app is [Container Manager](https://www.synology.com/en-global/dsm/feature/container-manager) (**Project → Create**). The first user is often `PUID=1026` and `PGID=100`.
 
 ## An existing TVHeadend
 
-If TVHeadend already runs on another host or in another compose project:
+You can keep a TVHeadend that already runs on another computer or in another Docker project. (For a Fetch Mighty with Freetvbox, follow [Freetvbox](/guide/freetvbox) instead.)
 
-1. Delete the `tvheadend` service from your `docker-compose.yml`.
+Use the [by-hand install](#install-by-hand), and change `docker-compose.yml` before you start it:
+
+1. Delete the `tvheadend` service.
 2. Remove `tvheadend` from the `depends_on` of `freetvarr`.
-3. Mount the folder TVHeadend records into (a NAS share, for example) into the Freetvarr Docker container. Add a line like this to the `volumes` of the `freetvarr` service:
+3. Add the folder that TVHeadend records into to the `volumes` of the `freetvarr` service:
 
    ```yaml
    - /path/to/tvheadend/recordings:/data/recordings
    ```
 
 4. Run `docker compose up -d`.
-5. In the **TVHeadend** step of setup, enter `http://<tvheadend-host>:9981` and the TVHeadend username and password you created for Freetvarr ([TVHeadend step 8](/guide/tvheadend-by-hand#_8-make-a-user-for-freetvarr)).
-6. On the **Folders** step of setup, press **Change folders**.
-7. Set **Recordings folder, as Freetvarr sees it** to the path of the folder inside the Freetvarr Docker container.
-8. Set **Recordings folder, as TVHeadend sees it** to the path TVHeadend writes to, then press **Test** beside it to compare it with TVHeadend.
+5. In TVHeadend, [make a user for Freetvarr](/guide/tvheadend-by-hand#_8-make-a-user-for-freetvarr). Its allowed networks must include the address of the computer that runs Freetvarr.
+6. In the **TVHeadend** step of setup, enter `http://<tvheadend-address>:9981` and that username and password.
+7. In the **Folders** step, press **Change folders**.
+8. Set **Recordings folder, as Freetvarr sees it** to `/data/recordings`.
+9. Set **Recordings folder, as TVHeadend sees it** to the path that TVHeadend writes to, then press **Test**.
 
-The Freetvarr host's address must fall inside the allowed networks of the TVHeadend user. See [The two recordings paths](/guide/configuration#the-two-recordings-paths).
+> [!NOTE]<br>
+> With a separate recordings folder like this, each import makes a full copy, so a recording takes up twice the space until TVHeadend's copy is deleted. [One shared mount](/guide/configuration#one-shared-mount) avoids that.
 
-## On a NAS
+## Settings and updates
 
-- Sign in over SSH before you run the install script or `docker compose`, so Docker is on the `PATH`.
-- Create the `config` and `data` folders before the first start. Some NAS Docker builds refuse to mount a folder that does not exist. The install script creates them (with a container app, create them in the NAS file manager).
-- Set `PUID` and `PGID` in the `.env` to your NAS user's values from `id`.
-- Use a network tuner. Most NAS operating systems have no USB DVB drivers ([Hardware requirements](/guide/hardware-requirements)).
-
-## Updating
-
-In a terminal in the `freetvarr` folder, download the new Docker images, then restart the Docker containers:
-
-```sh
-docker compose pull
-docker compose up -d
-```
-
-A Freetvarr browser tab left open during the update offers a card with **Reload** to load the new version.
-
-To back up first, go back to an older version, or see what changes in each release, read [Updating Freetvarr](/guide/updating).
-
-## Where next
-
-- [Home and search](/guide/home): what to watch now, and how to find a show.
-- [Player](/guide/player): live TV and recordings, Start over, the Miniplayer, and Multiview.
-- [TV guide](/guide/tv-guide): schedule recordings from the browser.
-- [Series rules and folders](/guide/series): assign series folders and sync recordings into your library.
-- [Updating Freetvarr](/guide/updating): update, back up, and go back to an older version.
-- [Configuration](/guide/configuration): the full `.env` reference.
-- [Sign-in](/guide/sign-in): ask for a household password.
-- [Away from home](/guide/away-from-home): reach Freetvarr from your phone, for example over Tailscale.
-- [Troubleshooting](/guide/troubleshooting): if the TVHeadend connection, an import, or Plex does not work.
+Everything you'd normally change is in Freetvarr's own Settings. For ports, folder locations and the rest of the `.env` file, see [Configuration](/guide/configuration). When a new version comes out, [Updating Freetvarr](/guide/updating) has the commands.

@@ -11,7 +11,8 @@ import { useMediaQuery, useFlash } from '/shared/composables.js'
 import { PHONE_LAYOUT_QUERY } from '/shared/constants.js'
 import { makeStatus } from '/shared/path-check.js'
 import { episodeRecordingFor, stopOutcomeFor } from '/shared/recording-helpers.js'
-import { refreshAfterRecordingChange } from '/shared/recording-now.js'
+import { FREETVBOX_REMOVE_AFTER_IMPORT_TEXT } from '/freetvbox-text.js'
+import { onFreetvbox, refreshAfterRecordingChange } from '/shared/recording-now.js'
 import { storedChoice } from '/shared/storage.js'
 import { loadSyncStatus, ensureSyncPolling } from '/shared/sync-status.js'
 import { fmtClockTz, fmtRelativeDay, tsOfMs } from '/shared/time.js'
@@ -274,8 +275,11 @@ export const SeriesView = {
               </div>
             </div>
             <div class="settings-row" data-setting="remove-after-import">
-              <toggle-switch v-model="newDeleteAfter" class="settings-toggle">
-                <span class="settings-row-title">Remove from TVHeadend after import</span>
+              <toggle-switch :model-value="newDeleteAfter && !onFreetvbox" @update:model-value="newDeleteAfter = $event" class="settings-toggle" :disabled="onFreetvbox">
+                <span class="settings-toggle-text">
+                  <span class="settings-row-title">Remove from TVHeadend after import</span>
+                  <span v-if="onFreetvbox" class="settings-row-meta">{{ FREETVBOX_REMOVE_AFTER_IMPORT_TEXT }}</span>
+                </span>
               </toggle-switch>
             </div>
             <div class="settings-row settings-row-actions">
@@ -650,7 +654,7 @@ export const SeriesView = {
       statusLabel, noMatchText, clearFilters, SERIES_SORTS, SERIES_STATUSES, sentenceCase,
       tvhShows, folders, mediaRoot, mediaRootPrefix, adRemovalEnabled, importUnmatched, FOLDER_HINT,
       assigning, assignDest, assignPath, assignStatusText, assignStatusKind, openAssign, closeAssign, assignFolder,
-      newPattern, newFolder, newTemplate, newDeleteAfter, newAdRemoval,
+      newPattern, newFolder, newTemplate, newDeleteAfter, onFreetvbox, FREETVBOX_REMOVE_AFTER_IMPORT_TEXT, newAdRemoval,
       suggestion, suggestionIsNew, adding, loadingShows, syncingId,
       channelsOf, nextAiringLabel, edit, isEditing, isEditingTitleMatch, toggleEdit, onSaved, onDeleted, pauseSeries,
       cancelling, openCancelSeries, closeCancelSeries, cancelSeries, savingVariant, setTitleVariant,

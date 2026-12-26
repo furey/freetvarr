@@ -191,3 +191,15 @@ test('a failed new-day load serves the previous guide as stale and waits before 
   assert.equal((await cache.get(DAY)).startMs, DAY)
   assert.equal(loads, 3)
 })
+
+test('renew: with no saved copy, a read waits for the load, however long it takes', async () => {
+  const first = deferred()
+  const cache = createGuideCache({ load: () => first.promise, staleRetryMs: 60_000, renewWaitMs: 5 })
+  cache.renew(0)
+  let answered = false
+  const read = cache.get(0).then((guide) => { answered = true; return guide })
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  assert.equal(answered, false)
+  first.resolve({ startMs: 0, version: 1, expiresAt: Infinity })
+  assert.equal((await read).version, 1)
+})

@@ -27,6 +27,7 @@ const options = (overrides = {}) => ({
   refreshPlex: async () => ({ triggered: true }),
   isSyncRunning: () => false,
   isRecordingBusy: () => false,
+  arrSettingsOf: async () => ({ sonarr: { url: 'http://nas:8989', apiKey: null } }),
   ...overrides,
 })
 
@@ -296,6 +297,16 @@ test('renameShowFolder: refuses a folder that Sonarr downloads into, so Sonarr k
   await assert.rejects(renameShowFolder(options({ to: NEW_FOLDER })), { code: 'managed' })
   assert.deepEqual(await folderNames(), ['Big Brother'])
   assert.equal((await db('shows').where({ id: showId }).first()).dest_folder, 'Big Brother')
+})
+
+test('renameShowFolder: a link to Sonarr with no saved address allows the rename, and the plan names Sonarr', async () => {
+  await db('library_items').update({ manager: 'sonarr' })
+  const unset = { arrSettingsOf: async () => ({ sonarr: { url: null, apiKey: null }, radarr: { url: 'http://nas:7878', apiKey: null } }) }
+  const plan = await planFolderFix(options({ identityFor: async () => AU_MATCH, ...unset }))
+  assert.equal(plan.state, 'ready')
+  assert.equal(plan.unsetManager, 'Sonarr')
+  assert.equal((await renameShowFolder(options({ to: NEW_FOLDER, ...unset }))).moved, true)
+  assert.equal((await db('library_items').first()).manager, 'sonarr')
 })
 
 test('renameShowFolder: every series that saves to the folder follows the rename', async () => {

@@ -5,12 +5,31 @@ import { deleteSetting, getSetting, setSetting } from './db.js'
 import { authorizationFor, createChallengeCache } from './http-auth.js'
 import { keepsStoppedRecording, recordedMsOf } from './web/stop-recording.js'
 import { isHdChannelName } from './web/simulcast.js'
+import { airingOf, isShiftedFrom, isShownUnderSameId, programmeIn } from './web/programme-match.js'
 import { TVHEADEND_UNCONFIGURED_CODE } from './tvheadend-unconfigured.js'
 import { cleanGuideText } from './consumer-advice.js'
-import { anchorAutorecTitle, anchoredTitlesOf, autorecMatchFieldsOf, literalTitleOf } from './autorec-match.js'
+import { anchorAutorecTitle, anchoredTitlesOf, autorecMatchFieldsOf, autorecMayMatch, literalTitleOf, matchingAutorecOf } from './autorec-match.js'
 import { earlierAiringOfEntry } from './repeat-match.js'
 import { sameOrigin } from './url-binding.js'
 import { sourceImageTypeOf } from './raster-type.js'
+import { FREETVBOX_DELETE_TEXT } from './web/freetvbox-text.js'
+import {
+  boxInputsOf,
+  boxServicesOf,
+  boxSubscriptionsOf,
+  freetvboxViewOf,
+  FREETVBOX_UNAVAILABLE,
+  BOX_STATES,
+  freetvboxStateOf,
+  isFreetvbox,
+  isKnownFreetvboxAt,
+  peekFreetvbox,
+  readBoxServices,
+  readBoxTuners,
+  readFreetvbox,
+  reviewSavedFreetvbox,
+} from './freetvbox.js'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export class TvheadendError extends Error {
   constructor(message, { stage, status, code } = {}) {
@@ -24,10 +43,11 @@ export class TvheadendError extends Error {
 
 export const testConnection = async ({ url, username, password, persist = true } = {}) => {
   const conn = await resolveConnection({ url, username, password })
-  const info = await apiGet('serverinfo', {}, conn)
-  const [channels, inputs] = await Promise.all([
+  const [info, box] = await Promise.all([apiGet('serverinfo', {}, conn), readFreetvbox(conn, { fresh: true })])
+  const [channels, inputs, services] = await Promise.all([
     listChannels(conn),
     listInputs(conn).catch(() => []),
+    listServiceMuxes(conn).catch(() => new Map()),
   ])
   const dropsPassword = persist && url !== undefined && !conn.password && Boolean(await getSetting('tvh_password'))
   if (persist) {
@@ -42,7 +62,8 @@ export const testConnection = async ({ url, username, password, persist = true }
     version: info?.sw_version || '',
     apiVersion: info?.api_version ?? null,
     channels: channels.length,
-    tuners: inputs.filter(isAerialInput).length,
+    tuners: inputs.filter(isAerialInput).length + boxTunerPoolOf(services),
+    ...(box.box && { freetvbox: freetvboxViewOf(box) }),
   }
 }
 
@@ -52,7 +73,7 @@ export const getServerVersion = async (conn) => {
 }
 
 export const detectServers = async ({ hintAddresses = [], env = process.env } = {}) => {
-  const envUrl = (env.TVH_URL || '').trim().replace(/\/+$/, '')
+  const envUrl = stripTrailingSlashes((env.TVH_URL || '').trim())
   if (envUrl) {
     return { ok: true, source: 'env', candidates: [{ url: envUrl, version: '', needsAuth: false, loopback: false }] }
   }
@@ -109,13 +130,19 @@ export const listChannels = async (conn) => {
       offAir: isOffAir({ serviceIds: c.services || [], services }),
       radio: isRadioChannel({ serviceIds: c.services || [], services }),
       iptv: isIptvChannel({ serviceIds: c.services || [], services }),
+      boxTuner: isBoxTunerChannel({ serviceIds: c.services || [], services }),
     }))
 }
 
 export const isIptvChannel = ({ serviceIds = [], services = new Map() }) =>
   services.get(serviceIds[0])?.iptv === true
 
+export const isBoxTunerChannel = ({ serviceIds = [], services = new Map() }) =>
+  services.get(serviceIds[0])?.boxTuner === true
+
 export const isRadioChannel = ({ serviceIds = [], services = new Map() }) => {
+  const flagged = boxFlaggedServices({ serviceIds, services })
+  if (flagged.length) return flagged.every((service) => service.radio)
   const types = serviceIds.map((id) => services.get(id)).filter(Boolean).map((service) => service.serviceType)
   return types.length > 0 && types.every((type) => RADIO_SERVICE_TYPES.has(type))
 }
@@ -126,6 +153,8 @@ const HD_SERVICE_TYPES = new Set([0x11, 0x19, 0x1f])
 const SD_SERVICE_TYPES = new Set([0x01, 0x16])
 
 export const isHdChannel = ({ name = '', serviceIds = [], services = new Map() }) => {
+  const flagged = boxFlaggedServices({ serviceIds, services }).filter((service) => service.enabled !== false)
+  if (flagged.length) return flagged.some((service) => service.hd)
   const types = serviceIds
     .map((id) => services.get(id))
     .filter((service) => service && service.enabled !== false)
@@ -134,6 +163,10 @@ export const isHdChannel = ({ name = '', serviceIds = [], services = new Map() }
   if (types.some((type) => SD_SERVICE_TYPES.has(type))) return false
   return isHdChannelName(name)
 }
+
+const boxFlaggedServices = ({ serviceIds, services }) => serviceIds
+  .map((id) => services.get(id))
+  .filter((service) => service?.boxTuner && typeof service.hd === 'boolean')
 
 export const isOffAir = ({ serviceIds = [], services }) =>
   serviceIds.length > 0 && serviceIds.every((id) => services.get(id)?.enabled === false)
@@ -165,12 +198,6 @@ export const listEvents = async ({ startMs, endMs, conn } = {}) => {
     if (pages.some((page) => collectPage(page.entries))) return events
   }
   return events
-}
-
-export const getEvent = async ({ eventId, conn } = {}) => {
-  const body = await apiGet('epg/events/load', { eventId }, conn)
-  const raw = body?.entries?.[0]
-  return raw ? normaliseEvent(raw) : null
 }
 
 export const listUpcoming = async (conn) => {
@@ -260,27 +287,42 @@ export const listAutorecs = async (conn) => {
 const isTitleEditable = (autorec) =>
   autorec.comment === CREATOR_TAG && !autorec.fulltext && !autorec.mergetext && Boolean(anchoredTitlesOf(autorec.title))
 
-export const scheduleRecording = async ({ programId, leadTime, lagTime, addToLibrary = true } = {}) => {
+export const scheduleRecording = async ({
+  programId,
+  channelId = null,
+  shown = null,
+  guideProgrammes = [],
+  leadTime,
+  lagTime,
+  addToLibrary = true,
+  skippedUuid = null,
+  earlierReading = null,
+  nowMs = Date.now(),
+} = {}) => {
   const conn = await resolveConnection()
-  const comment = addToLibrary ? LIBRARY_TAGS.include : LIBRARY_TAGS.exclude
-  const existing = (await listUpcoming(conn)).filter((e) => String(e.programId) === String(programId))
-  const scheduled = existing.find((e) => e.enabled)
-  const skipped = existing.find((e) => !e.enabled)
+  const entries = await listUpcoming(conn)
+  const existing = enabledFirstEntryOf({ programId, shown, entries }) ?? entries.find((listed) => listed.uuid === skippedUuid)
+  const configUuid = existing ? null : await defaultDvrConfig(conn)
+  const { entry, eventId, current, events } = existing
+    ? { entry: existing }
+    : await recordTargetOf({ programId, channelId, shown, entries, guideProgrammes, earlierReading, conn, nowMs })
   const padding = paddingFieldsOf({ leadTime, lagTime })
-  if (scheduled) {
-    const paddingSaved = Object.keys(padding).length === 0 || await savePadding({ uuid: scheduled.uuid, padding, conn })
-    return { ok: true, uuid: scheduled.uuid, programId, ...(paddingSaved ? {} : { paddingSaved: false }) }
+  if (entry?.enabled) {
+    const paddingSaved = Object.keys(padding).length === 0 || await savePadding({ uuid: entry.uuid, padding, conn })
+    return { ok: true, uuid: entry.uuid, programId, ...(paddingSaved ? {} : { paddingSaved: false }) }
   }
-  if (skipped) {
-    await apiPost('idnode/save', { node: JSON.stringify({ uuid: skipped.uuid, enabled: true, ...padding }) }, conn)
-    return { ok: true, uuid: skipped.uuid, programId }
+  if (entry) {
+    await apiPost('idnode/save', { node: JSON.stringify({ uuid: entry.uuid, enabled: true, ...padding }) }, conn)
+    await forgetCancelledEntries([entry.uuid])
+    return { ok: true, uuid: entry.uuid, programId }
   }
   const body = await apiPost('dvr/entry/create_by_event', {
-    event_id: programId,
-    config_uuid: await defaultDvrConfig(conn),
-    comment,
+    event_id: eventId,
+    config_uuid: configUuid,
+    comment: addToLibrary ? LIBRARY_TAGS.include : LIBRARY_TAGS.exclude,
   }, conn)
-  const uuid = Array.isArray(body?.uuid) ? body.uuid[0] : body?.uuid
+  const uuid = (Array.isArray(body?.uuid) ? body.uuid[0] : body?.uuid)
+    || await bookedUuidOf({ eventId, shown: current ? airingOf(current) : shown, events, conn })
   if (!uuid) {
     throw new TvheadendError('TVHeadend did not return a recording uuid.', { stage: 'record', code: 'no-uuid' })
   }
@@ -291,6 +333,90 @@ export const scheduleRecording = async ({ programId, leadTime, lagTime, addToLib
   })
   return { ok: true, uuid, programId, ...(paddingSaved ? {} : { paddingSaved: false }) }
 }
+
+const bookedUuidOf = async ({ eventId, shown, events, conn }) => {
+  const items = (await listUpcoming(conn).catch(() => [])).filter((entry) => entry.enabled)
+  return programmeIn({ programId: eventId, shown, items, channelProgrammes: events })?.uuid
+}
+
+const recordTargetOf = async ({ channelId, shown, earlierReading, conn, ...request }) => {
+  const targetIn = (reading) => recordTargetIn({ ...request, shown, reading, conn })
+  if (earlierReading) {
+    const target = await targetIn(earlierReading)
+    if (target.entry || !earlierReading.isRead) return target
+  }
+  const listedChannelId = shown?.channelId ?? channelId
+  return targetIn(listedChannelId == null ? UNREAD_CHANNEL : await readChannelEvents({ channelId: listedChannelId, conn }))
+}
+
+const recordTargetIn = async ({ programId, shown, entries, guideProgrammes, reading, conn, nowMs }) => {
+  const { isRead, events, error } = reading
+  if (!isRead) {
+    if (await needsBoxWay(conn)) throw error ?? programmeMovedError()
+    return { entry: enabledFirstEntryOf({ programId, entries }), eventId: programId, events }
+  }
+  const current = currentProgrammeOf({ programId, shown, events, guideProgrammes, nowMs })
+  if (!current) throw programmeMovedError()
+  const eventId = current.program_id
+  const entry = enabledFirstEntryOf({ programId: eventId, entries })
+    ?? enabledFirstEntryOf({ shown: airingOf(current), entries, channelProgrammes: events })
+  return { entry, eventId, current, events }
+}
+
+const programmeMovedError = () => new TvheadendError(PROGRAMME_MOVED_TEXT, { stage: 'record', code: PROGRAMME_MOVED_CODE })
+
+const currentProgrammeOf = ({ programId, shown, events, guideProgrammes, nowMs }) => {
+  const sameId = events.find((event) => String(event.program_id) === String(programId))
+  if (sameId && (!shown || isShownUnderSameId({ shown, item: sameId }))) return sameId
+  return shown && programmeIn({
+    shown,
+    items: events.filter((event) => event.end > nowMs),
+    channelProgrammes: [...events, ...guideProgrammes],
+  })
+}
+
+const enabledFirstEntryOf = ({ programId, shown, entries, channelProgrammes }) =>
+  programmeIn({ programId, shown, items: entries.filter((entry) => entry.enabled), channelProgrammes })
+  ?? programmeIn({ programId, shown, items: entries.filter((entry) => !entry.enabled), channelProgrammes })
+
+const entryOfShown = async ({ programId, shown, entries, guideProgrammes, conn }) => {
+  const entry = programmeIn({ programId, shown, items: entries })
+  if (entry || !shown || !entries.some((item) => isShiftedFrom({ shown, item }))) return { entry, reading: null }
+  const reading = await readChannelEvents({ channelId: shown.channelId, conn })
+  const channelProgrammes = [...reading.events, ...guideProgrammes]
+  return { entry: reading.isRead ? programmeIn({ shown, items: entries, channelProgrammes }) : null, reading }
+}
+
+const readChannelEvents = async ({ channelId, conn }) => {
+  try {
+    const signal = await needsBoxWay(conn) ? undefined : AbortSignal.timeout(CHANNEL_READ_LIMIT_MS)
+    const body = await apiGet('epg/events/grid', { channel: channelId, limit: EVENT_PAGE_SIZE, sort: 'start', dir: 'ASC' }, conn, { signal })
+    if (!Array.isArray(body?.entries)) {
+      return { ...UNREAD_CHANNEL, error: new TvheadendError('TVHeadend did not return the guide of this channel.', { stage: 'record', code: 'no-guide' }) }
+    }
+    return { isRead: true, events: body.entries.map(normaliseEvent) }
+  } catch (err) {
+    console.warn(`[record] could not read the guide of channel ${channelId}: ${err.message}`)
+    return { ...UNREAD_CHANNEL, error: err }
+  }
+}
+
+const UNREAD_CHANNEL = { isRead: false, events: [] }
+
+export const boxStateOf = (conn) => freetvboxStateOf({ conn, readVersion: readServerVersion })
+
+export const isOnFreetvbox = async (conn) => (await boxStateOf(conn || (await resolveConnection()))) === BOX_STATES.box
+
+export const isKnownFreetvbox = async (conn) =>
+  isKnownFreetvboxAt({ conn: conn || (await resolveConnection()), readVersion: readServerVersion })
+
+export const reviewSavedConnection = async (conn) =>
+  reviewSavedFreetvbox({ conn: conn || (await resolveConnection()), readVersion: readServerVersion })
+
+const readServerVersion = async (conn) =>
+  (await apiGet('serverinfo', {}, conn, { signal: AbortSignal.timeout(SERVER_VERSION_LIMIT_MS) }))?.sw_version
+
+const needsBoxWay = async (conn) => (await boxStateOf(conn)) !== BOX_STATES.plain
 
 const paddingFieldsOf = ({ leadTime, lagTime }) => ({
   ...(leadTime != null ? { start_extra: leadTime } : {}),
@@ -303,28 +429,31 @@ const savePadding = ({ uuid, padding, conn }) => apiPost('idnode/save', { node: 
     return false
   })
 
-export const cancelRecording = async ({ programId, nowMs = Date.now() } = {}) => {
+export const cancelRecording = async ({ programId, shown = null, guideProgrammes = [], nowMs = Date.now() } = {}) => {
   const conn = await resolveConnection()
-  const entry = (await listUpcoming(conn))
-    .find((e) => e.enabled && String(e.programId) === String(programId))
+  const entries = (await listUpcoming(conn)).filter((e) => e.enabled)
+  const { entry } = await entryOfShown({ programId, shown, entries, guideProgrammes, conn })
   if (!entry) {
-    throw new TvheadendError('No scheduled recording for that programme.', { stage: 'cancel', code: 'not-found' })
+    throw new TvheadendError('TVHeadend has no scheduled recording for this programme. Reload the TV guide and try again.', { stage: 'cancel', code: 'not-found' })
   }
-  const action = cancelAction(entry)
-  if (action === 'stop') return { ok: true, programId, ...(await stopRecordingEntry({ entry, nowMs, conn })) }
+  const isBoxWay = await needsBoxWay(conn)
+  const action = isBoxWay && isRunning(entry) ? 'stop' : cancelAction(entry)
+  if (action === 'stop') return { ok: true, programId, ...(await stopRecordingEntry({ entry, nowMs, conn, isBoxWay })) }
   if (action === 'skip') {
     await apiPost('idnode/save', { node: JSON.stringify({ uuid: entry.uuid, enabled: false }) }, conn)
     return { ok: true, uuid: entry.uuid, programId, skippedEntry: entry }
   }
-  await apiPost('dvr/entry/cancel', { uuid: entry.uuid }, conn)
-  await apiPost('dvr/entry/remove', { uuid: entry.uuid }, conn).catch(() => null)
+  if (isBoxWay) return { ok: true, programId, ...(await cancelScheduledOnBox({ entry, shown, nowMs, conn })) }
+  await apiPost('dvr/entry/cancel', { uuid: entry.uuid }, conn, { isChecked: true })
+  await apiPost('dvr/entry/remove', { uuid: entry.uuid }, conn, { isChecked: true }).catch(() => null)
   return { ok: true, uuid: entry.uuid, programId }
 }
 
-export const findSkippedEntry = async (programId) => {
-  const upcoming = await listUpcoming(await resolveConnection())
-  const entry = upcoming.find((e) => !e.enabled && String(e.programId) === String(programId)) || null
-  return { entry, upcoming }
+export const findSkippedEntry = async ({ programId, shown = null, guideProgrammes = [] }) => {
+  const conn = await resolveConnection()
+  const upcoming = await listUpcoming(conn)
+  const { entry, reading } = await entryOfShown({ programId, shown, entries: upcoming.filter((e) => !e.enabled), guideProgrammes, conn })
+  return { entry, upcoming, reading }
 }
 
 export const skipScheduledEntry = async ({ uuid, conn } = {}) => {
@@ -333,15 +462,72 @@ export const skipScheduledEntry = async ({ uuid, conn } = {}) => {
   return { ok: true, uuid }
 }
 
-export const stopRecordingEntry = async ({ entry, nowMs = Date.now(), conn }) => {
+export const stopRecordingEntry = async ({ entry, nowMs = Date.now(), conn, isBoxWay = null }) => {
   const recordedMs = recordedMsOf({ recordingSince: entry.recordingSince, nowMs })
-  const kept = keepsStoppedRecording(recordedMs)
+  const kept = (isBoxWay ?? await needsBoxWay(conn)) || keepsStoppedRecording(recordedMs)
   await apiPost('dvr/entry/stop', { uuid: entry.uuid }, conn)
   if (kept) return { uuid: entry.uuid, kept, recordedMs }
-  if (entry.autorecId) await removeKeepingHistory({ uuid: entry.uuid, rerecords: [], conn })
-  else await apiPost('dvr/entry/remove', { uuid: entry.uuid }, conn).catch(() => null)
+  if (entry.autorecId) await removeKeepingHistory({ uuid: entry.uuid, rerecords: [], conn, isChecked: true })
+  else await apiPost('dvr/entry/remove', { uuid: entry.uuid }, conn, { isChecked: true }).catch(() => null)
   return { uuid: entry.uuid, kept, recordedMs }
 }
+
+const cancelScheduledOnBox = async ({ entry, shown, nowMs, conn }) => {
+  const { uuid } = entry
+  const refusal = await skipScheduledEntry({ uuid, conn }).then(() => null, (err) => err)
+  const autorecs = await listAutorecs(conn).catch(() => null)
+  const upcoming = await listUpcoming(conn).catch(() => null)
+  const left = upcoming?.find((e) => e.uuid === uuid)
+  if (!left) {
+    if (refusal) throw refusal
+    return { uuid }
+  }
+  if (left.enabled) {
+    throw isRunning(left)
+      ? new TvheadendError(STARTED_TEXT, { stage: 'cancel', code: 'started' })
+      : refusal ?? new TvheadendError('TVHeadend did not cancel the recording.', { stage: 'cancel', code: 'still-on' })
+  }
+  if (isRunning(left)) return { uuid, kept: true, recordedMs: recordedMsOf({ recordingSince: left.recordingSince, nowMs }) }
+  const titles = [left.name, entry.name, shown?.title]
+  const mayBeBookedAgain = Boolean(left.autorecId) || !autorecs
+    || autorecs.some((autorec) => autorecMayMatch({ autorec, titles, channelId: left.channelId }))
+  const isDeleted = !mayBeBookedAgain && await apiPost('idnode/delete', { uuid }, conn, { isChecked: true }).then(() => true, (err) => {
+    console.warn(`[record] ${uuid} is off, but was not deleted: ${err.message}`)
+    return false
+  })
+  if (!isDeleted) await rememberCancelledEntry({ uuid, endMs: left.endDate, nowMs })
+  return { uuid }
+}
+
+const cancelledEntries = async () => {
+  try {
+    const entries = JSON.parse(await getSetting(CANCELLED_ENTRIES_SETTING) || '[]')
+    return Array.isArray(entries) ? entries : []
+  } catch {
+    return []
+  }
+}
+
+const rememberCancelledEntry = async ({ uuid, endMs, nowMs }) => {
+  const others = (await cancelledEntries()).filter((entry) => entry.uuid !== uuid && entry.keepUntil > nowMs)
+  await setSetting(CANCELLED_ENTRIES_SETTING, JSON.stringify([...others, { uuid, keepUntil: endMs + CANCELLED_ENTRY_KEEP_MS }]))
+}
+
+const forgetCancelledEntries = async (uuids) => {
+  const entries = await cancelledEntries()
+  const others = entries.filter((entry) => !uuids.includes(entry.uuid))
+  if (others.length < entries.length) await setSetting(CANCELLED_ENTRIES_SETTING, JSON.stringify(others))
+}
+
+const cancelledUuids = async () => new Set((await cancelledEntries()).map((entry) => entry.uuid))
+
+const hasMatchingRule = ({ entry, autorecs }) => Boolean(entry.autorecId) || Boolean(matchingAutorecOf({
+  autorecs,
+  programme: { title: entry.name, episode_title: entry.episodeTitle, synopsis: entry.description, start: entry.startDate, end: entry.endDate },
+  channelId: entry.channelId,
+}))
+
+const isRunning = ({ schedStatus }) => String(schedStatus || '').startsWith('recording')
 
 export const cancelAction = ({ schedStatus, autorecId }) => {
   if (schedStatus === 'recording') return 'stop'
@@ -390,7 +576,7 @@ export const disableSeriesTag = async ({ seriesLinkId, stopRecordingNow = false,
   const recordingNow = stopRecordingNow
     ? (await listUpcoming(conn)).filter((e) => e.autorecId === autorec.id && e.schedStatus === 'recording')
     : []
-  await apiPost('idnode/delete', { uuid: autorec.id }, conn)
+  await apiPost('idnode/delete', { uuid: autorec.id }, conn, { isChecked: true })
   const stopped = []
   const stopFailed = []
   for (const entry of recordingNow) {
@@ -478,6 +664,7 @@ export const removeRecordings = async ({ recordingIds, mayRemove = async () => t
     throw new TvheadendError('No recordingIds provided.', { stage: 'remove', code: 'no-ids' })
   }
   const conn = await resolveConnection()
+  await assertPlainFor({ conn, stage: 'remove' })
   const [finished, upcoming] = await Promise.all([listFinished(conn), listUpcoming(conn)])
   const known = new Set(finished.map((e) => e.uuid))
   const removed = []
@@ -514,11 +701,13 @@ export const removeRecordings = async ({ recordingIds, mayRemove = async () => t
 
 export const getState = async () => {
   const conn = await resolveConnection()
-  const [upcoming, autorecs, inputs, tuners] = await Promise.all([
+  const [cancelled, upcoming, autorecs, inputs, tuners, services] = await Promise.all([
+    cancelledUuids(),
     listUpcoming(conn),
     listAutorecs(conn),
     listInputs(conn).catch(() => []),
     countTuners(conn).catch(() => null),
+    listServiceMuxes(conn).catch(() => new Map()),
   ])
   const keyByAutorecId = new Map(autorecs.map((a) => [a.id, a.seriesLinkId]))
   const withSeriesLink = (e) => ({
@@ -528,10 +717,11 @@ export const getState = async () => {
   const pastAirings = needsPastAirings(upcoming) || autorecs.length > 0
     ? await listPastAirings(conn).catch(() => [])
     : []
+  await forgetCancelledEntries(upcoming.filter((e) => e.enabled && cancelled.has(e.uuid)).map((e) => e.uuid))
   const { recordings, repeats } = splitRepeats({ upcoming, pastAirings })
   const futureRecordings = recordings.map(withSeriesLink)
   const repeatUuids = new Set(repeats.map((e) => e.uuid))
-  const skipped = upcoming.filter((e) => !e.enabled && !repeatUuids.has(e.uuid))
+  const skipped = upcoming.filter((e) => !e.enabled && !repeatUuids.has(e.uuid) && (!cancelled.has(e.uuid) || hasMatchingRule({ entry: e, autorecs })))
   return {
     futureRecordings,
     repeatRecordings: repeats.map(withSeriesLink),
@@ -545,8 +735,15 @@ export const getState = async () => {
       .filter((e) => e.schedStatus === 'recording' && e.programId != null)
       .map((e) => e.programId),
     activeInputs: inputs,
-    tunerCount: tuners,
+    tunerCount: withBoxTunerPool({ tunerCount: tuners, inputs, services }),
   }
+}
+
+export const withBoxTunerPool = ({ tunerCount, inputs = [], services = new Map() }) => {
+  const boxTunerCount = boxTunerPoolOf(services)
+  if (!boxTunerCount) return tunerCount
+  const aerialTunerCount = tunerCount ?? withInputKinds({ inputs, services }).filter(isAerialInput).length
+  return aerialTunerCount + boxTunerCount
 }
 
 export const splitRepeats = ({ upcoming = [], pastAirings = [] }) => {
@@ -600,7 +797,7 @@ const needsPastAirings = (upcoming) => upcoming.some((e) => e.duplicateOfStart
 export const getTunerStatus = async (conn) => {
   const c = conn || (await resolveConnection())
   const [inputs, tunerCount, services] = await Promise.all([
-    listInputs(c),
+    listInputs(c).catch(quietOnBox({ conn: c, fallback: [] })),
     countTuners(c).catch(() => null),
     listServiceMuxes(c).catch(() => new Map()),
   ])
@@ -609,21 +806,55 @@ export const getTunerStatus = async (conn) => {
 
 export const aerialCountedStatus = ({ inputs, tunerCount, services = new Map() }) => {
   const classified = withInputKinds({ inputs, services })
-  return { inputs: classified, tunerCount: tunerCount ?? classified.filter(isAerialInput).length }
+  const aerialTunerCount = tunerCount ?? classified.filter(isAerialInput).length
+  const boxTunerCount = boxTunerPoolOf(services)
+  return { inputs: classified, tunerCount: aerialTunerCount + boxTunerCount, aerialTunerCount, boxTunerCount }
 }
 
 export const withInputKinds = ({ inputs = [], services = new Map() }) => {
   const iptvMuxNames = new Set([...services.values()].filter((s) => s.iptv).map((s) => s.muxName))
-  return inputs.map((i) => ({ ...i, iptv: i.iptv || iptvMuxNames.has(i.mux) }))
+  const boxNetworkByMux = new Map([...services.values()].filter((s) => s.boxTuner).map((s) => [s.muxName, s.network]))
+  return inputs.map((i) => ({
+    ...i,
+    iptv: i.iptv || iptvMuxNames.has(i.mux),
+    ...(boxNetworkByMux.has(i.mux) && { boxTuner: true, network: boxNetworkByMux.get(i.mux) }),
+  }))
 }
 
 export const isAerialInput = (input) => !input.iptv
+
+export const isBoxTunerInput = (input) => input.boxTuner === true
+
+export const boxTunerPoolOf = (services = new Map()) => {
+  const limits = new Map([...services.values()].filter((s) => s.boxTuner).map((s) => [s.networkId ?? s.network, s.streamLimit || 0]))
+  return [...limits.values()].reduce((sum, limit) => sum + limit, 0)
+}
+
+export const boxTunerNetworksOf = ({ muxes = [], networks = [] }) => {
+  const networkById = new Map(networks.map((n) => [n.uuid, n]))
+  const boxMuxByNetwork = new Map(muxes.filter(isBoxTunerMux).map((m) => [m.network_uuid, m]))
+  return [...boxMuxByNetwork].map(([networkId, mux]) => ({
+    name: networkById.get(networkId)?.networkname || mux.network || '',
+    tuners: boxTunerLimitOf(networkById.get(networkId)?.max_streams),
+  }))
+}
 
 export const isIptvInputName = (name) => IPTV_INPUT_NAME.test(name || '')
 
 export const isIptvMux = (mux) => Object.hasOwn(mux || {}, 'iptv_url')
 
+export const isBoxTunerMux = (mux) => String(mux?.iptv_url || '').startsWith(BOX_TUNER_MUX_URL)
+
+const BOX_TUNER_MUX_URL = 'http://127.0.0.1:9990/mux/'
+
 export const listServiceMuxes = async (conn) => {
+  const c = conn || (await resolveConnection())
+  const box = await readBoxServices(c)
+  if (box) return boxServicesOf(box)
+  return listGridServiceMuxes(c)
+}
+
+const listGridServiceMuxes = async (conn) => {
   if (serviceMuxCache && serviceMuxCache.expiresAt > Date.now()) return serviceMuxCache.value
   serviceMuxPending ||= loadServiceMuxes(conn).finally(() => { serviceMuxPending = null })
   return serviceMuxPending
@@ -634,8 +865,8 @@ const loadServiceMuxes = async (conn) => {
     apiGet('mpegts/service/grid', { limit: 10000 }, conn),
     listMuxKinds(conn).catch(() => null),
   ])
-  const value = serviceMuxesOf({ services: body?.entries, muxKinds: muxKinds || new Map() })
-  if (muxKinds) serviceMuxCache = { value, expiresAt: Date.now() + SERVICE_MUX_TTL_MS }
+  const value = serviceMuxesOf({ services: body?.entries, muxKinds: muxKinds?.kinds || new Map() })
+  if (muxKinds?.complete) serviceMuxCache = { value, expiresAt: Date.now() + SERVICE_MUX_TTL_MS }
   return value
 }
 
@@ -645,10 +876,16 @@ export const listChannelTriplets = async ({ channels = [], conn } = {}) => {
   return new Map(channels.map((channel) => [String(channel.id), [...new Set((channel.serviceIds || [])
     .map((id) => services.get(id))
     .filter((service) => service && service.enabled !== false)
-    .map((service) => dvbTripletOf({ ...muxes.get(service.muxId), sid: service.sid }))
+    .map((service) => dvbTripletOf(serviceIdentityOf({ service, mux: muxes.get(service.muxId) })))
     .filter(Boolean)
     .flatMap(withServiceKey))]]))
 }
+
+const serviceIdentityOf = ({ service, mux }) => ({
+  onid: service.onid ?? mux?.onid,
+  tsid: service.tsid ?? mux?.tsid,
+  sid: service.sid,
+})
 
 export const serviceKeyOf = (triplet) => {
   const [onid, , sid] = String(triplet).split(':')
@@ -677,21 +914,33 @@ export const serviceMuxesOf = ({ services = [], muxKinds = new Map() }) =>
 export const muxKindsOf = ({ muxes = [], networks = [] }) => {
   const streamLimits = new Map(networks.map((n) => [n.uuid, Number(n.max_streams) || 0]))
   return new Map(muxes.map((m) => [m.uuid, isIptvMux(m)
-    ? { iptv: true, network: m.network || null, streamLimit: streamLimits.get(m.network_uuid) ?? 0 }
+    ? {
+      iptv: true,
+      network: m.network || null,
+      streamLimit: isBoxTunerMux(m)
+        ? boxTunerLimitOf(streamLimits.get(m.network_uuid))
+        : streamLimits.get(m.network_uuid) ?? 0,
+      ...(isBoxTunerMux(m) && { boxTuner: true, networkId: m.network_uuid ?? null }),
+    }
     : AERIAL_MUX]))
 }
+
+export const boxTunerLimitOf = (maxStreams) => Number(maxStreams) > 0 ? Number(maxStreams) : BOX_DEFAULT_TUNERS
+
+const BOX_DEFAULT_TUNERS = 4
 
 const listMuxKinds = async (conn) => {
   const [muxes, networks] = await Promise.all([
     apiGet('mpegts/mux/grid', { limit: 10000 }, conn),
     apiGet('mpegts/network/grid', { limit: 1000 }, conn).catch(() => null),
   ])
-  return muxKindsOf({ muxes: muxes?.entries, networks: networks?.entries })
+  return { kinds: muxKindsOf({ muxes: muxes?.entries, networks: networks?.entries }), complete: networks !== null }
 }
 
 const AERIAL_MUX = { iptv: false }
 
 const listMuxIdentities = async (conn) => {
+  if (await readBoxServices(conn)) return new Map()
   const body = await apiGet('mpegts/mux/grid', { limit: 10000 }, conn)
   return new Map((body?.entries || []).map((m) => [m.uuid, { onid: m.onid, tsid: m.tsid }]))
 }
@@ -703,8 +952,11 @@ export const getChannelServiceInfo = async ({ serviceId, conn } = {}) => {
   const c = conn || (await resolveConnection())
   const [muxes, body] = await Promise.all([
     listServiceMuxes(c),
-    apiGet('service/streams', { uuid: serviceId }, c),
+    peekFreetvbox(c)?.box ? null : apiGet('service/streams', { uuid: serviceId }, c).catch((failed) => ({ failed })),
   ])
+  const boxStreams = muxes.get(serviceId)?.streams
+  if (boxStreams) return { serviceId, ...muxes.get(serviceId), streams: boxStreams }
+  if (!body || body.failed) throw body?.failed ?? new TvheadendError('TVHeadend did not list the streams.', { stage: 'service/streams' })
   return {
     serviceId,
     ...(muxes.get(serviceId) || { muxId: null, muxName: null }),
@@ -726,6 +978,11 @@ export const normaliseServiceStreams = (streams = []) =>
 export const getDefaultLanguages = async (conn) => {
   if (languagesCache) return languagesCache
   const c = conn || (await resolveConnection())
+  const box = await readBoxServices(c)
+  if (box) {
+    if (box.languages?.length) languagesCache = box.languages
+    return box.languages || []
+  }
   const body = await apiGet('config/load', {}, c)
   const param = (body?.entries?.[0]?.params || []).find((p) => p.id === 'language')
   languagesCache = Array.isArray(param?.value) ? param.value : []
@@ -763,7 +1020,7 @@ export const openDvrFile = async ({ uuid, start = 0, signal, conn } = {}) => {
     timeout: REQUEST_TIMEOUT_MS,
     headers: { Range: `bytes=${start}-` },
   }, c)
-  return { status: res.status, stream: res.data }
+  return { status: res.status, stream: res.data, headers: res.headers }
 }
 
 export const streamRequestError = (err) => {
@@ -814,7 +1071,7 @@ export const seriesKey = ({ channelId, title }) =>
   `${channelId}|${(title || '').trim().toLowerCase()}`
 
 export const resolveConnection = async ({ url, username, password } = {}) => {
-  const resolvedUrl = (url ?? (await getSetting('tvh_url')) ?? '').trim().replace(/\/+$/, '')
+  const resolvedUrl = stripTrailingSlashes((url ?? (await getSetting('tvh_url')) ?? '').trim())
   if (!resolvedUrl) {
     throw new TvheadendError('TVHeadend URL is not configured.', { stage: 'config', code: TVHEADEND_UNCONFIGURED_CODE })
   }
@@ -829,11 +1086,19 @@ const storedPasswordFor = async (url) => {
   return sameOrigin(url, storedUrl) ? getSetting('tvh_password') : null
 }
 
-const removeKeepingHistory = async ({ uuid, rerecords, conn }) => {
-  for (const rerecord of rerecords) await apiPost('idnode/delete', { uuid: rerecord.uuid }, conn)
-  await apiPost('idnode/save', { node: JSON.stringify({ uuid, retention: RETAIN_FOREVER }) }, conn)
-  await apiPost('dvr/entry/prevrec/set', { uuid }, conn)
-  await apiPost('dvr/entry/remove', { uuid }, conn)
+const removeKeepingHistory = async ({ uuid, rerecords, conn, isChecked = false }) => {
+  if (!isChecked) await assertPlainFor({ conn, stage: 'remove' })
+  const post = (path, form) => apiPost(path, form, conn, { isChecked: true })
+  for (const rerecord of rerecords) await post('idnode/delete', { uuid: rerecord.uuid })
+  await post('idnode/save', { node: JSON.stringify({ uuid, retention: RETAIN_FOREVER }) })
+  await post('dvr/entry/prevrec/set', { uuid })
+  await post('dvr/entry/remove', { uuid })
+}
+
+const assertPlainFor = async ({ conn, stage, text = FREETVBOX_DELETE_TEXT }) => {
+  const state = await boxStateOf(conn)
+  if (state === BOX_STATES.box) throw new TvheadendError(text, { stage, code: FREETVBOX_KEEPS_CODE })
+  if (state === BOX_STATES.unknown) throw new TvheadendError(NO_ANSWER_TEXT, { stage, code: 'no-answer' })
 }
 
 export const normaliseEvent = (e) => {
@@ -917,7 +1182,10 @@ const parseEpisodeDisp = (disp) => {
 }
 
 export const listInputs = async (conn) => {
-  const body = await apiGet('status/inputs', {}, conn)
+  const c = conn || (await resolveConnection())
+  const box = await readBoxTuners(c)
+  if (box) return boxInputsOf(box)
+  const body = await apiGet('status/inputs', {}, c)
   return (body?.entries || []).map(normaliseInput)
 }
 
@@ -946,7 +1214,10 @@ const scaledReading = ({ value, scale, key, unit }) => {
 }
 
 export const listSubscriptions = async (conn) => {
-  const body = await apiGet('status/subscriptions', {}, conn)
+  const c = conn || (await resolveConnection())
+  const box = await readBoxTuners(c)
+  if (box) return boxSubscriptionsOf(box)
+  const body = await apiGet('status/subscriptions', {}, c)
   return (body?.entries || []).map((s) => ({
     id: s.id,
     title: s.title || '',
@@ -974,7 +1245,9 @@ export const listRecentlyEnded = async (conn) => {
     apiGet('dvr/entry/grid_finished', params, conn),
     apiGet('dvr/entry/grid_failed', params, conn),
   ])
-  return [...(finished?.entries || []), ...(failed?.entries || [])].map(normaliseRecording)
+  const cancelled = await cancelledUuids()
+  const failedEntries = (failed?.entries || []).filter((entry) => entry.enabled !== false || !cancelled.has(entry.uuid))
+  return [...(finished?.entries || []), ...failedEntries].map(normaliseRecording)
 }
 
 export const loadRecording = async ({ uuid, conn }) => {
@@ -991,6 +1264,7 @@ export const normaliseRecording = (e) => ({
 })
 
 const countTuners = async (conn) => {
+  if (await isFreetvbox(conn)) return 0
   if (tunerCountCache && tunerCountCache.expiresAt > Date.now()) return tunerCountCache.value
   const value = await walkTuners(conn)
   tunerCountCache = { value, expiresAt: Date.now() + TUNER_COUNT_TTL_MS }
@@ -1024,7 +1298,8 @@ let languagesCache = null
 
 const defaultDvrConfig = async (conn) => {
   if (dvrConfigCache) return dvrConfigCache
-  const body = await apiGet('dvr/config/grid', {}, conn)
+  const body = await apiGet('dvr/config/grid', {}, conn).catch(quietOnBox({ conn, fallback: null }))
+  if (!body) return ''
   const entries = body?.entries || []
   const chosen = entries.find((c) => c.name === '') || entries[0]
   dvrConfigCache = chosen?.uuid || ''
@@ -1083,6 +1358,12 @@ const channelNumber = (raw) => {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+export const quietOnBox = ({ conn, fallback }) => async (err) => {
+  if (err?.code === FREETVBOX_UNAVAILABLE) throw err
+  if (conn && (await isFreetvbox(conn))) return fallback
+  throw err
+}
+
 export const tvhRead = (path, params = {}, conn) => apiGet(path, params, conn)
 
 export const tvhWrite = (path, form = {}, conn) => apiPost(path, form, conn)
@@ -1139,13 +1420,14 @@ const pageIndexesFrom = ({ index, pageCount }) => Array.from(
   (_, offset) => index + offset,
 )
 
-const apiGet = async (path, params, conn) => {
+const apiGet = async (path, params, conn, { signal } = {}) => {
   const c = conn || (await resolveConnection())
-  return request({ method: 'get', path, params, conn: c })
+  return request({ method: 'get', path, params, signal, conn: c })
 }
 
-const apiPost = async (path, form, conn) => {
+const apiPost = async (path, form, conn, { isChecked = false } = {}) => {
   const c = conn || (await resolveConnection())
+  if (!isChecked && BOX_GUARDED_PATHS.includes(path)) await assertPlainFor({ conn: c, stage: path, text: BOX_WRITE_REFUSED_TEXT })
   forgetPastAirings()
   try {
     return await request({ method: 'post', path, form, conn: c })
@@ -1154,11 +1436,12 @@ const apiPost = async (path, form, conn) => {
   }
 }
 
-const request = async ({ method, path, params, form, conn }) => {
+const request = async ({ method, path, params, form, signal, conn }) => {
   let res
   try {
     res = await sendAuthenticated({
       method,
+      signal,
       url: apiUrl({ base: conn.url, path, params }),
       data: form ? new URLSearchParams(form).toString() : undefined,
       headers: form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {},
@@ -1226,8 +1509,19 @@ const requestUri = (url) => {
   return `${pathname}${search}`
 }
 
+export const PROGRAMME_MOVED_CODE = 'programme-moved'
+export const PROGRAMME_MOVED_TEXT = 'This programme has changed in the TV guide. Reload the TV guide and try again.'
 const CREATOR_TAG = 'freetvarr'
 const LIBRARY_TAGS = { include: 'freetvarr: add to library', exclude: 'freetvarr: not for the library' }
+export const FREETVBOX_KEEPS_CODE = 'freetvbox-keeps'
+const BOX_GUARDED_PATHS = ['dvr/entry/cancel', 'dvr/entry/remove', 'dvr/entry/prevrec/set', 'idnode/delete']
+const CANCELLED_ENTRIES_SETTING = 'freetvbox_cancelled_entries'
+const CANCELLED_ENTRY_KEEP_MS = 7 * 24 * 60 * 60 * 1000
+const SERVER_VERSION_LIMIT_MS = 3000
+const NO_ANSWER_TEXT = 'TVHeadend did not answer, so nothing was deleted. Try again.'
+const BOX_WRITE_REFUSED_TEXT = 'Freetvarr does not send this change to a Freetvbox.'
+const STARTED_TEXT = 'This recording has started, so it was not cancelled. Press Stop recording to end it.'
+const CHANNEL_READ_LIMIT_MS = 3000
 const EVENT_PAGE_SIZE = 2000
 const EVENT_PAGE_CONCURRENCY = 4
 const DEFAULT_PORT = 9981

@@ -48,6 +48,7 @@ export const previewForeign = async ({ targets, roots, connected, coversOf = asy
       filePath: group.filePath,
       route,
       manager: group.manager ?? null,
+      uncheckedApps: group.uncheckedApps ?? [],
       bytes: inspected.status === 'present' && inspected.entry.nlink <= 1 ? inspected.entry.size : 0,
       sizeBytes: inspected.entry?.size ?? group.sizeBytes ?? null,
       hardlinked: Boolean(inspected.entry && inspected.entry.nlink > 1),

@@ -46,6 +46,8 @@ const healthyRoutes = ({ now }) => ({
   '/api/access/entry/grid': () => fixture('access-entry-grid'),
   '/api/epggrab/module/list': () => ({ entries: [] }),
   '/api/idnode/load': () => ({ entries: [] }),
+  '/api/mpegts/mux/grid': () => ({ entries: [] }),
+  '/api/mpegts/network/grid': () => ({ entries: [] }),
 })
 
 const ALLOWED_PATHS = new Set(Object.keys(healthyRoutes({ now: 0 })))
@@ -128,6 +130,7 @@ const doctorDeps = async ({ url, timeZone = '', ...overrides } = {}) => {
     recordingSamples: async () => [],
     spacePolicies: async () => ({ removed: new Set(), cut: new Set() }),
     remuxEnabled: async () => false,
+    freetvbox: async () => ({ state: 'absent', box: false }),
     ...overrides,
   }
 }
@@ -221,7 +224,7 @@ test('runDoctor: the open default access entry warns that anyone can change TVHe
   assert.equal(check.status, 'warn')
   assert.match(check.detail, /0\.0\.0\.0\/0,::\/0/)
   assert.match(check.detail, /anyone.*change TVHeadend/)
-  assert.match(check.fix, /SECURE AND CONNECT/)
+  assert.match(check.fix, /press Secure and connect/)
   assert.equal(check.doc, 'guide/tvheadend-by-hand#_2-secure-tvheadend')
 })
 
@@ -245,7 +248,7 @@ test('runDoctor: an empty hardware tree and no inputs fails the tuner check', as
   const tuners = byId(report)['tvh.tuners']
   assert.equal(tuners.status, 'fail')
   assert.doesNotMatch(tuners.fix, /network_mode/)
-  assert.match(tuners.fix, /SETTINGS → SETUP → CHANNELS/)
+  assert.match(tuners.fix, /Settings → SYSTEM → Setup → Channels/)
   assert.equal(tuners.action.href, '#/settings/system/setup/channels')
   assert.equal(tuners.doc, 'guide/troubleshooting#missing-tuner')
 })
@@ -264,6 +267,53 @@ test('runDoctor: IPTV inputs do not count or show as tuners', async () => {
   assert.equal(iptvOnly.status, 'warn')
   assert.match(iptvOnly.detail, /custom \(IPTV\) channels/)
   assert.match(iptvOnly.detail, /recording still work/)
+})
+
+const boxRoutes = ({ now, inputs = 'idle' }) => {
+  const box = fixture('freetvbox')
+  return {
+    ...healthyRoutes({ now }),
+    '/api/hardware/tree': () => [],
+    '/api/status/inputs': () => box[`status-inputs-${inputs}`],
+    '/api/mpegts/mux/grid': () => box['mux-grid'],
+    '/api/mpegts/network/grid': () => box['network-grid'],
+  }
+}
+
+test('runDoctor: an idle Freetvbox passes with its 4 tuners', async () => {
+  const now = Date.now()
+  const idle = byId(await runAgainst({ routes: boxRoutes({ now }), now }))['tvh.tuners']
+  assert.deepEqual([idle.status, idle.detail], ['pass', 'Freetvbox box: 4 tuners.'])
+  const busy = byId(await runAgainst({ routes: boxRoutes({ now, inputs: 'four-streams' }), now }))['tvh.tuners']
+  assert.deepEqual([busy.status, busy.detail], ['pass', 'Freetvbox box: 4 tuners.'])
+})
+
+test('runDoctor: an idle Freetvbox still passes when the network grid fails', async () => {
+  const now = Date.now()
+  const routes = { ...boxRoutes({ now }), '/api/mpegts/network/grid': refuse(500) }
+  const tuners = byId(await runAgainst({ routes, now }))['tvh.tuners']
+  assert.deepEqual([tuners.status, tuners.detail], ['pass', 'Freetvbox box: 4 tuners.'])
+})
+
+test('runDoctor: a Freetvbox beside an offline aerial tuner keeps the aerial warning', async () => {
+  const now = Date.now()
+  const routes = { ...boxRoutes({ now }), '/api/hardware/tree': healthyRoutes({ now })['/api/hardware/tree'] }
+  const tuners = byId(await runAgainst({ routes, now }))['tvh.tuners']
+  assert.equal(tuners.status, 'warn')
+  assert.equal(tuners.detail, 'Freetvbox box: 4 tuners. TVHeadend sees 2 aerial tuners, but none is turned on.')
+  assert.match(tuners.fix, /DVB Inputs/)
+})
+
+test('runDoctor: a Freetvbox beside aerial tuners names both', async () => {
+  const now = Date.now()
+  const routes = {
+    ...boxRoutes({ now }),
+    '/api/hardware/tree': healthyRoutes({ now })['/api/hardware/tree'],
+    '/api/status/inputs': () => fixture('status-inputs'),
+  }
+  const tuners = byId(await runAgainst({ routes, now }))['tvh.tuners']
+  assert.equal(tuners.status, 'pass')
+  assert.match(tuners.detail, /^Freetvbox box: 4 tuners\. 2 aerial tuners: HDHomeRun/)
 })
 
 const NO_TUNER_ROUTES = {
@@ -981,7 +1031,7 @@ test('guide.sources: skips with no sources, passes with each source score, horiz
 test('guide.sources: before the confirm step it passes and says where to turn the merged guide on', () => {
   const result = guideSourcesCheck({ view: sourcesView({ mergedOn: false, repoint: { state: 'pending' } }), nowMs: SOURCES_NOW })
   assert.equal(result.status, 'pass')
-  assert.match(result.detail, /SETTINGS → GUIDE/)
+  assert.match(result.detail, /Settings → WATCHING → Guide/)
 })
 
 test('guide.sources: warns when the merged file is older than 12 h', () => {
@@ -1109,4 +1159,26 @@ test('runDoctor: the other titles warning sits with the guide checks', async () 
   assert.equal(check.group, 'guide')
   assert.equal(check.title, 'Other titles')
   assert.equal(check.status, 'warn')
+})
+
+const appsLoginRoutes = ({ now }) => {
+  const healthy = healthyRoutes({ now })
+  const readable = new Set(['/api/serverinfo', '/api/channel/grid', '/api/epg/events/grid', '/api/dvr/entry/grid_upcoming', '/api/idnode/load'])
+  return Object.fromEntries(Object.entries(healthy).map(([route, reply]) => [route, readable.has(route) ? reply : refuse(403)]))
+}
+
+test('runDoctor: a Freetvbox reached with the login for other apps fails no check, and names the box', async () => {
+  const now = Date.now()
+  const idle = JSON.parse(readFileSync(new URL('./fixtures/freetvbox/apps-tuners-idle.json', import.meta.url), 'utf8'))
+  const report = await runAgainst({ routes: appsLoginRoutes({ now }), now, freetvbox: async () => ({ state: 'ok', box: true, reply: idle }) })
+  const checks = byId(report)
+  assert.deepEqual([checks['tvh.box'].status, checks['tvh.box'].detail], ['pass', 'Freetvbox box: 4 tuners.'])
+  assert.deepEqual(report.checks.filter((c) => c.status === 'fail').map((c) => [c.id, c.detail]), [])
+  assert.match(checks['paths.match'].detail, /login for other apps cannot read where the box saves recordings/)
+  for (const id of ['tvh.rights', 'tvh.open', 'tvh.tuners', 'guide.sources']) assert.equal(checks[id], undefined, id)
+})
+
+test('runDoctor: without a box there is no Freetvbox check', async () => {
+  const now = Date.now()
+  assert.equal(byId(await runAgainst({ routes: healthyRoutes({ now }), now }))['tvh.box'], undefined)
 })

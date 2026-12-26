@@ -10,6 +10,7 @@ import {
 import { revealStepMs, isStepResolved, pacedSteps, STEP_PACING } from '/paced-reveal.js'
 import { DEFAULT_SYNC_CRON, SYNC_SCHEDULE_PRESETS, syncSchedulePreset } from '/sync-schedule.js'
 import { withBrowserNetwork } from '/lan-network.js'
+import { fieldAfterCheck, holdCheck, runNow } from '/pending.js'
 import { wizardSkipConfirm } from '/wizard-skip.js'
 import { useConfirm } from '/components/dialogs.js'
 import { morphBarsIntoChips } from '/components/setup-morph.js'
@@ -51,6 +52,8 @@ import { tvhDetectSummary, tvhTestSummary } from '/shared/format.js'
 import {
   makeStatus,
   usePathCheck,
+  mediaFolderStatus,
+  describeMediaFolder,
   recordingsFolderStatus,
   describeRecordingsFolder,
   tvhRecordingsPathStatus,
@@ -62,6 +65,7 @@ import { wait, prefersReducedMotion } from '/shared/utils.js'
 import { SetupRunList, SetupStatusIcon, BOOTSTRAP_REVEAL_POLL_MS } from '/views/welcome-shared.js'
 import { SystemTour } from '/components/system-tour.js'
 import { createBootstrapCheck, leaveTvheadendStep, nextStepAfter } from '/setup-wizard-flow.js'
+import { FREETVBOX_LOGIN_HINT, FREETVBOX_TVHEADEND_TEXT } from '/freetvbox-text.js'
 
 const syncFrequency = (cron) => {
   const preset = SYNC_SCHEDULE_PRESETS.find((p) => p.cron === syncSchedulePreset(cron))
@@ -148,7 +152,7 @@ export const WelcomeView = {
           <header class="setup-head">
             <brand-mark v-if="isReady && complete" ref="doneMark" :class="['setup-done-mark', { 'is-shown': markState === 'chips' }]" />
             <h1 ref="heading" tabindex="-1" class="ui-page-title">{{ stepTitle }}</h1>
-            <p v-if="subtitle" class="ui-page-subtitle">{{ subtitle }}</p>
+            <p v-if="subtitle" :class="['ui-page-subtitle', { 'is-balanced': subtitleBalanced }]">{{ subtitle }}</p>
           </header>
 
           <div v-if="step === 2" class="setup-body">
@@ -156,14 +160,15 @@ export const WelcomeView = {
               <div class="setup-fields">
                 <div class="field-row">
                   <label class="field-label" for="setup-tvh-url">TVHeadend address</label>
-                  <input v-no-autofill id="setup-tvh-url" type="text" inputmode="url" :class="['field-input', { 'is-invalid': tvhKind === 'err' }]" v-model="tvhUrl" placeholder="e.g. http://192.168.1.10:9981" />
-                  <p v-if="tvhKind === 'err' && tvhText" class="setup-hint is-error" role="status">{{ tvhText }}</p>
-                  <p v-else-if="tvhDetecting" class="setup-hint"><span class="setup-spinner" aria-hidden="true"></span>Searching your network…</p>
-                  <p v-else-if="tvhDiscoverText" class="setup-hint">
-                    <span :class="tvhDiscoverKind === 'err' ? 'setup-text-error' : tvhDiscoverKind === 'ok' ? 'setup-text-ok' : ''">{{ tvhDiscoverText }}</span>
-                    · <button type="button" class="setup-inline-link" @click="detectTvh()">Search again</button>
-                  </p>
-                  <p v-else class="setup-hint"><button type="button" class="setup-inline-link" @click="detectTvh()">Search your network</button></p>
+                  <input v-no-autofill id="setup-tvh-url" type="text" inputmode="url" :class="['field-input', { 'is-invalid': tvhKind === 'err' && !tvhTesting }]" v-model="tvhUrl" placeholder="e.g. http://192.168.1.10:9981" />
+                  <check-status class="setup-hint is-error" :text="tvhKind === 'err' ? tvhText : ''" :checking="tvhTesting"><template #idle><p class="setup-hint">
+                    <template v-if="tvhDetecting"><span class="setup-spinner" aria-hidden="true"></span>Searching your network…</template>
+                    <template v-else-if="tvhDiscoverText">
+                      <span :class="tvhDiscoverKind === 'err' ? 'setup-text-error' : tvhDiscoverKind === 'ok' ? 'setup-text-ok' : ''">{{ tvhDiscoverText }}</span>
+                      · <button type="button" class="setup-inline-link" @click="detectTvh()">Search again</button>
+                    </template>
+                    <button v-else type="button" class="setup-inline-link" @click="detectTvh()">Search your network</button>
+                  </p></template></check-status>
                 </div>
               </div>
               <div v-if="tvhCandidates.length > 1" class="ui-group">
@@ -221,8 +226,8 @@ export const WelcomeView = {
                     :placeholder="tvhPasswordSet ? '••••• (stored)' : ''" autocomplete="off" />
                 </div>
               </div>
-              <p v-if="tvhTesting" class="setup-hint"><span class="setup-spinner" aria-hidden="true"></span>Contacting TVHeadend…</p>
-              <p v-else-if="tvhKind === 'ok' && tvhText" class="setup-hint setup-text-ok" role="status">{{ tvhText }}</p>
+              <p v-if="tvhKind === 'ok' && tvhText" class="setup-hint setup-text-ok" role="status">{{ tvhText }}</p>
+              <p v-else-if="isBox" class="setup-hint is-balanced">{{ FREETVBOX_LOGIN_HINT }}</p>
               <p v-else-if="!securedAs" class="setup-hint">Leave both blank if TVHeadend allows access without a login.</p>
               <button v-if="canSecureAgain" type="button" class="setup-quiet-link" @click="manualLogin = false">Let Freetvarr secure TVHeadend instead</button>
             </div>
@@ -234,7 +239,7 @@ export const WelcomeView = {
 
           <div v-if="step === 5" class="setup-body">
             <div class="setup-block">
-              <setup-run-list v-if="storageChecking" :steps="FOLDER_CHECK_STEPS" />
+              <setup-run-list v-if="storageChecking && !storageChecked" :steps="FOLDER_CHECK_STEPS" />
               <div v-else-if="storageChecked" class="ui-group">
                 <div v-for="row in storageRows" :key="row.key" class="ui-group-row">
                   <setup-status-icon :status="row.ok ? 'done' : 'failed'" />
@@ -248,7 +253,7 @@ export const WelcomeView = {
               </template>
               <p v-for="note in storageNotes" :key="note" class="setup-hint">{{ note }}</p>
               <div class="setup-link-row">
-                <button v-if="storageChecked" type="button" class="setup-quiet-link" @click="checkStorage">Check again</button>
+                <check-button v-if="storageChecked" class="setup-quiet-link" :checking="storageChecking" busy-label="Checking…" @click="checkStorage({ hold: holdCheck })">Check again</check-button>
                 <button type="button" class="setup-quiet-link ui-disclosure-trigger" :aria-expanded="String(storageAdvancedOpen)" @click="storageAdvancedOpen = !storageAdvancedOpen">Change folders</button>
               </div>
             </div>
@@ -257,26 +262,26 @@ export const WelcomeView = {
                 <div class="field-row">
                   <label class="field-label" for="setup-media-root">TV library folder</label>
                   <div class="field-action-controls">
-                    <input v-no-autofill v-autofocus id="setup-media-root" type="text" :class="['field-input', 'setup-mono-input', { 'is-invalid': mediaRootStatus && mediaRootStatusKind === 'err' }]" v-model="mediaRoot" @input="clearStaleLibraryStatus" placeholder="/data/media/tv" />
-                    <button type="button" class="ui-button ui-button-secondary" @click="testMediaRoot" :disabled="mediaRootTesting">Test</button>
+                    <input v-no-autofill v-autofocus id="setup-media-root" type="text" :class="['field-input', 'setup-mono-input', { 'is-invalid': mediaRootCheck.text && mediaRootCheck.kind === 'err' && !mediaRootCheck.checking }]" v-model="mediaRoot" @input="clearStaleLibraryStatus" placeholder="/data/media/tv" />
+                    <check-button class="ui-button ui-button-secondary" :checking="mediaRootCheck.checking" :disabled="storageChecking" @click="mediaRootCheck.run">Test</check-button>
                   </div>
-                  <p v-if="mediaRootStatus && !mediaRootTesting" :class="['setup-hint', { 'is-error': mediaRootStatusKind === 'err' }]" role="status">{{ mediaRootStatus }}</p>
+                  <check-status :class="['setup-hint', { 'is-error': mediaRootCheck.kind === 'err' }]" :text="mediaRootCheck.text" :checking="mediaRootCheck.checking" />
                 </div>
                 <div class="field-row">
                   <label class="field-label" for="setup-recordings-root">Recordings folder, as Freetvarr sees it</label>
                   <div class="field-action-controls">
-                    <input v-no-autofill id="setup-recordings-root" type="text" :class="['field-input', 'setup-mono-input', { 'is-invalid': recordingsCheck.text && recordingsCheck.kind === 'err' }]" v-model="recordingsRoot" @input="recordingsCheck.clear" placeholder="/data/recordings" />
-                    <button type="button" class="ui-button ui-button-secondary" @click="recordingsCheck.run" :disabled="recordingsCheck.checking">Test</button>
+                    <input v-no-autofill id="setup-recordings-root" type="text" :class="['field-input', 'setup-mono-input', { 'is-invalid': recordingsCheck.text && recordingsCheck.kind === 'err' && !recordingsCheck.checking }]" v-model="recordingsRoot" @input="recordingsCheck.clear" placeholder="/data/recordings" />
+                    <check-button class="ui-button ui-button-secondary" :checking="recordingsCheck.checking" :disabled="storageChecking" @click="recordingsCheck.run">Test</check-button>
                   </div>
-                  <p v-if="recordingsCheck.text && !recordingsCheck.checking" :class="['setup-hint', { 'is-error': recordingsCheck.kind === 'err' }]" role="status">{{ recordingsCheck.text }}</p>
+                  <check-status :class="['setup-hint', { 'is-error': recordingsCheck.kind === 'err' }]" :text="recordingsCheck.text" :checking="recordingsCheck.checking" />
                 </div>
                 <div class="field-row">
                   <label class="field-label" for="setup-tvh-path">Recordings folder, as TVHeadend sees it</label>
                   <div class="field-action-controls">
-                    <input v-no-autofill id="setup-tvh-path" type="text" :class="['field-input', 'setup-mono-input', { 'is-invalid': tvhPathCheck.text && tvhPathCheck.kind === 'err' }]" v-model="tvhRecordingsPath" @input="tvhPathCheck.clear" placeholder="/recordings" />
-                    <button type="button" class="ui-button ui-button-secondary" @click="tvhPathCheck.run" :disabled="tvhPathCheck.checking">Test</button>
+                    <input v-no-autofill id="setup-tvh-path" type="text" :class="['field-input', 'setup-mono-input', { 'is-invalid': tvhPathCheck.text && tvhPathCheck.kind === 'err' && !tvhPathCheck.checking }]" v-model="tvhRecordingsPath" @input="tvhPathCheck.clear" placeholder="/recordings" />
+                    <check-button class="ui-button ui-button-secondary" :checking="tvhPathCheck.checking" :disabled="storageChecking" @click="tvhPathCheck.run">Test</check-button>
                   </div>
-                  <p v-if="tvhPathCheck.text && !tvhPathCheck.checking" :class="['setup-hint', { 'is-error': tvhPathCheck.kind === 'err' }]" role="status">{{ tvhPathCheck.text }}</p>
+                  <check-status :class="['setup-hint', { 'is-error': tvhPathCheck.kind === 'err' }]" :text="tvhPathCheck.text" :checking="tvhPathCheck.checking" />
                 </div>
               </div>
               <p class="setup-hint">Enter each folder as Freetvarr sees it inside its container, from the volumes in <code>docker-compose.yml</code>. If you change a folder there, change it here too. TVHeadend and Freetvarr share the recordings folder, and each can see it at a different path.</p>
@@ -285,7 +290,7 @@ export const WelcomeView = {
 
           <div v-if="step === 6" class="setup-body">
             <div class="setup-block">
-              <setup-run-list v-if="plexChecking" :steps="PLEX_LOOK_STEPS" />
+              <setup-run-list v-if="plexChecking && !plexProblem" :steps="PLEX_LOOK_STEPS" />
               <div v-else-if="plexConnected" class="ui-group">
                 <div class="ui-group-row">
                   <setup-status-icon status="done" />
@@ -310,10 +315,10 @@ export const WelcomeView = {
               <template v-else-if="plexProblem">
                 <p class="setup-hint is-error">{{ plexProblem.text }}</p>
                 <p class="setup-hint"><rich-text :text="plexProblem.fix" /> <a :href="plexDocsUrl" target="_blank" rel="noopener noreferrer">Plex setup</a> has the details.</p>
-                <button type="button" class="setup-quiet-link" @click="findPlex">Check again</button>
+                <check-button class="setup-quiet-link" :checking="plexChecking" busy-label="Checking…" @click="findPlex({ hold: holdCheck })">Check again</check-button>
               </template>
               <p v-else class="setup-hint">Freetvarr did not find Plex. Recordings still go into your TV library folder for any media player. To add Plex, see <a :href="plexDocsUrl" target="_blank" rel="noopener noreferrer">Plex setup</a>.</p>
-              <plex-library-setup v-if="!plexChecking" :plex-url="plexUrl" :plex-token="plexToken" :loads="plexSectionLoads"
+              <plex-library-setup v-if="!plexChecking || plexProblem" :plex-url="plexUrl" :plex-token="plexToken" :loads="plexSectionLoads"
                 @created="usePlexLibraries" />
               <button type="button" class="setup-quiet-link ui-disclosure-trigger" :aria-expanded="String(plexAdvancedOpen)" @click="plexAdvancedOpen = !plexAdvancedOpen">Connect Plex by hand</button>
             </div>
@@ -326,11 +331,11 @@ export const WelcomeView = {
                 <div class="field-row">
                   <label class="field-label" for="setup-plex-token">Plex token</label>
                   <div class="field-action-controls">
-                    <input v-no-autofill id="setup-plex-token" type="password" :class="['field-input', { 'is-invalid': plexTokenStatus && plexTokenStatusKind === 'err' }]" v-model="plexToken"
+                    <input v-no-autofill id="setup-plex-token" type="password" :class="['field-input', { 'is-invalid': plexTokenStatus && plexTokenStatusKind === 'err' && !plexDetectingToken }]" v-model="plexToken"
                       :placeholder="plexTokenSet ? '••••• (stored)' : 'Paste your Plex token'" autocomplete="off" />
-                    <button type="button" class="ui-button ui-button-secondary" @click="detectPlexToken" :disabled="plexDetectingToken">Find token</button>
+                    <check-button class="ui-button ui-button-secondary" :checking="plexDetectingToken" busy-label="Finding…" @click="detectPlexToken">Find token</check-button>
                   </div>
-                  <p v-if="plexTokenStatus" :class="['setup-hint', { 'is-error': plexTokenStatusKind === 'err' }]" role="status">{{ plexTokenStatus }}</p>
+                  <check-status :class="['setup-hint', { 'is-error': plexTokenStatusKind === 'err' }]" :text="plexTokenStatus" :checking="plexDetectingToken" />
                   <p class="setup-hint">Find token reads the token from Plex's settings file. It works with the Plex in Freetvarr's compose file. If you installed Plex yourself, enter the path to its <code>Preferences.xml</code> below, or paste the token from Plex.</p>
                 </div>
                 <div class="field-row">
@@ -345,8 +350,8 @@ export const WelcomeView = {
                   </div>
                 </template>
               </div>
-              <p v-if="plexSectionsText" :class="['setup-hint', { 'is-error': plexSectionsKind === 'err' }]">{{ plexSectionsText }}</p>
-              <button type="button" class="setup-quiet-link" @click="loadPlexSections()" :disabled="plexProbing || !plexUrl.trim()">Connect</button>
+              <check-button class="setup-quiet-link" :checking="plexProbing" :disabled="!plexUrl.trim()" busy-label="Connecting…" @click="connectPlex">Connect</check-button>
+              <check-status :class="['setup-hint', { 'is-error': plexSectionsKind === 'err' }]" :text="plexSectionsText" :checking="plexProbing" />
             </div>
           </div>
 
@@ -387,9 +392,7 @@ export const WelcomeView = {
             </button>
             <span :class="['setup-bar-note', { 'is-error': barNote.error }]" role="status">{{ barNote.text }}</span>
             <button v-if="secondary" type="button" class="ui-button ui-button-secondary" @click="secondary.run" :disabled="saving">{{ secondary.label }}</button>
-            <button type="button" class="ui-button ui-button-primary setup-next" @click="primary.run" :disabled="primary.disabled">
-              {{ primary.label }}
-            </button>
+            <check-button class="ui-button ui-button-primary setup-next" :checking="Boolean(primary.checking)" :disabled="primary.disabled" busy-label="Checking…" @click="primary.run">{{ primary.label }}</check-button>
           </div>
         </div>
       </template>
@@ -416,15 +419,17 @@ export const WelcomeView = {
     const tvhPasswordSet = ref(false)
     const tvhTesting = ref(false)
     const tvhConnected = ref(false)
+    const tvhFailed = ref(false)
     const recordingsRoot = ref('')
     const tvhRecordingsPath = ref('')
+    const fillTvhRecordingsPath = (value) => { tvhRecordingsPath.value ||= value }
     const recordingsCheck = usePathCheck(() => recordingsFolderStatus({
       path: recordingsRoot.value,
       mediaRoot: mediaRoot.value,
     }))
     const tvhPathCheck = usePathCheck(() => tvhRecordingsPathStatus({
       path: tvhRecordingsPath.value,
-      fill: (value) => (tvhRecordingsPath.value = value),
+      fill: fillTvhRecordingsPath,
     }))
 
     const timeZone = ref(browserTimeZone())
@@ -472,9 +477,7 @@ export const WelcomeView = {
     const oneOffRoot = ref('')
     const moviesRoot = ref('')
     const importUnmatched = ref(true)
-    const mediaRootTesting = ref(false)
-    const mediaRootStatus = ref('')
-    const mediaRootStatusKind = ref('ok')
+    const mediaRootCheck = usePathCheck(() => mediaFolderStatus(mediaRoot.value))
 
     const saved = reactive({
       mediaRoot: '', recordingsRoot: '', tvhRecordingsPath: '', plexUrl: '', plexSectionId: '', plexPrefsPath: '', plexPicks: {},
@@ -520,24 +523,6 @@ export const WelcomeView = {
       })
     })
 
-    const showMediaRootResult = (r) => {
-      mediaRootStatus.value = r.ok ? `${r.path} is writable.` : r.error
-      mediaRootStatusKind.value = r.ok ? 'ok' : 'err'
-    }
-
-    const testMediaRoot = async () => {
-      mediaRootTesting.value = true
-      mediaRootStatus.value = ''
-      try {
-        showMediaRootResult(await api('POST', '/api/media-root-test', { path: mediaRoot.value }))
-      } catch (err) {
-        mediaRootStatus.value = `Test failed: ${err.message}`
-        mediaRootStatusKind.value = 'err'
-      } finally {
-        mediaRootTesting.value = false
-      }
-    }
-
     const storageChecking = ref(false)
     const storageChecked = ref(false)
     const storageProblems = ref([])
@@ -555,33 +540,26 @@ export const WelcomeView = {
     ]))
 
     const clearStaleLibraryStatus = () => {
-      mediaRootStatus.value = ''
+      mediaRootCheck.clear()
       recordingsCheck.clear()
     }
 
-    const checkStorage = async () => {
+    const checkStorage = async ({ hold = runNow } = {}) => {
       storageChecking.value = true
-      mediaRootTesting.value = true
-      mediaRootStatus.value = 'Checking…'
-      mediaRootStatusKind.value = 'busy'
-      recordingsCheck.begin()
-      tvhPathCheck.begin()
       const folders = {
         mediaRoot: mediaRoot.value,
         recordingsRoot: recordingsRoot.value,
         tvhRecordingsPath: tvhRecordingsPath.value,
       }
-      const [library, recordings, tvh] = await Promise.all([
+      const [library, recordings, tvh] = await hold(() => Promise.all([
         api('POST', '/api/media-root-test', { path: folders.mediaRoot }).catch(failedCheck),
         api('POST', '/api/recordings-root-test', { path: folders.recordingsRoot, media_root: folders.mediaRoot })
           .catch(failedCheck),
         api('POST', '/api/tvh-recordings-path-check', { path: folders.tvhRecordingsPath }).catch(failedCheck),
-      ])
-      if (tvh.ok && !tvh.configured && tvh.tvhPath) tvhRecordingsPath.value = tvh.tvhPath
-      showMediaRootResult(library)
-      mediaRootTesting.value = false
+      ]))
+      mediaRootCheck.show(describeMediaFolder(library))
       recordingsCheck.show(describeRecordingsFolder(recordings))
-      tvhPathCheck.show(describeTvhRecordingsPath({ r: tvh, fill: (value) => (tvhRecordingsPath.value = value) }))
+      tvhPathCheck.show(describeTvhRecordingsPath({ r: tvh, fill: fillTvhRecordingsPath }))
       const outcome = storageCheckOutcome({ folders, library, recordings, tvh })
       storageProblems.value = outcome.problems
       storageRows.value = folderRows({ folders, library, recordings, tvh })
@@ -634,11 +612,11 @@ export const WelcomeView = {
     }))
 
     const nextLabel = computed(() => {
-      if (step.value === 2) return tvhKind.value === 'err' ? 'Try again' : 'Save and next'
-      if (step.value === 3) return channelState.value.channels || channelState.value.busy ? 'Next' : 'Skip'
+      if (step.value === 2) return tvhFailed.value ? 'Try again' : 'Save and next'
+      if (step.value === 3) return channelState.value.handledByBox || channelState.value.channels || channelState.value.busy ? 'Next' : 'Skip'
       if (step.value === 4) {
         if (guideState.value.pending) return 'Save and next'
-        return guideState.value.linked || guideState.value.busy ? 'Next' : 'Skip'
+        return guideState.value.handledByBox || guideState.value.linked || guideState.value.busy ? 'Next' : 'Skip'
       }
       if (step.value === 5) return Object.keys(storageChanges.value).length ? 'Save and next' : 'Next'
       if (step.value === 6) return plexEditedByHand.value && !plexConnected.value ? 'Save and next' : 'Next'
@@ -661,7 +639,12 @@ export const WelcomeView = {
         : 'Freetvarr needs channels and a guide before it can record a show by name.'
     })
 
+    const subtitleBalanced = computed(() => (step.value === 2 && isBox.value)
+      || (step.value === 3 && Boolean(channelState.value.handledByBox))
+      || (step.value === 4 && Boolean(guideState.value.handledByBox)))
+
     const tvheadendSubtitle = () => {
+      if (isBox.value) return FREETVBOX_TVHEADEND_TEXT
       if (securedAs.value) return 'TVHeadend is secured and Freetvarr is connected.'
       if (showSecure.value) {
         return tvhDiscoverKind.value === 'ok'
@@ -709,6 +692,7 @@ export const WelcomeView = {
       const child = { 3: [channelState, channelStep], 4: [guideState, guideStep] }[step.value]
       const action = child?.[0].value.action
       if (action) return { label: action.label, disabled: action.disabled || saving.value, run: () => child[1].value?.runAction() }
+      if (step.value === 2 && saving.value) return { label: nextLabel.value, checking: true, disabled: true, run: next }
       return { label: saving.value ? 'Saving…' : nextLabel.value, disabled: !canAdvance.value || saving.value, run: next }
     })
 
@@ -863,7 +847,7 @@ export const WelcomeView = {
           tz.value = timeZone.value
           tzSource.value = 'setting'
         } else if (from === 2) {
-          const connected = await leaveTvheadendStep({ settleBootstrap, showsSecure: () => showSecure.value, testTvh })
+          const connected = await leaveTvheadendStep({ settleBootstrap, showsSecure: () => showSecure.value, testTvh: () => testTvh({ hold: holdCheck }) })
           if (!connected) return
         } else if (from === 4) {
           await guideStep.value?.saveLinks()
@@ -888,19 +872,25 @@ export const WelcomeView = {
         api('POST', '/api/plex-sections', body),
         api('POST', '/api/plex-libraries', body).then((r) => r.libraries || null).catch(() => null),
       ])
+      return { sections, plan, url: body.plex_url }
+    }
+
+    const showPlexSections = ({ sections, plan }) => {
       plexSections.value = sections
       plexLibraryPlan.value = plan
       Object.assign(plexPicks, prefillPlexSections({ picks: plexPicks, plan }))
       plexSectionLoads.value++
       plexConnected.value = true
       plexProblem.value = null
-      return sections
     }
 
-    const loadPlexSections = async ({ silent = false } = {}) => {
+    const loadPlexSections = async ({ silent = false, hold = runNow } = {}) => {
       plexProbing.value = true
       try {
-        const sections = await fetchPlexSections()
+        const found = await hold(fetchPlexSections)
+        if (found.url !== plexUrl.value) return
+        showPlexSections(found)
+        const { sections } = found
         if (!silent) setPlexSections(`Connected. Plex has ${sections.length} libraries.`, 'ok', 5000)
       } catch (err) {
         plexConnected.value = false
@@ -909,6 +899,8 @@ export const WelcomeView = {
         plexProbing.value = false
       }
     }
+
+    const connectPlex = () => loadPlexSections({ hold: holdCheck })
 
     const usePlexLibraries = (selected) => {
       for (const { kind } of PLEX_SECTION_ROWS) if (selected[kind]) plexPicks[kind] = selected[kind]
@@ -919,8 +911,7 @@ export const WelcomeView = {
       const before = plexUrl.value
       plexUrl.value = url
       try {
-        await fetchPlexSections()
-        return {}
+        return { found: await fetchPlexSections() }
       } catch (err) {
         if (guessed) plexUrl.value = before
         return { problem: plexUnreachableProblem({ url, error: err.message }) }
@@ -933,16 +924,17 @@ export const WelcomeView = {
       return { problem: plexNoTokenProblem(url) }
     }
 
-    const applyDetectedPlexToken = (response) => {
+    const applyDetectedPlexToken = (response, asked = plexToken.value) => {
       const state = detectedPlexTokenState(response)
       plexTokenSet.value = state.plexTokenSet
-      plexToken.value = state.plexToken
+      plexToken.value = fieldAfterCheck({ asked, now: plexToken.value, answer: state.plexToken })
     }
 
     const detectPlexTokenQuietly = async () => {
+      const asked = plexToken.value
       const r = await api('POST', '/api/plex-detect-token').catch(() => ({}))
       if (!r.ok) return
-      applyDetectedPlexToken(r)
+      applyDetectedPlexToken(r, asked)
     }
 
     const discoverPlexServers = () => api('POST', '/api/discover-plex')
@@ -952,20 +944,18 @@ export const WelcomeView = {
     const locatePlex = async () => {
       if (plexUrl.value && hasPlexToken()) return connectPlexAt({ url: plexUrl.value })
       const [, servers] = await Promise.all([detectPlexTokenQuietly(), discoverPlexServers()])
-      if (servers.length > 1) {
-        plexCandidates.value = servers
-        return {}
-      }
+      if (servers.length > 1) return { candidates: servers }
       if (servers.length === 1) return connectFoundPlex(plexServerUrl(servers[0]))
       if (hasPlexToken()) return connectPlexAt({ url: LOCAL_PLEX_URL, guessed: true })
       return {}
     }
 
-    const runPlexCheck = async (task) => {
+    const runPlexCheck = async ({ task, hold = runNow }) => {
       plexChecking.value = true
-      plexProblem.value = null
       try {
-        const { problem = null } = await task()
+        const { problem = null, found = null, candidates = [] } = await hold(task)
+        if (found) showPlexSections(found)
+        plexCandidates.value = candidates
         plexProblem.value = problem
         plexAdvancedOpen.value = Boolean(problem)
       } finally {
@@ -973,25 +963,26 @@ export const WelcomeView = {
       }
     }
 
-    const findPlex = () => {
+    const findPlex = ({ hold } = {}) => {
       plexCandidates.value = []
-      return runPlexCheck(locatePlex)
+      return runPlexCheck({ task: locatePlex, hold })
     }
 
     const usePlexCandidate = (c) => {
       plexCandidates.value = []
-      return runPlexCheck(() => connectFoundPlex(plexServerUrl(c)))
+      return runPlexCheck({ task: () => connectFoundPlex(plexServerUrl(c)), hold: holdCheck })
     }
 
     const detectPlexToken = async () => {
       plexDetectingToken.value = true
+      const asked = plexToken.value
       try {
-        if (plexPrefsPath.value) {
-          await api('POST', '/api/settings', { plex_prefs_path: plexPrefsPath.value })
-        }
-        const r = await api('POST', '/api/plex-detect-token')
+        const r = await holdCheck(async () => {
+          if (plexPrefsPath.value) await api('POST', '/api/settings', { plex_prefs_path: plexPrefsPath.value })
+          return api('POST', '/api/plex-detect-token')
+        })
         if (r.ok) {
-          applyDetectedPlexToken(r)
+          applyDetectedPlexToken(r, asked)
           setPlexTokenStatus(`Token detected from ${r.source}.`, 'ok', 5000)
         } else {
           setPlexTokenStatus(`Auto-detect failed: ${r.reason}`, 'err', 8000)
@@ -1006,9 +997,10 @@ export const WelcomeView = {
     const tvhDetecting = ref(false)
     const tvhCandidates = ref([])
     const [tvhDiscoverText, tvhDiscoverKind, setTvhDiscover] = makeStatus()
-    const useTvhCandidate = (c) => {
-      tvhUrl.value = c.url
+    const useTvhCandidate = (c, asked = tvhUrl.value) => {
       tvhCandidates.value = []
+      if (tvhUrl.value !== asked) return setTvhDiscover(tvhDetectSummary(c), 'info', 0)
+      tvhUrl.value = c.url
       setTvhDiscover(c.loopback ? tvhDetectSummary(c) : 'Found on your network', c.loopback ? 'info' : 'ok', 0)
     }
     const tvhAutoScanning = ref(false)
@@ -1017,9 +1009,10 @@ export const WelcomeView = {
       tvhAutoScanning.value = quiet
       tvhCandidates.value = []
       setTvhDiscover('', 'busy', 0)
+      const asked = tvhUrl.value
       try {
-        const r = await api('POST', '/api/tvh-detect')
-        if (r.candidates.length === 1) useTvhCandidate(r.candidates[0])
+        const r = await (quiet ? runNow : holdCheck)(() => api('POST', '/api/tvh-detect'))
+        if (r.candidates.length === 1) useTvhCandidate(r.candidates[0], asked)
         else if (r.candidates.length) {
           tvhCandidates.value = r.candidates
           setTvhDiscover(`${r.candidates.length} TVHeadend servers answered. Pick one.`, 'info', 0)
@@ -1058,7 +1051,8 @@ export const WelcomeView = {
     const secureError = ref('')
     const secureStepsVisible = computed(() => secureShownSteps.value.length > 0)
     const secureNext = ref('')
-    const showSecure = computed(() => Boolean(bootstrap.value?.fresh) && !manualLogin.value && !securedAs.value)
+    const isBox = computed(() => Boolean(bootstrap.value?.freetvbox))
+    const showSecure = computed(() => !isBox.value && Boolean(bootstrap.value?.fresh) && !manualLogin.value && !securedAs.value)
     const secureInputProblem = computed(() => bootstrapInputProblem({
       username: secureAdminUsername.value,
       password: secureAdminPassword.value,
@@ -1167,25 +1161,26 @@ export const WelcomeView = {
       }
     }
 
-    const testTvh = async () => {
+    const testTvh = async ({ hold = runNow } = {}) => {
       tvhTesting.value = true
-      setTvhText('Contacting TVHeadend…', 'busy', 0)
+      const asked = { url: tvhUrl.value, username: tvhUsername.value, password: tvhPassword.value }
       try {
-        const r = await api('POST', '/api/tvh-test', {
-          tvh_url: tvhUrl.value.trim(),
-          tvh_username: tvhUsername.value.trim(),
-          ...(tvhPassword.value ? { tvh_password: tvhPassword.value } : {}),
-        })
-        if (tvhPassword.value) {
-          tvhPasswordSet.value = true
-          tvhPassword.value = ''
-        }
+        const r = await hold(() => api('POST', '/api/tvh-test', {
+          tvh_url: asked.url.trim(),
+          tvh_username: asked.username.trim(),
+          ...(asked.password ? { tvh_password: asked.password } : {}),
+        }))
+        const isUnchanged = tvhUrl.value === asked.url && tvhUsername.value === asked.username && tvhPassword.value === asked.password
+        if (asked.password) tvhPasswordSet.value = true
+        tvhPassword.value = fieldAfterCheck({ asked: asked.password, now: tvhPassword.value, answer: '' })
         if (r.cleared?.includes('tvh_password')) tvhPasswordSet.value = false
-        setTvhText(tvhTestSummary(r), 'ok', 8000)
+        setTvhText(isUnchanged ? tvhTestSummary(r) : '', 'ok', 8000)
         tvhConnected.value = true
-        return true
+        tvhFailed.value = false
+        return isUnchanged
       } catch (err) {
         setTvhText(err.message, 'err', 0)
+        tvhFailed.value = true
         return false
       } finally {
         tvhTesting.value = false
@@ -1193,19 +1188,19 @@ export const WelcomeView = {
     }
 
     return {
-      step, touring, startFromTour, totalSteps, current, isReady, fills, caption, rail, stepTitle, subtitle, saving, primary, secondary, barNote,
+      step, touring, startFromTour, totalSteps, current, isReady, fills, caption, rail, stepTitle, subtitle, subtitleBalanced, isBox, FREETVBOX_LOGIN_HINT, saving, primary, secondary, barNote,
       summaryRows, destinationRows, importNote, complete, markState, doneMark, heading, jumpTo, jumpToKey, channelStep, guideStep,
       hasExistingConfig, channelState, guideState, plexIsSetUp, syncFrequencyText,
       timeZone, tzSource, zones, zoneClock, zoneSourceText,
-      tvhUrl, tvhUsername, tvhPassword, tvhPasswordSet, tvhTesting,
+      tvhUrl, tvhUsername, tvhPassword, tvhPasswordSet, tvhTesting, holdCheck,
       recordingsRoot, tvhRecordingsPath, recordingsCheck, tvhPathCheck,
       plexUrl, plexToken, plexTokenSet, plexPicks, plexSections, plexSectionRows, PLEX_SECTION_ROWS, plexProbing,
       plexCandidates, plexDetectingToken, plexPrefsPath, plexSectionLoads, usePlexLibraries,
-      plexChecking, plexConnected, plexProblem, plexAdvancedOpen, plexEditedByHand, plexDocsUrl, findPlex,
+      plexChecking, plexConnected, plexProblem, plexAdvancedOpen, plexEditedByHand, plexDocsUrl, findPlex, connectPlex,
       storageChecking, storageChecked, storageProblems, storageNotes, storageRows, storageAdvancedOpen, storageSummary, checkStorage, clearStaleLibraryStatus,
       manualLogin, canSecureAgain,
       plexTokenStatus, plexTokenStatusKind,
-      mediaRoot, mediaRootTesting, mediaRootStatus, mediaRootStatusKind, testMediaRoot,
+      mediaRoot, mediaRootCheck,
       back, next, skipToSettings, confirming, confirmBusy, closeConfirm, runConfirmed, loadPlexSections, testTvh,
       showSecure, secureStepsVisible, backToSecureForm, securing, securedAs, secureAdminUsername, secureAdminPassword, secureShowPassword, secureAdminPasswordInput,
       securePrefixes, secureShownSteps, secureError, secureNext, secureInputProblem, secureReady,

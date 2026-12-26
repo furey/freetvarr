@@ -1,114 +1,154 @@
 ---
 title: Hardware requirements
 description: >-
-  What tuner and computer to buy for free-to-air, how to match the tuner to
-  your broadcast standard, and how it wires into the aerial you already have.
+  What tuner and computer to buy for free-to-air TV, what they cost in
+  Australia, and how to connect them to the aerial you already have.
 ---
 
 # Hardware requirements
 
-<Illustration name="hardware" />
+You need a TV tuner, and a computer that stays on to run Freetvarr.
 
-You need one [TVHeadend](https://tvheadend.org/)-compatible tuner, and any type works: a network tuner, a USB DVB-T/T2/C/S2 stick, a PCIe card, SAT>IP (a satellite tuner that sends its signal over your network), or IPTV. IPTV also adds channels you make yourself from video files ([Custom channels](/guide/custom-channels)). Freetvarr talks only to TVHeadend and the recordings folder, so the tuner type makes no difference to it. The author recommends the [HDHomeRun](https://www.silicondust.com/hdhomerun/) Flex Quatro, and it is the only tuner Freetvarr has been tested with. On a NAS a network tuner is the easiest choice, because there is no USB passthrough to arrange (most NAS kernels ship no DVB drivers, so a USB stick gives you no `/dev/dvb` to pass in).
+Any tuner that works with [TVHeadend](https://tvheadend.org/) (the free software that drives the tuner and records) will do: a network tuner, a USB stick, a PCIe card or a satellite tuner. If you're buying one, get a network tuner. It plugs into your aerial and your router, so it works with any computer in the house, including a NAS. I use an [HDHomeRun](https://www.silicondust.com/hdhomerun/) Flex Quatro, and it's the only tuner I've tested.
 
-The broadcast standard where you live decides the model: DVB-T/T2 in Australia, New Zealand, the UK, and Europe; ATSC in North America; DVB-C on cable. An HDHomeRun model exists for each, and TVHeadend drives them all the same way. For the computer that runs Freetvarr, see [The computer](#the-computer).
-
-| Region                             | Standard       | HDHomeRun model                                                    |
-| ---------------------------------- | -------------- | ------------------------------------------------------------------ |
-| Australia, New Zealand, UK, Europe | DVB-T/T2       | `HDFX-4DT` Flex Quatro                                             |
-| Europe, cable                      | DVB-C          | `HDFX-4DT` Flex Quatro, or `HDHR5-4DT` Connect Quatro (T/T2/C)     |
-| United States, Canada              | ATSC 1.0 / 3.0 | `HDFX-4US` Flex Quatro, `HDHR5-4US` Connect Quatro, or the Flex 4K |
-
-The wiring, the connector, and the signal checks below are the same for every model. Only the model number and the TV guide source change (see [Outside Australia](/guide/tvheadend-by-hand#outside-australia) on [TVHeadend by hand](/guide/tvheadend-by-hand) for the TV guide).
+If you have a Fetch Mighty, you already own a tuner. Put [Freetvbox](/guide/freetvbox) on it and Freetvarr can use its four tuners, so you only need [the computer](#the-computer).
 
 ## The tuner
 
-This section is the author's own setup, in Australia. Read it as a worked example and substitute your own region's model and retailer.
+Each tuner inside the box receives one frequency at a time, so four tuners let you record three shows while you watch a fourth.
 
-The author's tuner is an **HDHomeRun Flex Quatro**, model `HDFX-4DT`, bought direct from [SiliconDust](https://shop.silicondust.com/shop/product/hdfx-4dt/). It's `US$199.99`, receives DVB-T, DVB-T2, and unencrypted DVB-C, and carries four tuners, so four things can record at once (or three record while you watch a fourth live).
+The right model depends on how TV is broadcast where you live:
 
-It is a network tuner: it plugs into your router, or a switch on your home network, with a network (ethernet) cable, and serves its tuners over your home network. Nothing plugs into the NAS. The author's router has a single LAN port, so a `TP-Link TL-SG105` five-port switch connects the router, the NAS, and the tuner.
+| Where you live                                   | HDHomeRun model                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------ |
+| Australia, New Zealand, UK and Europe (DVB-T/T2) | Flex Quatro `HDFX-4DT`                                             |
+| Europe, unencrypted cable (DVB-C)                | Flex Quatro `HDFX-4DT`, or the older Connect Quatro `HDHR5-4DT`    |
+| United States and Canada (ATSC)                  | Flex Quatro `HDFX-4US`, Connect Quatro `HDHR5-4US`, or the Flex 4K |
 
-> [!IMPORTANT]<br>
-> In the order notes, ask for the AU/NZ power adapter and an F-to-PAL aerial adapter (a small adapter between the Australian PAL wall plug and the tuner's F socket; see [The connector](#the-connector)). SiliconDust has power adapters for the US, UK, EU, and AU/NZ. The author asked for both in the order notes, and both came in the box.
+> [!WARNING]<br>
+> In Australia, buy only a model with `DT` in the number. Anything with `US` in the number, any Flex Duo, and anything branded 4K is made for American TV and won't receive a single Australian channel. Most HDHomeRun listings on Amazon AU and eBay AU are these American models.
 
-Few Australian retailers stock a DVB-T HDHomeRun, so buying direct from SiliconDust is the usual route, and shipping to Australia is free.
+### USB tuners {#why-not-a-usb-tuner}
 
-<div class="product-shot">
-  <img src="https://shop.silicondust.com/shop/wp-content/uploads/2020/11/UK-Quatro-for-shopsite.jpg" alt="A black HDHomeRun Flex Quatro network tuner, a small square box" width="400" height="400" loading="lazy" referrerpolicy="no-referrer">
-  <p>The HDHomeRun Flex Quatro: four tuners, an aerial socket, and a network port.<br><em>Image: <a href="https://shop.silicondust.com/shop/product/hdfx-4dt/">SiliconDust</a>, shown from silicondust.com.</em></p>
-</div>
-
-### Direct to a spare NAS port
-
-A NAS with a second ethernet port can take the tuner directly, with no router in between. It works, with two catches. Nothing on that link hands out addresses, so the tuner and the NAS port fall back to link-local addresses (`169.254.x.x`). TVHeadend under host networking (the [Docker](https://docs.docker.com/) compose file runs every service on the host's network) still finds the tuner by broadcast on that port. But the tuner no longer appears in your router's client list, and its status page answers only from the NAS itself. Plug the tuner into the router or a switch on your home network if you can.
-
-### Models that work in Australia
-
-| Model                                | Standard   | Tuners | Note                                                                                   |
-| ------------------------------------ | ---------- | ------ | -------------------------------------------------------------------------------------- |
-| `HDFX-4DT` Flex Quatro               | DVB-T/T2/C | 4      | The current model. `2 year` warranty                                                   |
-| `HDFX-4DT-R` Flex Quatro refurbished | DVB-T/T2/C | 4      | Cheaper, `90 day` warranty, stock comes and goes                                       |
-| `HDHR5-4DT` Connect Quatro           | DVB-T/T2/C | 4      | The older model. Works, but usually dearer through AU resellers than a new Flex direct |
-
-### Models that do not work in Australia
-
-Anything with `-US` in the model number, and anything branded 4K, is an ATSC tuner for the American standard. It will not tune a single Australian channel. Most Amazon AU and eBay AU HDHomeRun listings are these. Check the model number before you buy.
-
-### Why not a USB tuner
-
-A `A$20` Xbox One or Hauppauge USB tuner works on a normal Linux computer. It does not work on most NAS units (Synology and QNAP among them): their kernels ship no DVB drivers, so there is no `/dev/dvb` to pass into the TVHeadend Docker container and nothing for TVHeadend to find. A network tuner needs no driver on the NAS. To use a USB tuner anyway, run TVHeadend on another computer, such as a Raspberry Pi or a mini PC, and write its recordings to a NAS share.
+A USB tuner is cheaper, but it has to plug into the computer that runs TVHeadend, and that computer needs Linux with DVB drivers. Most NAS units, Synology and QNAP included, don't have those drivers, so TVHeadend can't see the tuner at all. A mini PC with Linux is a better home for a USB tuner.
 
 <div class="product-shot">
   <img src="../img/hardware/hauppauge-usb-tuner.webp" alt="A Hauppauge WinTV USB tuner stick with its case removed, showing the aerial socket at one end and the USB plug at the other" width="1000" height="563" loading="lazy">
-  <p>A USB tuner (Hauppauge WinTV MiniStick). It needs a computer with DVB drivers, such as a Raspberry Pi or a mini PC running Linux.<br><em>Photo: <a href="https://commons.wikimedia.org/wiki/File:Hauppauge_WinTV_MiniStick-1202.jpg">Raimond Spekking</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, via Wikimedia Commons;&nbsp;resized.</em></p>
+  <p>A USB tuner, the Hauppauge WinTV MiniStick, with its case off.<br><em>Photo: <a href="https://commons.wikimedia.org/wiki/File:Hauppauge_WinTV_MiniStick-1202.jpg">Raimond Spekking</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, via Wikimedia Commons;&nbsp;resized.</em></p>
 </div>
 
+## The computer
+
+Freetvarr and TVHeadend run together in [Docker](https://docs.docker.com/) on one computer that never sleeps. Recording takes very little effort, because TVHeadend just saves the broadcast as it arrives. Watching live TV in a browser is what needs a better processor, because Freetvarr has to [convert](#video-conversion) the picture as you watch.
+
+| Part      | Minimum                                 | Better                                      |
+| --------- | --------------------------------------- | ------------------------------------------- |
+| Processor | 64-bit Intel, AMD or ARM, with 2 cores  | Intel with Quick Sync, or AMD with graphics |
+| Memory    | 2GB                                     | 4GB or more                                 |
+| Storage   | About 3GB an hour for HD, 3.5GB for SD  | 4TB or more, about 1,300 hours of HD        |
+| Network   | A network cable, on the tuner's network | The same                                    |
+| System    | Linux with Docker and `docker compose`  | The same, on a NAS or mini PC               |
+
+- **A NAS** holds the drives as well, so it's one box for everything. Look for an Intel processor, such as the one in the Synology DS225+.
+- **A mini PC** with an Intel N100 or N150 usually costs less than a NAS, and it can take a USB tuner.
+- **An old laptop or desktop** with Linux on it is fine too. Many Intel processors have Quick Sync, a built-in video converter.
+- **A Raspberry Pi 5** or another ARM board should run Freetvarr, but I haven't tried one, and it can't use hardware conversion.
+- **A Mac** works, but Docker on a Mac can't find a network tuner by itself or use the graphics chip. **Windows** is [untested](/guide/windows).
+
+With a graphics chip that Freetvarr can use, you can have up to four live streams at once (and no more than your tuner count). Without one, expect one stream with a softer picture. Freetvarr measures what your computer can manage and sets [Live streams at once](/guide/player#live-streams-at-once) to suit.
+
+[Ad removal](/guide/ad-removal) is the other job that takes a while. On a 2-core Celeron, it takes about 30 minutes to scan a 75-minute recording. The better [For you](/guide/for-you) suggestions need 400MB of memory free.
+
+If the disk fills up, recordings fail. [Health](/guide/doctor) shows how many hours still fit, and warns you when less than 20GB is free or the next week's recordings won't fit.
+
+## Shopping list
+
+These are Australian prices from October 2026, and they change often. Some of the links are affiliate links: as an Amazon Associate I earn from qualifying purchases, at no extra cost to you.
+
+### Tuner and leads
+
+| What to buy                                                             | Price and shops                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **HDHomeRun Flex Quatro** (`HDFX-4DT`), the tuner                       | US$199.99 from [SiliconDust](https://shop.silicondust.com/shop/product/hdfx-4dt/), about $280–330 with GST. $370–400 from [Standard Computers](https://www.standard.com.au/silicondust-hd-homerun-quatro-flex-tv-tuner-hdfx-4dt-au-aussie-version/product-detail) |
+| **The same tuner, refurbished** (`HDFX-4DT-R`), with a 90-day warranty  | US$174.99 from [SiliconDust](https://shop.silicondust.com/shop/product/dvb-t-t2-c-hdhomerun-flex-quatro-hdfx-4dt-r/), when it's in stock                                                                                                                          |
+| **F-to-PAL adapter**, only if the tuner comes without one               | $4–6 from [Jaycar (`PA3672`)](https://www.jaycar.com.au/f-59-plug-to-pal-tv-socket/p/PA3672)                                                                                                                                                                      |
+| **5-port network switch**, only if your router has no free network port | $23–29 from [Amazon AU (`TL-SG105`)](https://www.amazon.com.au/dp/B00A128S24?tag=freetvarr-22) or [Umart](https://www.umart.com.au/product/tp-link-5-port-steel-gigabit-switch-tl-sg105-25339)                                                                    |
+
+> [!IMPORTANT]<br>
+> When you order from SiliconDust, ask in the order notes for the AU/NZ power adapter and an F-to-PAL aerial adapter. I got both that way. The aerial adapter isn't a listed item, so check that it's in the box.
+
+I bought mine direct for $281.56 with GST. Shipping is free but takes about a week from the US.
+
 <div class="product-shot">
-  <img src="../img/hardware/raspberry-pi-tv-hat.webp" alt="A Raspberry Pi 4 in a clear case with a small TV tuner board fitted on top and an aerial socket at its edge" width="1000" height="750" loading="lazy">
-  <p>A Raspberry Pi 4 with the Raspberry Pi TV µHAT, a DVB-T/T2 tuner board. TVHeadend drives it the same way as a USB tuner.<br><em>Photo: <a href="https://commons.wikimedia.org/wiki/File:Raspberry_Pi_4B_DVB_TV_%CE%BCHat_(angle).jpg">Multicherry</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, via Wikimedia Commons;&nbsp;resized.</em></p>
+  <img src="https://shop.silicondust.com/shop/wp-content/uploads/2020/11/UK-Quatro-for-shopsite.jpg" alt="A black HDHomeRun Flex Quatro network tuner, a small square box" width="400" height="400" loading="lazy" referrerpolicy="no-referrer">
+  <p>The HDHomeRun Flex Quatro.<br><em>Image: <a href="https://shop.silicondust.com/shop/product/hdfx-4dt/">SiliconDust</a>, shown from silicondust.com.</em></p>
 </div>
+
+### Computer and drives
+
+You can skip this part if you have a computer that can stay on.
+
+| What to buy                                                     | Price and shops                                                                                                                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Synology DS225+**, a NAS that can convert live TV in hardware | $549–620 without drives, from [Amazon AU](https://www.amazon.com.au/dp/B0FC2888KF?tag=freetvarr-22) or [Umart](https://www.umart.com.au/brand/synology-271)                           |
+| **NAS hard drive, 4TB**, for about 1,300 hours of HD            | $330–360 from [Scorptec](https://www.scorptec.com.au/brand/seagate) (Seagate IronWolf)                                                                                                |
+| **NAS hard drive, 8TB**, for twice that                         | $590–640 from [Scorptec](https://www.scorptec.com.au/brand/seagate) (Seagate IronWolf)                                                                                                |
+| **Or a mini PC** with an Intel N100 or N150                     | About $290–370 from Amazon AU: [Beelink EQ14](https://www.amazon.com.au/dp/B0G1M7C1V9?tag=freetvarr-22) or [GMKtec G3 Plus](https://www.amazon.com.au/dp/B0FKYPD8JR?tag=freetvarr-22) |
+| **USB tuner for the mini PC**, in place of the HDHomeRun        | $100–190, such as the [Hauppauge WinTV-dualHD at PB Tech](https://www.pbtech.com/au/product/TVNHGR1590/Hauppauge-WinTV-dualHD-Dual-Tuner-DVB-TT2C-Digital)                            |
+
+My own Freetvarr runs on a Synology DS220+, an older NAS that's no longer sold, alongside [Plex](https://www.plex.tv/) and a few other things.
 
 ## Wiring it up
 
+Plug your aerial lead into the tuner, then run a network cable from the tuner to your router. It uses the same aerial as your old TV or recorder.
+
+### The connector
+
+Australian aerial leads have a push-on PAL plug, and the HDHomeRun has a threaded F socket, so you need the F-to-PAL adapter between them. A fly lead with a PAL plug at one end and an F plug at the other works too.
+
 <div class="product-shot">
-  <img src="../img/hardware/rooftop-uhf-aerials.webp" alt="Three long UHF TV aerials and an older VHF aerial on one mast against a blue sky" width="1000" height="700" loading="lazy">
-  <p>Rooftop TV aerials. Most Australian homes already have one; the tuner uses the same aerial and lead as the old TV or recorder.<br><em>Photo: Serge Nueffer, public domain, via <a href="https://commons.wikimedia.org/wiki/File:Three_UHF_Yagi_television_antennas.jpg">Wikimedia Commons</a>; cropped and&nbsp;resized.</em></p>
+  <img src="../img/hardware/pal-and-f-plugs.webp" alt="Two aerial leads side by side: a PAL plug with a plain metal barrel on the left, and a smaller threaded F plug with a bare centre wire on the right" width="1000" height="644" loading="lazy">
+  <p>Left: the PAL plug on an Australian aerial lead. Right: an F plug, the type that fits the tuner.<br><em>Photo: <a href="https://commons.wikimedia.org/wiki/File:TV_antenna_connectors.jpg">Sajad-HasanAhmadi</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, via Wikimedia Commons;&nbsp;resized.</em></p>
 </div>
 
-The tuner takes the place of whatever box was on the end of your aerial lead. Nothing else in the chain changes. For most homes the chain is the aerial lead into the tuner and an ethernet lead into the router:
+### Two boxes on one aerial lead
+
+To keep an old box running while you try the tuner, use a two-way TV splitter. Each side gets less signal, so skip it if your reception is already weak.
+
+If there's an amplifier power injector on your aerial lead, put the splitter after it, on its TV port, so the amplifier keeps its power:
 
 ```mermaid
 flowchart LR
-  subgraph roof["Roof"]
-    ant["Antenna"]
+  subgraph wall["At the wall"]
+    plate["Aerial wall socket"]
+    inj["Power injector<br>(only if fitted)"]
   end
-  subgraph rack["Rack"]
-    hdhr["Network tuner<br>e.g. HDHomeRun"]
-    router["Router"]
+  subgraph test["While you test"]
+    split["Two-way splitter"]
+    old["Old box"]
+    tuner["Network tuner"]
   end
-  ant -->|"wall plate"| hdhr --> router
+  plate --> inj -->|"TV port"| split
+  split --> old
+  split --> tuner
 ```
 
-> [!NOTE]<br>
-> The masthead amplifier, the power injector, and the F-to-PAL adapter below are the author's own installation. None of them is required by Freetvarr or TVHeadend. Skip this section unless your aerial already has an amplifier or your wall plate does not fit the tuner's socket.
+### With a masthead amplifier
 
-### With a masthead amplifier (author's setup)
-
-If a masthead amplifier sits at the antenna, a small box at the wall powers it by sending mains-derived voltage back up the coax. A Kingray `PSK02` is a common one in Australia: the lead from the wall plate plugs into its `ANTENNA` port, and the tuner connects to its `TELEVISION` port.
+Some aerials have an amplifier on the roof, powered through the aerial lead by a small box at the wall called a power injector. Mine has one, a Kingray `PSK02`. The lead from the wall goes into its `ANTENNA` port, and the tuner connects to its `TELEVISION` port.
 
 ```mermaid
 flowchart LR
   subgraph roof["Roof"]
-    ant["Antenna"]
+    ant["Aerial"]
     amp["Masthead amplifier"]
   end
   subgraph wall["Wall"]
-    inj["Power injector<br>e.g. Kingray PSK02"]
+    inj["Power injector"]
   end
-  subgraph rack["Rack"]
+  subgraph rack["Near the router"]
     adapt["F-to-PAL adapter"]
-    hdhr["HDHomeRun Flex Quatro"]
+    hdhr["Network tuner"]
     router["Router"]
   end
   ant --> amp --> inj
@@ -118,127 +158,79 @@ flowchart LR
 > [!WARNING]<br>
 > If you have an injector, keep it in the chain. Run a lead from the wall straight to the tuner and the masthead amplifier loses its power, so almost no signal arrives and the tuner finds nothing.
 
-### The connector
+### Direct to a spare NAS port
 
-The HDHomeRun's antenna input is an F-type threaded socket. Whether your wall plate needs an adapter depends on your country's plug standard. In Australia it does: Australian wall plates and leads use a PAL (Belling-Lee) push-on plug, so the two do not meet. Ask for an F-to-PAL adapter in the order notes, as above. Buyers on the HDHomeRun thread of Whirlpool (an Australian forum) report that it comes in the box. If it's missing, buy one: an F plug that screws onto the tuner with a PAL socket that takes your existing lead. One option is Jaycar `PA3672`, at about `$6`; another is a fly lead with a PAL plug on one end and an F plug on the other.
-
-<div class="product-shot">
-  <img src="../img/hardware/pal-and-f-plugs.webp" alt="Two aerial leads side by side: a PAL plug with a plain metal barrel on the left, and a smaller threaded F plug with a bare centre wire on the right" width="1000" height="644" loading="lazy">
-  <p>Left: a PAL (Belling-Lee) plug, which pushes on. Right: an F plug, which screws on. The tuner has an F socket.<br><em>Photo: <a href="https://commons.wikimedia.org/wiki/File:TV_antenna_connectors.jpg">Sajad-HasanAhmadi</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, via Wikimedia Commons;&nbsp;resized.</em></p>
-</div>
-
-> [!NOTE]<br>
-> SiliconDust's product page lists only the power adapter as in the box. The F-to-PAL adapter is not a listed item, so a future order could arrive without it.
+If your NAS has a second network port, you can plug the tuner straight into it. TVHeadend still finds it, but nothing on that cable hands out addresses, so the tuner gets one that starts with `169.254` and it may change. The tuner also won't show up in your router's list, and only the NAS can open its status page. Use the router or a switch if you can.
 
 ## Checking the signal
 
-Once the tuner has power and a network cable, find its IP address in your router's list of connected devices, then open `http://<hdhr-ip>/tuners.html` in a browser. That page reports signal strength, signal quality, and symbol quality per tuner. Read it before you blame the tuner for anything.
+Find the tuner's IP address in your router's list of devices, then open `http://<tuner-address>/tuners.html` in a browser. On an HDHomeRun, that page shows the signal strength and quality of each tuner.
 
-The common faults:
-
-- **Dropouts and reboots.** The usual cause is a tired `5 V` power supply, not reception. Swap in a `2–3 A` `5 V` supply and re-test.
-- **Strong signal, poor quality.** Only with a masthead amplifier: the amplifier plus a short cable run can overload the front end. A `12 dB` inline attenuator between the adapter and the tuner is the first thing to try.
-
-Only with a power injector: if its `TELEVISION` port is not fully isolated it can pass a few volts AC through to the tuner. Tuners tolerate this, but if the readings look strange, a `$5` inline DC block (Jaycar `LT3068`, or any F-type DC block) between the adapter and the tuner removes it.
+- **The tuner drops out or restarts.** It's often a tired power supply. Try another 5V supply rated at 2–3A.
+- **The signal is strong but the quality is poor.** If you have a masthead amplifier, it may be too strong for the tuner. Try a 12dB inline attenuator between the adapter and the tuner.
+- **The readings look strange and you have a power injector.** It may be passing a few volts to the tuner. An inline DC block, such as Jaycar's `LT3068`, stops that. Fit it between the adapter and the tuner.
 
 ### Reception in recordings
 
-TVHeadend counts the damaged pieces of broadcast data (data errors) in each recording. Freetvarr reads the count at each sync. A recording with at least `100` data errors, and at least `100` for each hour of the recording file (padding included), shows `Reception problems during this recording.` in its Info sheet and in its details in the recording log. Damaged data shows as blocky patches, frozen frames, or skips in the sound.
+Bad reception shows up in a recording as blocky patches, frozen frames or skips in the sound. If a recording has a lot of damage, its details say `Reception problems during this recording.` A few dozen errors an hour are normal, so Freetvarr doesn't mention those.
 
-A few dozen data errors in an hour are normal, and Freetvarr shows nothing for them. When one channel has reception problems on `2` or more days in the last `7` days, [Health](/guide/doctor#tvh-reception) warns and names the channel. Several damaged recordings on one evening count as one day.
+[Health](/guide/doctor#tvh-reception) warns you when the same channel has had problems on 2 or more of the last 7 days. Check the aerial lead and its plugs first. Bad weather can cause a one-off problem, while one channel that's bad every day usually has a weak signal on its frequency.
 
-These errors come from the signal; Freetvarr only counts them. Check the readings above for the channel's frequency, then check the aerial lead and its plugs. Bad weather and a loose plug cause short problems. A problem on one channel every day points to a weak signal on that channel's frequency.
+## Video conversion
 
-## The computer
+A lot of HD TV, Australia's included, is broadcast as interlaced video, where each frame arrives as two halves. Safari can play that but Chrome can't, and no browser plays the MPEG-2 video that many SD channels use. So Freetvarr converts the picture whenever you watch in a browser. This doesn't change your saved recordings.
 
-Freetvarr runs in Docker on one computer that stays on: a NAS (such as a Synology or a QNAP), a mini PC, or an old laptop or desktop. The install runs TVHeadend on the same computer, in its own Docker container. Recording takes almost no processor time, because TVHeadend saves the broadcast to disk as it arrives, with no conversion. The processor and graphics chip matter for [live TV](/guide/live-tv) in a browser, [ad removal](/guide/ad-removal), and the [For you](/guide/for-you) suggestions.
+A graphics chip does the job with almost no load on the processor. Without one, Freetvarr converts in software and makes the picture smaller to keep up:
 
-| Part             | Minimum                                                                          | Recommended                                                                                                                                                   | What it changes                                                                                                                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Processor        | Any 64-bit `x86-64` or `ARM64` processor with `2` cores                          | An Intel processor with Quick Sync (the video encoder inside many Intel processors), or an AMD processor with graphics (e.g. Intel Celeron J4025, Intel N100) | Quick Sync or AMD graphics converts live TV with almost no processor time (see [Hardware transcoding](#hardware-transcoding))                                                                           |
-| Memory (RAM)     | `2GB`                                                                            | `4GB` or more                                                                                                                                                 | For you ([suggestion levels](/guide/for-you#suggestion-level) Standard and Plus) and face-aware picture crops (crops that keep faces in frame) need `400MB` free; with less, they wait or stay at Basic |
-| Storage          | Room for the recordings you keep: `2–3 GB` an hour for HD, about `3.5 GB` for SD | `4 TB` or more (about `1,300–2,000` hours of HD)                                                                                                              | [Health](/guide/doctor) shows the hours of recording that fit, warns under `20 GB` free or when the next 7 days of recordings will not fit, and recordings fail when the disk fills                     |
-| Operating system | Linux with Docker and [Compose v2](https://docs.docker.com/compose/)             | The same, on a NAS or a mini PC that stays on                                                                                                                 | A Mac runs Freetvarr, but Docker on a Mac cannot find a network tuner by itself or use the graphics chip. Windows is untested ([Windows](/guide/windows))                                               |
-| Network          | Wired network on the same part of the network as the tuner                       | The same                                                                                                                                                      | TVHeadend finds a network tuner by broadcast, which does not cross between subnets                                                                                                                      |
+| Channel     | With a graphics chip | In software |
+| ----------- | -------------------- | ----------- |
+| HD          | Up to 720 lines      | 540 lines   |
+| 4K (HEVC)   | Up to 1080 lines     | 540 lines   |
+| SD (MPEG-2) | 576 lines            | 576 lines   |
 
-At startup, Freetvarr measures how many live streams this computer converts smoothly. The result sets the default for **Live streams at once**. When `LIVE_TV_MAX_SESSIONS` is set in the `.env` (Freetvarr's settings file; see [Configuration](/guide/configuration)), its value is the default and the upper limit instead (see [Live streams at once](/guide/player#live-streams-at-once)). For the suggestion level, see [Suggestion level](/guide/for-you#suggestion-level).
+Freetvarr tests the chip when it starts and uses it if the test works. To choose for yourself, set `LIVE_TV_TRANSCODE` in the `.env` file ([Configuration](/guide/configuration)):
 
-With the minimum, Freetvarr still records, imports, and serves every page, with these limits:
-
-- **Live TV in the browser:** usually `1` live stream at a time, at `540` lines. Without a graphics chip, Freetvarr converts in software, which needs both cores. The startup measurement sets **Live streams at once**; if streams stutter, choose a lower number in Settings → WATCHING → Playback.
-- **Multiview:** [Multiview](/guide/player#multiview) shows several channels on one screen. Each picture needs a live stream, so Multiview shows only as many pictures as **Live streams at once** allows.
-- **Ad removal:** a scan takes about `30` minutes per `75`-minute recording on a `2`-core Celeron, and longer on a slower processor.
-- **For you:** Freetvarr picks **Basic** when the nightly work with the language model would take more than `5` minutes, or when less than `400MB` of memory is free.
-
-With the recommended computer, you get these:
-
-- **Live TV in the browser:** up to `4` live streams at once at `720` lines (limited also by your tuner count), and so `4` pictures in Multiview on a tablet or computer. The startup measurement sets the default; on the author's Synology DS220+ it measured `4`.
-- **Ad removal:** scans that finish sooner on a faster processor, at low priority so imports still run at full speed.
-- **For you:** **Standard**, or **Plus** on a fast processor.
-
-### The computer: Examples
-
-- **A Synology Plus-series NAS with an Intel Celeron**, such as the DS225+. Its Quick Sync chip converts live TV, and the drives hold the recordings.
-- **A mini PC with an Intel N100 or N150.** It's usually cheaper than a NAS and has Quick Sync. It also takes a USB tuner, which most NAS units cannot use (see [Why not a USB tuner](#why-not-a-usb-tuner)).
-- **An old laptop or desktop that runs Linux.** Many Intel processors with built-in graphics have Quick Sync; the log check in [Hardware transcoding](#hardware-transcoding) shows whether Freetvarr can use it. Without it, live TV converts in software, with the limits above.
-- **A Raspberry Pi 5 or another ARM board.** The Freetvarr Docker image is built for `ARM64`, but the author has not tested it on an ARM board. Freetvarr's hardware path uses [VAAPI](https://github.com/intel/libva) (the Linux interface to the graphics chip's video engine), which Raspberry Pi boards do not offer, so live TV converts in software.
-
-> [!NOTE]<br>
-> The author's computer is a Synology DS220+: an Intel Celeron J4025 with `2` cores, Intel UHD 600 graphics with Quick Sync, and `18GB` of memory after the upgrade in [The computer: Memory upgrade](#the-computer-memory-upgrade) (`6GB` before). It also runs [Plex](https://www.plex.tv/) and other Docker containers. The startup check measured `4` smooth live streams in hardware. For you picked Standard (about `64` seconds a day for `510` new descriptions). Face detection takes about `74ms` per picture. Freetvarr and TVHeadend together use about `450MB` of memory when idle.
-
-### The computer: Memory upgrade
-
-Some Synology Plus-series NAS units take one extra memory module, and the author fitted one to the DS220+ that runs Freetvarr. On `2026-10-27` the author added a Timetec `16GB` DDR4-2666 SO-DIMM (dual rank, part `76TT26NUS2R8-16G`, [Amazon AU](https://www.amazon.com.au/dp/B07H4XNNXK?tag=freetvarr-22)). The DS220+ has `2GB` soldered on and one slot. The new module replaced the `4GB` module in that slot, so the total went from `6GB` to `18GB`.
-
-Before the upgrade, the NAS reported `5.8GB` of memory. Another Docker project on the same NAS (a camera system) used about `2.2GB`, and more than half of that sat in compressed swap (zram), which is memory squeezed into a smaller space. Freetvarr's stall monitor (`GET /api/health/loop`), which records each time the Freetvarr server pauses, recorded `47` pauses of `100ms` or longer over `8.4` hours, the worst `1.0s`.
-
-After the upgrade, `free -m` on the NAS reports `17836MB` in total, `13774MB` available, and about `62MB` of swap in use. The stall monitor recorded `23` pauses of `100ms` or longer in the first `2` hours after Freetvarr restarted, the worst `1.1s`. The restart itself (guide load, first sync) causes some of them, so that count says nothing yet about a settled day.
-
-Synology lists a `4GB` module (`D4NESO-2666-4G`) for the DS220+, DS420+, DS720+, and DS920+, and a larger module is not on its list. DSM `7.3.2` (Synology's operating system) on the author's NAS accepted the `16GB` module with no warning, and reports the full `18GB`. Synology does not support memory that is not on its list. Check your model's memory page on Synology's site before you buy.
-
-Fitting a module means shutting the NAS down, opening the memory cover on the underside, and clicking the module into the slot. Freetvarr needs none of this: it runs with `4GB` or less.
-
-> [!NOTE]<br>
-> The Amazon link is an affiliate link: as an Amazon Associate I earn from qualifying purchases, at no extra cost to you.
+| Value      | What it does                                                                                               |
+| ---------- | ---------------------------------------------------------------------------------------------------------- |
+| `auto`     | Uses the graphics chip if it works, and software if not. This is the default, and `hardware` does the same |
+| `software` | Always uses software                                                                                       |
+| `copy`     | Sends H.264 channels through as they are. Fine in Safari, but interlaced channels won't play in Chrome     |
 
 ## Hardware transcoding
 
-Live TV in the browser re-encodes H.264 so that Chrome can play interlaced channels (see [Video handling](/guide/live-tv#video-handling)). A graphics chip does this work with almost no CPU. Freetvarr supports Intel Quick Sync and AMD through VAAPI. NVIDIA (NVENC) is not supported. A host without a supported chip needs no setup: Freetvarr uses software and caps the video at `540` lines.
+Transcoding is another word for this conversion. To let Freetvarr use the graphics chip, you have to pass it through to the Docker container. This works with Intel Quick Sync and AMD graphics on Linux. NVIDIA isn't supported.
 
-1. In a terminal on the host, find the render group ID:
+> [!WARNING]<br>
+> Do not follow these steps on a computer that does not have `/dev/dri`. The Freetvarr container then fails to start.
+
+1. In a terminal on the computer that runs Freetvarr, find the number of the group that owns the graphics device:
 
    ```sh
    stat -c %g /dev/dri/renderD128
    ```
 
-2. Add that number to the `.env` in the `freetvarr` folder (the folder that [the install](/guide/getting-started#_1-install) creates): `RENDER_GID=<number>`.
-3. Download `docker-compose.hwaccel.example.yml` from the latest release (`https://github.com/furey/freetvarr/releases/latest/download/docker-compose.hwaccel.example.yml`) and save it as `docker-compose.override.yml` beside `docker-compose.yml`. Docker Compose loads the override file by itself. To download it in a terminal in the `freetvarr` folder, run:
+2. Add that number to the `.env` file in your `freetvarr` folder, such as `RENDER_GID=937`.
+3. In the `freetvarr` folder, download the extra Docker Compose file. Docker Compose loads it by itself:
 
    ```sh
    curl -fsSL https://github.com/furey/freetvarr/releases/latest/download/docker-compose.hwaccel.example.yml -o docker-compose.override.yml
    ```
 
-   In a NAS container app, add the `devices` and `group_add` lines from that file to the project instead.
-4. Recreate the Docker containers. In the `freetvarr` folder, run:
+   In a NAS container app, add the `devices` and `group_add` lines from [that file](https://github.com/furey/freetvarr/releases/latest/download/docker-compose.hwaccel.example.yml) to the `freetvarr` service of your project instead.
+4. Restart the containers:
 
    ```sh
    docker compose up -d
    ```
 
-5. Check Freetvarr's log:
+5. Check that it worked:
 
    ```sh
    docker compose logs freetvarr | grep "\[live\] video"
    ```
 
-   The line says `hardware (VAAPI` when it works.
+   The line says `hardware (VAAPI` when Freetvarr uses the chip. If it says `software`, it gives the reason.
 
-The override file passes `/dev/dri` into the Freetvarr Docker container and adds `RENDER_GID` as a group. Never put `/dev/dri` in the main Docker Compose file on a host that lacks it. The Freetvarr Docker container then fails to start. If the render node is not `/dev/dri/renderD128`, set `LIVE_TV_VAAPI_DEVICE` in the `.env` to its path, such as `/dev/dri/renderD129`.
+If your graphics device isn't `/dev/dri/renderD128`, set `LIVE_TV_VAAPI_DEVICE` in the `.env` file to its path, such as `/dev/dri/renderD129`.
 
-> [!NOTE]<br>
-> The author's NAS is a Synology DS220+ (Intel Celeron J4025, UHD 600 graphics) with render group `937`. Hardware `1080i` to `720p` ran at about `6.5x` real time, using about `5%` of one core. Software `720p` ran at only `1.36x` real time on both cores.
-
-## Where next
-
-- **[Getting started](/guide/getting-started)**: install Freetvarr. Its [setup](/guide/getting-started#_2-run-setup) finds the tuner and scans for channels.
-- **[Live TV](/guide/live-tv)**: watch the tuner directly, with no recording involved.
+Once the tuner is connected and the computer is ready, [install Freetvarr](/guide/getting-started).

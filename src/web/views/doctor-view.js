@@ -1,5 +1,6 @@
 import { ref, computed, onMounted, onUnmounted, watch } from '/vendor/vue.esm-browser.prod.js'
 import {
+  checkTitleOf,
   checkedAgoText,
   doctorCheckGroupsOf,
   driveLabelOf,
@@ -34,10 +35,6 @@ const DOCTOR_STATUS_LABELS = { pass: 'Passed', warn: 'Warning', fail: 'Failed', 
 const sortDoctorChecks = (checks) => [...checks].sort((a, b) =>
   DOCTOR_GROUP_ORDER.indexOf(a.group) - DOCTOR_GROUP_ORDER.indexOf(b.group)
   || DOCTOR_STATUS_ORDER.indexOf(a.status) - DOCTOR_STATUS_ORDER.indexOf(b.status))
-
-const checkTitleOf = ({ group, title }) => (group === 'tvheadend' && !title.includes('TVHeadend')
-  ? `TVHeadend ${title.charAt(0).toLowerCase()}${title.slice(1)}`
-  : title)
 
 const DOCTOR_SCAN_MIN_MS = 700
 

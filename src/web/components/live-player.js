@@ -1,5 +1,5 @@
 import { ref, computed, onMounted, onUnmounted, watch } from '/vendor/vue.esm-browser.prod.js'
-import { liveRecordButton, liveSeriesButton, recordingProgramIdsOf } from '/live-record.js'
+import { activeByProgramIdOf, liveRecordButton, liveSeriesButton } from '/live-record.js'
 import {
   NO_GUIDE_TEXT,
   channelNumberLabel,
@@ -846,7 +846,7 @@ export const LivePlayer = {
     const recordButton = computed(() => liveRecordButton({
       program: airing.value.now,
       nowMs: now.value.getTime(),
-      recordingProgramIds: recordingProgramIdsOf(recordingNow.value.active),
+      recordingsByProgramId: activeByProgramIdOf(recordingNow.value.active),
     }))
 
     const { openProgramme } = useProgrammeSheet()

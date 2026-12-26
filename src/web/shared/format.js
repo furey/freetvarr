@@ -22,7 +22,9 @@ export const tvhTestSummary = (r) => {
   const bits = []
   if (r.channels) bits.push(`${r.channels} channel${r.channels === 1 ? '' : 's'}`)
   if (r.tuners) bits.push(`${r.tuners} tuner${r.tuners === 1 ? '' : 's'}`)
-  return bits.length ? `Connected to TVHeadend · ${bits.join(' · ')}.` : 'Connected to TVHeadend.'
+  const connected = bits.length ? `Connected to TVHeadend · ${bits.join(' · ')}.` : 'Connected to TVHeadend.'
+  const boxProblem = r.freetvbox?.problem
+  return boxProblem ? `${connected} ${boxProblem.detail} ${boxProblem.fix}` : connected
 }
 
 export const seasonEpisodeLabel = (r) => {

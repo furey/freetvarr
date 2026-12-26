@@ -11,6 +11,7 @@ import { SORT_PART_COMPONENTS } from '/components/sort-parts.js'
 import { useSortable } from '/shared/pin-drag.js'
 import { useSheetDrag } from '/shared/sheet-drag.js'
 import { menuMovesFor, moveItem, movedText } from '/sortable-math.js'
+import { FREETVBOX_GUIDE_TEXT } from '/freetvbox-text.js'
 
 const CHANNEL_SORT_OPTIONS = [
   { key: 'default', label: 'Channel number' },
@@ -116,13 +117,14 @@ export const ChannelsModal = {
                   @update:model-value="setHideSd({ hideSdChannels: $event })" />
               </div>
             </div>
-            <p class="ui-meta">
+            <p v-if="!guideLinks?.freetvbox" class="ui-meta">
               Each channel's shows come from the TV guide you set up (for example the Sydney guide). If a channel shows the wrong shows, or none, <span class="whitespace-nowrap">press <pencil-icon class="icon-inline" /> and</span> pick the guide channel that matches it.
             </p>
           </div>
           <section class="channels-list" aria-labelledby="channels-all-label">
             <h3 id="channels-all-label" class="ui-label">All channels</h3>
             <p v-if="guideLoadError" class="status-readout err">{{ guideLoadError }}</p>
+            <p v-else-if="guideLinks?.freetvbox" class="ui-meta is-balanced">{{ FREETVBOX_GUIDE_TEXT }}</p>
             <p v-else-if="guideLinks && !guideLinks.ready" class="ui-meta">
               Set up the TV guide first to change the listings of a channel. <a href="#/settings/system/setup/guide" @click="$emit('close')">Set up the guide</a>.
             </p>
@@ -452,6 +454,7 @@ export const ChannelsModal = {
     }
 
     return {
+      FREETVBOX_GUIDE_TEXT,
       drag, CHANNEL_SORT_OPTIONS, pinnedDraft, hiddenDraft, sortDraft, copy: HIDE_SD_COPY, switches, setHideSd, listedChannels, savingPrefs,
       statusText, statusKind, draftName, toggleDraftPin, toggleHidden, save,
       hasLogoOf, showAllFavourites, shownFavourites, hiddenFavouriteCount,

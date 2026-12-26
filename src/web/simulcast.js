@@ -81,7 +81,7 @@ export const simulcastPairsOf = (channels) => {
   return [...groups.values()].filter((group) => group.some(isSimulcastHd) && !group.every(isSimulcastHd))
 }
 
-const normaliseTitle = (title) => (title || '').trim().toLowerCase()
+export const normaliseTitle = (title) => (title || '').trim().toLowerCase()
 
 const nameTokens = (name) => new Set(
   (name || '')

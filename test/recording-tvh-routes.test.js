@@ -25,7 +25,7 @@ before(async () => {
   tvhServer = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x')
     if (req.method === 'POST') tvh.posts.push(url.pathname)
-    const bodies = { '/api/dvr/entry/grid_finished': { entries: tvh.finished, total: tvh.finished.length } }
+    const bodies = { '/api/serverinfo': { sw_version: '4.3-2400' }, '/api/dvr/entry/grid_finished': { entries: tvh.finished, total: tvh.finished.length } }
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify(bodies[url.pathname] || { entries: [] }))
   })

@@ -7,6 +7,7 @@ import {
   listInputs,
   listSubscriptions,
   loadRecording,
+  isKnownFreetvbox,
 } from './tvheadend.js'
 import { getActiveSyncId, libraryDecision, matchShow } from './sync.js'
 import { snapshotProgress } from './progress.js'
@@ -43,11 +44,16 @@ const isConfigurationError = (err) => err?.stage === 'config'
 
 export const invalidateRecordingNow = () => {
   cache = null
+  failure = null
 }
 
 export const onRecordingFinished = (listener) => {
   finishedListeners.add(listener)
   return () => finishedListeners.delete(listener)
+}
+
+export const useShownRecordings = (shownRecordingsOf) => {
+  shownRecordings = shownRecordingsOf
 }
 
 export const recordingImageSource = (eventId) => {
@@ -155,7 +161,8 @@ const rerecordDetail = (recording) =>
 
 const loadRecordingNow = async (nowMs) => {
   const conn = await resolveConnection()
-  const active = await listActiveRecordings(conn)
+  const onFreetvbox = await isKnownFreetvbox(conn).catch(() => false)
+  const active = shownRecordings(await listActiveRecordings(conn))
   const [inputs, subscriptions] = active.length
     ? await Promise.all([
       listInputs(conn).catch(() => []),
@@ -178,6 +185,7 @@ const loadRecordingNow = async (nowMs) => {
     })),
     journeys,
     finishing,
+    ...(onFreetvbox ? { onFreetvbox } : {}),
     fetchedAt: nowMs,
   }
 }
@@ -366,6 +374,7 @@ const importingStep = ({ row, show, libraryChoice, importUnmatched, progress, ac
   if (decision.action === 'hold') {
     return step({ ...base, label: 'Not imported', state: 'skipped', detail: decision.reason })
   }
+  if (row?.status === 'not_imported' && row.error) return step({ ...base, label: 'Not imported', state: 'skipped', detail: row.error })
   if (!row || ['pending', 'not_imported'].includes(row.status)) {
     return step({ ...base, state: 'pending', detail: activeSyncId ? 'Sync running' : 'Waiting for the next sync' })
   }
@@ -419,6 +428,7 @@ const parseJson = (text) => {
 
 const tracked = new Map()
 const finishedListeners = new Set()
+let shownRecordings = (recordings) => recordings
 let bootstrapped = false
 let cache = null
 let failure = null

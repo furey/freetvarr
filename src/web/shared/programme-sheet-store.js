@@ -12,6 +12,7 @@ import {
   seriesLinkSetOf,
   twinCoverOf,
 } from '/programme-state.js'
+import { shownProgrammeFieldsOf } from '/programme-match.js'
 import { showKeyOf } from '/show-key.js'
 import { programmeOpenedOf } from '/for-you.js'
 import { api } from '/shared/api.js'
@@ -99,11 +100,13 @@ export const recordingStateText = (programme) => {
   return cover?.twin.channel_name ? `${text} on ${cover.twin.channel_name}` : text
 }
 
-export const programmeSheetFor = async ({ channelId, startMs }) => {
-  const key = `${channelId}|${startMs}`
+export const programmeSheetFor = async ({ channelId, programme }) => {
+  const { title, start, stop } = shownProgrammeFieldsOf(programme)
+  const key = `${channelId}|${start}|${title}`
   const cached = programmeSheets.get(key)
   if (cached && !isOlderThan(cached.at, PROGRAMME_SHEET_FRESH_MS)) return cached.sheet
-  const sheet = await api('GET', `/api/epg/programme?channel=${encodeURIComponent(channelId)}&start=${startMs}`)
+  const query = new URLSearchParams({ channel: channelId, start, ...(title && stop ? { title, stop } : {}) })
+  const sheet = await api('GET', `/api/epg/programme?${query}`)
   programmeSheets.set(key, { at: Date.now(), sheet })
   return sheet
 }

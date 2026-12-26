@@ -1,5 +1,6 @@
 import fs from 'fs/promises'
 import path from 'path'
+import { stripTrailingSlashes } from './trailing-slashes.js'
 
 export const checkRecordingsFolder = async ({ recordingsPath, mediaRoot }) => {
   const probePath = (recordingsPath || '').trim()
@@ -92,6 +93,13 @@ export const compareRecordingPaths = ({ configured, tvhStorage }) => {
   }
 }
 
+export const checkTvhRecordingsPath = async ({ configured, readStorage, onFreetvbox }) => {
+  const [storage, err] = await readStorage().then((value) => [value, null], (error) => ['', error])
+  if (!storage && await onFreetvbox()) return { ok: true, unreadable: true }
+  if (err) throw err
+  return { ok: true, ...compareRecordingPaths({ configured, tvhStorage: storage }) }
+}
+
 export const codedErrorText = ({ code, message = '' }) => {
   const prefix = `${code || 'error'}: `
   return message.startsWith(prefix) ? message : `${prefix}${message}`
@@ -147,5 +155,5 @@ const describeAccessError = ({ err, probePath, need }) => {
 
 const trimTrailingSlash = (value) => {
   const trimmed = String(value || '').trim()
-  return trimmed.length > 1 ? trimmed.replace(/\/+$/, '') : trimmed
+  return trimmed.length > 1 ? stripTrailingSlashes(trimmed) : trimmed
 }

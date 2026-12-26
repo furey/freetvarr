@@ -1,5 +1,5 @@
 import { recordedMsOf, stopRecordingOutcome } from '/stop-recording.js'
-import { recordingNow } from '/shared/recording-now.js'
+import { onFreetvbox, recordingNow } from '/shared/recording-now.js'
 import { now } from '/shared/time.js'
 
 export const episodeRecordingFor = (autorecIds) => {
@@ -10,5 +10,6 @@ export const episodeRecordingFor = (autorecIds) => {
 export const stopOutcomeFor = (recording) => (recording
   ? stopRecordingOutcome({
     recordedMs: recordedMsOf({ recordingSince: recording.recordingSince, nowMs: now.value.getTime() }),
+    onFreetvbox: onFreetvbox.value,
   })
   : '')

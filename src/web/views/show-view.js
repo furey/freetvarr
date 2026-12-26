@@ -29,6 +29,7 @@ import {
   selectAllIn,
   selectionTitle,
   toggledSelection,
+  areAllOnlyOnBox,
 } from '/library-menus.js'
 import { useLibraryActions } from '/components/library-actions.js'
 import { ActionConfirm, DeleteConfirm, LibraryInfoSheet, LibraryMenuSheet, MenuIcon, useLibraryToast } from '/components/library-menus.js'
@@ -54,7 +55,8 @@ import { artKindHintOf, showImageUrlOf } from '/artwork-stamps.js'
 import { useLongPress } from '/shared/long-press.js'
 import { overlayStack } from '/overlay-stack.js'
 import { playback } from '/shared/player-shared.js'
-import { recordingNow, recordingChangeTick, recordingSetKey } from '/shared/recording-now.js'
+import { FREETVBOX_DELETE_ALL_TEXT } from '/freetvbox-text.js'
+import { onFreetvbox, recordingNow, recordingChangeTick, recordingSetKey } from '/shared/recording-now.js'
 import { routeParams, cameFromHash, cameFromHistory, navigate } from '/shared/router.js'
 import { backTargetOf, BACK_FALLBACK } from '/back-target.js'
 import { syncStatus } from '/shared/sync-status.js'
@@ -261,7 +263,8 @@ export const ShowView = {
             :aria-busy="pendingKey === 'select-unwatched'" @click="markSelected(false)">
             <span v-if="pendingKey === 'select-unwatched'" class="spinner" aria-hidden="true"></span><menu-icon v-else name="unwatched" />{{ pendingKey === 'select-unwatched' ? 'Marking…' : 'Mark unwatched' }}
           </button>
-          <button type="button" class="show-select-action is-danger" :disabled="!selected.size || busy" @click="deleteSelected"><menu-icon name="trash" />Delete</button>
+          <p v-if="selectionIsOnlyOnBox" class="show-select-note">{{ FREETVBOX_DELETE_ALL_TEXT }}</p>
+          <button v-else type="button" class="show-select-action is-danger" :disabled="!selected.size || busy" @click="deleteSelected"><menu-icon name="trash" />Delete</button>
         </div>
       </template>
 
@@ -491,6 +494,7 @@ export const ShowView = {
       await actions.runPending(watched ? 'select-watched' : 'select-unwatched', () => actions.setEpisodesWatched(selectedEpisodes.value, watched))
       stopSelecting()
     }
+    const selectionIsOnlyOnBox = computed(() => onFreetvbox.value && areAllOnlyOnBox(selectedEpisodes.value))
     const deleteSelected = () => actions.askDelete({ variant: 'selected', list: selectedEpisodes.value })
     const onDeletedHere = async (outcome) => {
       if (selecting.value) stopSelecting()
@@ -583,7 +587,7 @@ export const ShowView = {
       flash, selecting, selected, episodesSection, seasonAllSelected, seasonSelectable, anySelectable,
       backTarget, goBack, onEpisodeRowClick, load, playEpisode, onStopped, markImageFailed,
       playNext: whenLoaded(playNow), openShowMenu: whenLoaded(actions.openShowMenu),
-      startSelecting, stopSelecting, toggleEpisode, selectSeason, markSelected, deleteSelected, onDeletedHere,
+      startSelecting, stopSelecting, toggleEpisode, selectSeason, markSelected, deleteSelected, selectionIsOnlyOnBox, FREETVBOX_DELETE_ALL_TEXT, onDeletedHere,
       episodePress, isLocked, checkLabel, isRecordingNow, selectionTitle,
       heroTrailer, playHeroTrailer,
       episodeHeading, seasonLabel, ratingScore, ratingReview, ratingCardOpen, ratingLoading, aboutSynopsis, castList, crewLines,
