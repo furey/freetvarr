@@ -98,7 +98,6 @@ export default withMermaid(defineConfig({
 
     nav: [
       { text: 'Guide', link: '/guide/', activeMatch: '/guide/' },
-      { text: 'Leaving Fetch TV', link: '/guide/leaving-fetch' },
       { text: 'Troubleshooting', link: '/guide/troubleshooting' }
     ],
 
