@@ -360,10 +360,18 @@ test('web: a seasonal row offers only Hide, keeps two airings of a title, and si
   assert.deepEqual(groups.map((group) => [group.label, group.categories.map((entry) => entry.key)]), [['Topics', ['cooking']], ['Sport', ['afl']], ['Seasonal', ['seasonal-christmas']]])
 })
 
+test('settings: occasions follow the order of their dates in each year', () => {
+  assert.deepEqual(titlesInYearOf(Date.UTC(2026, 5, 15)), AU_TITLES_2026)
+  const in2027 = titlesInYearOf(Date.UTC(2027, 5, 15))
+  assert.ok(in2027.indexOf('Diwali') < in2027.indexOf('Halloween'))
+})
+
 test('settings: Categories lists a Seasonal switch per install-country occasion, and Hide lists under hidden shows', async () => {
   await db('user_events').delete()
   const categories = (await call('GET', '/api/for-you/categories')).body.categories.filter((category) => category.seasonal)
-  assert.deepEqual(categories.map((category) => category.title), ['Lunar New Year', 'Eid al-Fitr', 'Easter', 'Anzac Day', "Mother's Day", 'NAIDOC Week', "Father's Day", 'Halloween', 'Diwali', 'Remembrance Day', 'Hanukkah', 'Christmas', "New Year's Eve"])
+  const titles = categories.map((category) => category.title)
+  assert.deepEqual([...titles].sort(), [...AU_TITLES_2026].sort())
+  assert.deepEqual(titles, titlesInYearOf(Date.now()))
   assert.ok(categories.every((category) => category.on))
   const off = (await call('PUT', '/api/for-you/categories/seasonal-halloween', { on: false })).body.categories
   assert.equal(off.find((category) => category.key === 'seasonal-halloween').on, false)
@@ -380,6 +388,10 @@ test('settings: Categories lists a Seasonal switch per install-country occasion,
 })
 
 const NOW = Date.UTC(2026, 11, 14, 22)
+
+const AU_TITLES_2026 = ['Lunar New Year', 'Eid al-Fitr', 'Easter', 'Anzac Day', "Mother's Day", 'NAIDOC Week', "Father's Day", 'Halloween', 'Diwali', 'Remembrance Day', 'Hanukkah', 'Christmas', "New Year's Eve"]
+
+const titlesInYearOf = (nowMs) => seasonalSettingsOf({ country: 'au', nowMs, timeZone: SYDNEY }).map((occasion) => occasion.title)
 
 const call = async (method, url, body) => {
   const res = await fetch(`${baseUrl}${url}`, {
